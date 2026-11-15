@@ -213,7 +213,7 @@ Xem [Raw Data Handover](docs/raw_data_handover.md).
 ```text
 .
 ├── README.md                      # Bắt đầu tại đây
-├── requirements.txt / requirements-dev.txt
+├── requirements.txt
 ├── .github/workflows/            # Hosted CI và dispatch tới storage host
 ├── .env.example / .env.v2.example  # Mẫu tạo .env / .env.v2
 ├── config/                       # discovery, source mapping, CSV format

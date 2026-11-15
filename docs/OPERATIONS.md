@@ -135,7 +135,7 @@ Chỉ đọc completed snapshot, dùng đúng observed path và cursor để ph�
 ## 7. Kiểm thử, CI và source pins
 
 ```powershell
-& .\venv\Scripts\python.exe -m pip install -r requirements-dev.txt
+& .\venv\Scripts\python.exe -m pip install -r requirements.txt
 & .\venv\Scripts\python.exe -B -m scripts.verification.check_repository
 & .\venv\Scripts\python.exe -B -m unittest discover -s tests -p 'test_*.py'
 ```

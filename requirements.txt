@@ -1,4 +1,4 @@
-
 psycopg[binary]
 python-dotenv
 huggingface_hub
+PyYAML>=6.0.2,<7
