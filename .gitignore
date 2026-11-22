@@ -4,3 +4,6 @@ data/
 # Python cache
 __pycache__/
 *.py[cod]
+
+# Model run outputs (recreate with: python -m modeling.train_eval)
+outputs/
