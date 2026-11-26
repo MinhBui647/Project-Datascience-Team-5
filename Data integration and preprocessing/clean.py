@@ -4,7 +4,7 @@ import json
 import numpy as np
 import pandas as pd
 
-from integrate import CURRENT_SEASON, FM_COLUMNS, FM_FLOAT, OUT_DIR
+from integrate import CURRENT_SEASON, FM_COLUMNS, FM_FLOAT, HERE, OUT_DIR
 
 CLOSED_DOORS = (pd.Timestamp("2020-06-17"), pd.Timestamp("2021-05-23"))
 SEASON_MATCHES = 380
@@ -33,7 +33,18 @@ RANGES = {
         **{c: (0, 10) for c in ["fm_xg", "fm_npxg", "fm_xg_open_play", "fm_xg_set_play", "fm_xgot"]},
     }.items()},
 }
-FLOAT_COLUMNS = {"home_xg", "away_xg"} | {f"{s}_{c}" for s in ("home", "away") for c in FM_FLOAT}
+
+# ---- data contract shared with EDA: config/data_contract.json overrides the constants above (they stay as fallback)
+CONTRACT_FILE = HERE.parent / "config" / "data_contract.json"
+if CONTRACT_FILE.exists():
+    _contract = json.loads(CONTRACT_FILE.read_text(encoding="utf-8"))
+    RANGES = {col: tuple(rng) for col, rng in _contract["ranges"].items()}
+    POSSESSION_TOLERANCE = _contract.get("possession_tolerance", POSSESSION_TOLERANCE)
+    FM_MIN_SEASON_COVERAGE = _contract.get("fotmob_min_season_coverage", FM_MIN_SEASON_COVERAGE)
+    REFEREE_MIN_MATCHES = _contract.get("referee_min_matches", REFEREE_MIN_MATCHES)
+    CLOSED_DOORS = tuple(pd.Timestamp(d) for d in _contract.get("closed_doors", CLOSED_DOORS))
+
+FLOAT_COLUMNS ={"home_xg", "away_xg"} | {f"{s}_{c}" for s in ("home", "away") for c in FM_FLOAT}
 
 log = []
 
@@ -178,6 +189,9 @@ def main():
 
     df.to_csv(OUT_DIR / "cleaned.csv", index=False)
     log_df = pd.DataFrame(log, columns=["match_id", "column", "old_value", "new_value", "rule", "reason"])
+    # action lets EDA tell measured values from values the pipeline removed or filled in
+    log_df["action"] = np.select([log_df.rule.eq("R1"), log_df.rule.eq("R9"), log_df.new_value.isna()],
+                                 ["dropped_row", "imputed", "nulled"], default="corrected")
     log_df.to_csv(OUT_DIR / "cleaning_log.csv", index=False)
 
     report = {

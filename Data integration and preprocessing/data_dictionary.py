@@ -284,7 +284,12 @@ E = 1 / (1 + 10^((Elo_khách − Elo_nhà − 65) / 400)); hệ số cách biệ
   (ví dụ chỉ huấn luyện trên `xg_n5 ≥ 3` khi thử xG) hoặc làm đặc trưng, và để phân tích độ nhạy.
 - Hai mùa 2003/04, 2004/05 thiếu 45 trận mỗi mùa trong nguồn gốc nên vị trí BXH, `ppg` của các mùa này chỉ gần đúng;
   `matches.csv` có cột `season_complete` để loại khi cần.
-- Quy tắc làm sạch và mọi ô đã sửa: `data/clean/cleaning_log.csv`, `clean_report.json`.
+- Quy tắc làm sạch và mọi ô đã sửa: `data/clean/cleaning_log.csv` (cột `action`: `nulled` / `imputed` /
+  `corrected` / `dropped_row`), `clean_report.json`. Miền giá trị và ngưỡng làm sạch: `config/data_contract.json`.
+- **Hợp đồng dữ liệu cho EDA / huấn luyện** (giai đoạn 7, `contract.py`): `data/clean/feature_spec.csv` là bảng này
+  ở dạng máy đọc (thêm `group`, `source`, `model_input_allowed`, `schema_version`); `source_freshness.json` cho biết
+  nguồn nào đang cũ (`stale`); khối `outputs` trong `source_manifest.json` ghi SHA256 của mọi file công bố.
+  Lịch sử thay đổi cột: `docs/CHANGELOG_SCHEMA.md`.
 """
     OUTPUT.write_text(doc, encoding="utf-8")
     print(f"{OUTPUT.name}: {len(match_spec)} + {len(expand(FEATURE_COLUMNS))} column descriptions")

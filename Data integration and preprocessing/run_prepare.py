@@ -1,5 +1,18 @@
+"""Run the whole data preparation with one command.
+
+Usage:  python "Data integration and preprocessing/run_prepare.py"              (pull new crawler data from HF, then prepare)
+        python "Data integration and preprocessing/run_prepare.py" --offline    (only data already in raw_data)
+        python "Data integration and preprocessing/run_prepare.py" --rebuild    (recreate matches.csv from scratch)
+        python "Data integration and preprocessing/run_prepare.py" --from-api   (fallback: call the source APIs directly)
+        add --now <ISO time> to fix "now" (needed with --offline on old raw data, else played matches look upcoming)
+
+Steps: update_current_season (pull raw data, stages 1-3, matches.csv) -> features -> validate -> data_dictionary
+       -> contract (feature_spec.csv, source_freshness.json, manifest outputs for EDA readiness / training).
+Exit code 1 when the quality checks or the data contract fail.
+"""
 import sys
 
+import contract
 import data_dictionary
 import features
 import update_current_season
@@ -13,6 +26,7 @@ def main():
     print("\n== Stage 6: quality checks")
     ok = validate.main()
     data_dictionary.main()
+    ok = contract.main() and ok    # stage 7: feature_spec, source_freshness, manifest outputs
     return ok
 
 
