@@ -46,9 +46,9 @@ Pipeline này **gộp, chuẩn hóa, làm sạch** chúng thành một bộ dữ
 | File | Nội dung | Kích thước hiện tại |
 |---|---|---|
 | `matches.csv` | Bộ dữ liệu sạch, mỗi dòng một trận: đã đá (`played`) và sắp đá (`upcoming`) | 9.850 dòng × 106 cột |
-| `features.csv` | Bảng đặc trưng trước trận + nhãn, dùng để huấn luyện và dự đoán | 9.850 dòng × 102 cột (87 đặc trưng) |
+| `features.csv` | Bảng đặc trưng trước trận + nhãn, dùng để huấn luyện và dự đoán | 9.870 dòng × 113 cột (98 đặc trưng) |
 | `DATA_DICTIONARY.md` (trong thư mục code) | Mô tả từng cột | – |
-| `qa_report.json` | Kết quả kiểm tra chất lượng tự động | 108 kiểm tra |
+| `qa_report.json` | Kết quả kiểm tra chất lượng tự động | 124 kiểm tra |
 
 **File trung gian và nhật ký** (cũng trong `data/clean/`, giúp truy vết):
 
@@ -76,7 +76,8 @@ flowchart TD
     end
     MAP[club_mapping.csv<br/>+ club_mapping_extra.csv]
 
-    P0["Giai đoạn 4a – pull_raw()<br/>tải dữ liệu mới, chống trùng"] --> RAW
+    CR[Crawler Người 1<br/>HF 2026_2027_new/] --> P0
+    P0["Giai đoạn 4a – pull_raw()<br/>lấy đầu ra crawler, chống trùng"] --> RAW
     RAW --> S1[Giai đoạn 1 – integrate.py<br/>integrated.csv]
     MAP --> S1
     S1 --> S2[Giai đoạn 2 – normalize.py<br/>normalized.csv]
@@ -91,7 +92,7 @@ flowchart TD
 
 Viết bằng lời. Lệnh `python run_prepare.py` chạy lần lượt:
 
-1. **Tải dữ liệu mới** cho mùa hiện tại: football-data, Understat, FPL, FotMob. Ghi vào `raw_data` theo cách không làm mất dữ liệu cũ và không tạo bản trùng.
+1. **Lấy dữ liệu mới** của mùa hiện tại từ đầu ra của crawler trên Hugging Face (`2026_2027_new/`, một revision cố định), chuyển sang định dạng pipeline đọc và ghi vào `raw_data` theo cách không làm mất dữ liệu cũ và không tạo bản trùng; ghi `source_manifest.json` để đối chiếu với Raw Storage.
 2. **Giai đoạn 1 – Tích hợp:** đọc 4 nguồn trận đấu, đổi tên đội về mã chung, ghép theo khóa `(mùa, đội nhà, đội khách)`, đối chiếu tỉ số và ngày.
 3. **Giai đoạn 2 – Chuẩn hóa:** tạo `match_id`, chuẩn hóa ngày giờ, tên đội, tỉ số, tên trọng tài, sơ đồ chiến thuật, kiểu dữ liệu.
 4. **Giai đoạn 3 – Làm sạch:** bỏ trùng; xóa giá trị sai định dạng hoặc ngoài miền hợp lệ; sửa mâu thuẫn; điền khán giả = 0 cho các trận đá kín thời COVID. Mọi ô bị sửa đều được ghi log.
@@ -101,7 +102,7 @@ Viết bằng lời. Lệnh `python run_prepare.py` chạy lần lượt:
    - thêm **kết quả tạm thời** cho trận đã đá nhưng football-data chưa cập nhật;
    - xóa danh sách "trận sắp đá" cũ, thay bằng danh sách mới (trận vòng hiện tại chưa đá, trận hoãn, và vòng sau nếu chỉ còn ≤ 1 ngày là bắt đầu).
 6. **Giai đoạn 5 – Đặc trưng:** duyệt các trận theo thời gian, tính Elo, phong độ, bảng xếp hạng… chỉ từ các trận **trước đó**, rồi tự kiểm tra rò rỉ.
-7. **Giai đoạn 6:** chạy 108 kiểm tra chất lượng và sinh Data Dictionary.
+7. **Giai đoạn 6:** chạy 124 kiểm tra chất lượng và sinh Data Dictionary.
 
 Các file Python import lẫn nhau như sau. `integrate.py` là nơi khai báo đường dẫn và hằng số chung.
 
@@ -376,7 +377,7 @@ Nguyên tắc: **không đoán bừa giá trị.** Giá trị chắc chắn sai 
 | `SEASON_MATCHES = 380` | Số trận một mùa đầy đủ (20 đội × 19 đối thủ × 2 lượt) |
 | `REFEREE_MIN_MATCHES = 5` | Ngưỡng để coi một trọng tài là "có thật" khi sửa tên |
 | `POSSESSION_TOLERANCE = 2` | Kiểm soát bóng hai đội cộng lại phải bằng 100 ± 2 (sai số làm tròn) |
-| `RANGES` | Miền hợp lệ của từng cột số, ví dụ bàn thắng 0–20, sút 0–60, xG 0–10, khán giả 0–100.000, kiểm soát bóng 0–100, chuyền 0–1.500… |
+| `RANGES` | Miền hợp lệ của từng cột số, ví dụ bàn thắng 0–20, sút 0–60, xG 0–10, khán giả 0–100.000, kiểm soát bóng 10–90 (kỷ lục Premier League khoảng 83 %), chuyền 0–1.500… |
 | `FLOAT_COLUMNS` | Các cột số thực (xG, xGOT, `pass_accuracy`). Các cột còn lại trong `RANGES` được ép về số nguyên ở cuối |
 | `log` | Danh sách toàn cục, mỗi phần tử là một ô bị sửa |
 
@@ -405,6 +406,7 @@ Nhờ hàm này, `cleaning_log.csv` trả lời được câu hỏi "ô này vì
 | **R9** | `fill_closed_doors` | Khán giả trống trong giai đoạn COVID | Điền `0`, đánh dấu `attendance_imputed = True` | 441 |
 | **R10** | `fix_consistency` | Kiểm soát bóng hai đội cộng lại ≠ 100 ± 2 | Xóa cả hai ô | 0 |
 | **R11** | `fix_consistency` | Chuyền chính xác > tổng chuyền; cơ hội lớn bỏ lỡ > cơ hội lớn | Xóa các ô liên quan | 2 |
+| **R12** | `drop_sparse_fotmob` | Mùa mà FotMob chỉ công bố một chỉ số cho < 50 % số trận (ví dụ sút trong/ngoài vòng cấm trước 2016/17, có trận ghi 0–0 dù football-data đếm 14–25 cú sút) | Xóa chỉ số đó ở mùa đó | 1.602 |
 
 Giải thích thêm một số hàm:
 - **`outcome(home, away)`**: trả về `H`/`D`/`A` cho từng dòng từ hai cột bàn thắng; R4 dùng hàm này.
@@ -436,48 +438,79 @@ Ví dụ: số bàn thắng > số sút trúng đích là chuyện bình thườ
 
 ## 8. Giai đoạn 4 – `update_current_season.py` (cập nhật mùa đang diễn ra)
 
-**Đầu vào:** Internet (football-data, Understat, FPL, FotMob), `cleaned.csv`, `matches.csv` cũ.
-**Đầu ra:** file raw được cập nhật, `matches.csv`, `update_log.csv`.
+**Đầu vào:** đầu ra của crawler trên Hugging Face (`2026_2027_new/`), `cleaned.csv`, `matches.csv` cũ.
+**Đầu ra:** file raw được cập nhật, `source_manifest.json`, `matches.csv`, `update_log.csv`.
 
 Đây là file chạy **sau mỗi vòng đấu**. Nó có hai phần:
-- **(a)** kéo dữ liệu mới vào `raw_data` rồi chạy lại giai đoạn 1–3;
+- **(a)** lấy dữ liệu mùa đang diễn ra **từ crawler** (Người 1) vào `raw_data`, ghi lại chính xác byte nào đã dùng, rồi chạy lại giai đoạn 1–3;
 - **(b)** dựng `matches.csv` với ba loại dòng: trận đã chốt, trận có kết quả tạm thời, và trận sắp đá.
+
+**Vị trí trong luồng của nhóm.** Crawler (`crawler_pipeline/daily_raw_crawler.py`) đẩy dữ liệu mùa hiện tại lên dataset
+Hugging Face `Toibinguz/epl-premier-league-dataset`, thư mục `2026_2027_new/`, mỗi ngày. Raw Storage (Người 3) lưu từng
+revision của dataset này vào PostgreSQL. Giai đoạn 4 đọc **cùng dataset ở một revision cố định**, nên ba khâu dùng chung
+một bản dữ liệu và có thể đối chiếu bằng khóa `(hf_revision, relative_path, content_sha256)` – đúng khóa của bảng
+`raw.snapshot_runs` → `raw.file_observations` → `raw.raw_files` trong Raw Storage.
 
 ### 8.1 Hằng số
 | Hằng số | Ý nghĩa |
 |---|---|
 | `SEASON_CODE = "2627"`, `SEASON_DIR_LABEL = "2026_2027"` | Dùng trong URL và tên file |
-| `FD_FILE`, `US_FILE`, `FPL_FIXTURES_FILE`, `FPL_TEAMS_FILE`, `FM_FIXTURES_FILE` | File raw tương ứng |
+| `FD_FILE`, `US_FILE`, `FPL_FIXTURES_FILE`, `FPL_TEAMS_FILE`, `FM_FIXTURES_FILE` | File raw tương ứng mà giai đoạn 1–3 đọc |
+| `HF_REPO`, `HF_API`, `HF_FILES` | Dataset Hugging Face của nhóm và địa chỉ API / tải file |
+| `CRAWLER_DIR = "2026_2027_new"` | Thư mục crawler ghi dữ liệu mùa hiện tại |
+| `SOURCE_MANIFEST` | `data/clean/source_manifest.json` – danh sách file nguồn đã dùng |
 | `MATCHES_FILE`, `UPDATE_LOG` | `matches.csv`, `update_log.csv` |
 | `NEXT_ROUND_WINDOW = 1 ngày` | Vòng tiếp theo chỉ được thêm khi còn ≤ 1 ngày là bắt đầu |
-| `FM_API` | `https://www.fotmob.com/api/data` |
+| `FM_API` | `https://www.fotmob.com/api/data` (chỉ dùng với `--from-api`) |
 
-### 8.2 Phần (a): kéo dữ liệu mới
+### 8.2 Phần (a): lấy dữ liệu mới
 
-#### `pull_football_data()`
-Tải `E0.csv` của mùa hiện tại. **Chỉ ghi đè** file local khi bản mới có **số trận ≥ bản cũ**, để một lần tải lỗi hoặc thiếu không xóa được kết quả đã có.
-Trả về số trận mới.
+Crawler và pipeline lưu cùng dữ liệu ở hai định dạng khác nhau, nên mỗi file crawler được **chuyển** sang file mà giai đoạn 1–3 đọc:
 
-#### `pull_understat()`
-Gọi API nội bộ `getLeagueData/EPL/2026`. API này cần header `X-Requested-With` và `Referer`, nếu thiếu sẽ bị từ chối.
-- Chuyển mỗi trận (cả trận chưa đá) thành một dòng, gồm xG và dự báo của Understat.
-- **Upsert theo `understat_id`:** xóa các dòng cũ có cùng id, thêm dòng mới. Trận cũ không bị nhân đôi, trận vừa có kết quả được cập nhật.
-- Ghi lại toàn bộ file đã sắp xếp.
+| File crawler (`2026_2027_new/`) | Ghi thành (`data/raw_data/`) | Hàm ghi | Quy tắc |
+|---|---|---|---|
+| `football_data_raw_2627.csv` | `football_data_co_uk/football_data_raw_2627.csv` | `write_football_data` | chỉ ghi khi **không ít trận hơn** bản cũ |
+| `understat_raw_2026_2027.json` | `understat/understat_matches_all_2014_2027.csv` | `write_understat` | làm phẳng `dates`, **upsert theo `understat_id`** |
+| `fpl_fixtures_latest.json` + `fpl_bootstrap_latest.json` | `fpl_api/fpl_fixtures_2026_2027.csv`, `fpl_teams_2026_2027.csv` | `write_fpl` | ghi đè (lịch luôn là bản mới nhất) |
+| `fotmob_fixtures_2026_2027.json` | `sofascore/fotmob_fixtures_2026_2027.json` | `write_fotmob_fixtures` | chỉ ghi khi số trận đã kết thúc **không giảm** |
+| `matches/fotmob/<mã>.json` | `sofascore/cache_matches/<mã>.json` | `save_fotmob_detail` | một file mỗi mã trận; **bản của crawler được ưu tiên** |
 
-#### `pull_fpl()`
-Tải danh sách 380 trận (`fixtures`) và 20 đội (`bootstrap-static`) của FPL, ghi đè hai file CSV.
-FPL là nguồn **lịch thi đấu**: vòng mấy, giờ đá nào, trận nào bị hoãn.
+#### `pull_from_crawler()` (mặc định)
+1. `hf_revision()` lấy commit hiện tại của dataset; mọi file sau đó đều tải **ở đúng commit này** (`hf_get`), nên không có
+   chuyện nửa file cũ nửa file mới nếu crawler đẩy dữ liệu giữa chừng.
+2. `hf_tree()` liệt kê các file trong `2026_2027_new/` (có xử lý phân trang).
+3. Tải và chuyển 5 file tổng hợp theo bảng trên.
+4. Với mỗi trận FotMob đã kết thúc: nếu crawler đã có file chi tiết, so byte bằng `same_bytes()` (SHA256 cho file LFS,
+   mã blob git cho file thường); khác hoặc chưa có thì tải về. Trận crawler chưa kịp lấy được in ra để biết.
+5. Trả về revision và danh sách file đã dùng (đường dẫn, SHA256, kích thước).
 
-#### `pull_fotmob()`
-1. Tải lịch mùa của FotMob. Ghi đè `fotmob_fixtures_2026_2027.json` chỉ khi số trận đã kết thúc **không giảm**.
-2. Lấy các trận đã kết thúc và không bị hủy.
-3. Gọi `integrate.read_fotmob_details()` để biết những trận nào **đã có chi tiết kèm thống kê** (trong file nén hoặc `cache_matches/`).
-4. Với mỗi trận còn thiếu: tải `matchDetails?matchId=…`, kiểm tra bằng `parse_fotmob_match` rằng đây là trận hợp lệ, rồi lưu `cache_matches/<mã>.json`. Mỗi lần tải nghỉ 0,5 giây để không gửi yêu cầu dồn dập.
+#### `pull_from_api()` (dự phòng, cờ `--from-api`)
+Gọi thẳng football-data, Understat, FPL, FotMob và ghi qua **cùng các hàm `write_*`** ở trên. Chỉ dùng khi crawler hoặc
+Hugging Face không hoạt động; file tạo ra khi đó không có trong dataset nên Raw Storage không lưu được – `update_log.csv`
+ghi `raw_origin = api` để biết.
 
-**Chống trùng theo mã trận FotMob:** trận đã có thì không tải lại. Trận đã tải nhưng FotMob chưa kịp có thống kê sẽ được tải lại ở lần chạy sau.
+#### `write_source_manifest(revision, crawler_used)`
+Ghi `data/clean/source_manifest.json`:
+- `hf_revision` và `repo_id`;
+- `historical_raw_data`: 29 file lịch sử mà giai đoạn 1–3 đọc (football-data các mùa trước, Transfermarkt, file nén FotMob,
+  file Understat), mỗi file kèm SHA256 và cờ `same_as_hf` – **giống từng byte** với `raw_data/` trên Hugging Face ở revision đó
+  hay không (file Understat so phần các mùa trước, vì mùa hiện tại lấy từ crawler);
+- `crawler_files`: các file crawler đã dùng.
 
-#### `pull_raw()`
-Gọi 4 hàm trên. Nếu một nguồn lỗi (mất mạng, API đổi), chỉ in cảnh báo và **chạy tiếp** với file raw đã có. Pipeline không bao giờ dừng chỉ vì một nguồn tạm thời không truy cập được.
+`validate.py` đòi mọi `same_as_hf` đều đúng.
+
+#### Đối chiếu với Raw Storage: `check_raw_storage.py` (công cụ tùy chọn)
+Database của Raw Storage nằm trên máy Người 3, nhưng có thể đối chiếu mà không cần truy cập database. Script dùng chính code
+của Raw Storage (repo đặt ở `raw-storage/`) để kiểm tra mọi file trong `source_manifest.json`:
+1. nằm trong phạm vi dữ liệu thô (`in_raw_scope`);
+2. giống từng byte với snapshot **#368 đã hoàn tất** (revision `57d166f`), hoặc
+3. nếu được thêm hay đổi sau #368, bộ đọc `raw_parser` của Raw Storage đọc được.
+
+Lần chạy ngày 28/10/2026: 114/114 file trong phạm vi; 100 file giống #368; 14 file của vòng 8 đọc được (472 bản ghi).
+Kết quả ghi ở `data/clean/raw_storage_check.json`.
+
+#### `pull_raw(from_api)`
+Chọn nguồn, ghi manifest, trả về revision. Nếu không tải được, chỉ in cảnh báo và **chạy tiếp** với file raw đã có.
 
 ### 8.3 Phần (b): dựng `matches.csv`
 
@@ -528,9 +561,9 @@ Ráp `matches.csv` mới từ 4 phần:
 
 1. Đọc `cleaned.csv` (dữ liệu chính thức vừa làm sạch) và `matches.csv` cũ (bỏ qua nếu `--rebuild`).
 2. **Xóa các trận sắp đá cũ.** Chúng luôn được tính lại từ đầu ở bước 6.
-3. **Giữ các trận đã chốt cũ** (`played`, không tạm thời). Chúng không bao giờ bị xóa, nhưng được **làm mới** từ `cleaned.csv` bằng `combine_first`:
-   - giá trị mới từ raw được ưu tiên, giá trị cũ chỉ lấp chỗ trống;
-   - nhờ vậy khi thêm nguồn mới (như FotMob), các dòng cũ cũng nhận cột mới mà không cần `--rebuild`.
+3. **Giữ các trận đã chốt cũ** (`played`, không tạm thời). Chúng không bao giờ bị xóa:
+   - trận còn trong `cleaned.csv` được **thay bằng dòng mới** của `cleaned.csv`, nên nguồn mới, cột mới và các ô bị quy tắc làm sạch xóa đều tới được dòng cũ mà không cần `--rebuild`;
+   - dòng cũ chỉ được giữ nguyên khi trận đó không còn trong dữ liệu gốc.
 4. **Thêm trận chính thức mới**: trận trong `cleaned.csv` chưa có trong `matches.csv` (**chống trùng theo `match_id`**). Dòng tạm thời cũ của các trận này bị thay thế.
 5. **Thêm kết quả tạm thời** (`provisional_results`) cho trận đã đá còn thiếu.
 6. **Thêm trận sắp đá** (`upcoming_matches`).
@@ -546,17 +579,18 @@ Ráp `matches.csv` mới từ 4 phần:
 
 #### `main()`
 Đọc các cờ dòng lệnh:
-- `--offline`: không tải gì, chỉ dùng file đã có.
+- `--offline`: không tải gì, chỉ dùng file đã có (revision lấy từ `source_manifest.json` lần trước).
 - `--rebuild`: dựng lại `matches.csv` từ đầu.
+- `--from-api`: lấy thẳng từ API nguồn thay vì crawler (dự phòng).
 - `--now "2026-10-16 13:00"`: giả lập thời điểm chạy (UTC), dùng để kiểm thử quy tắc chọn vòng.
 
-Sau đó chạy: tải dữ liệu → giai đoạn 1–3 → `update_matches` → ghi thêm một dòng vào `update_log.csv` → in tóm tắt: trận vừa thêm, trận tạm thời, vòng hiện tại và vòng sau, danh sách sắp đá.
+Sau đó chạy: tải dữ liệu → giai đoạn 1–3 → `update_matches` → ghi thêm một dòng vào `update_log.csv` (kèm `raw_origin` và `hf_revision`) → in tóm tắt: trận vừa thêm, trận tạm thời, vòng hiện tại và vòng sau, danh sách sắp đá.
 
 ---
 
 ## 9. Giai đoạn 5 – `features.py` (tạo đặc trưng)
 
-**Đầu vào:** `matches.csv`. **Đầu ra:** `features.csv` (87 đặc trưng), `features_report.json`.
+**Đầu vào:** `matches.csv`. **Đầu ra:** `features.csv` (98 đặc trưng), `features_report.json`.
 
 ### 9.1 Ý tưởng cốt lõi: duyệt theo thời gian, "đọc trước – cập nhật sau"
 Pipeline duyệt **từng trận theo thứ tự thời gian** và giữ một "trạng thái" cho mỗi đội: 5 trận gần nhất, điểm từ đầu mùa, Elo…
@@ -571,10 +605,12 @@ Các trận sắp đá được duyệt **sau cùng**: chúng chỉ được đ�
 | Hằng số | Ý nghĩa |
 |---|---|
 | `WINDOW = 5` | Số trận gần nhất để tính phong độ |
+| `LEAGUE_WINDOW = 380` | Số trận gần nhất của cả giải (≈ một mùa) để đo lợi thế sân nhà của thời kỳ (`league_home_adv380`) |
 | `ELO_START, ELO_NEW_TEAM, ELO_K, ELO_HOME_ADV, ELO_CARRY` | `1500, 1450, 20, 65, 0.8` (xem 9.4) |
 | `ID_COLS`, `TARGETS` | Cột định danh và nhãn (`home_goals`, `away_goals`, `result`) được giữ trong `features.csv` |
 | `FM_FORM` | Đặc trưng phong độ FotMob → (cột trong `matches.csv`, `"for"` = của đội mình / `"against"` = của đối thủ). Ví dụ `big_chances_against5 = ("big_chances", "against")`: số tình huống ngon ăn **đối thủ** tạo ra trước đội này |
 | `FORM_KEYS` | Danh sách đặc trưng cho mỗi đội (có tiền tố `home_` / `away_`) |
+| `COUNT_KEYS` | Đặc trưng dạng đếm của mỗi đội, được ép sang số nguyên khi ghi file |
 | `DIFF_KEYS` | Đặc trưng được lấy hiệu `home − away` (`diff_*`) |
 
 ### 9.3 Các hàm phụ
@@ -602,7 +638,17 @@ Trạng thái của một đội:
 | Phong độ lối chơi (FotMob) | `possession5`, `pass_accuracy5`, `big_chances5` / `_against5`, `box_shots5` / `_against5`, `box_touches5` / `_against5`, `xgot5` / `_against5` |
 | Phong độ sân nhà / sân khách | `home_points5`, `home_goals_for5`, `home_goals_against5` (với đội nhà); tương tự `away_*` với đội khách |
 | Từ đầu mùa | `played`, `ppg` (điểm/trận), `goals_for_pg`, `goals_against_pg` |
-| Thể lực | `rest_days`: số ngày từ trận trước. Để trống với trận bị hoãn vì chưa biết ngày đá |
+| Thể lực | `rest_days`: số ngày từ trận trước **trong cùng mùa**. Trống ở trận đầu mùa (khoảng cách khi đó là kỳ nghỉ hè hoặc những năm đá ngoài giải) và với trận bị hoãn |
+| Độ tin cậy của phong độ (theo EDA) | `window_n5`: số trận thực có trong cửa sổ (< 5 ở đầu dữ liệu, với đội mới); `xg_n5`: số trận trong cửa sổ có xG; `fm_n5`: số trận có số liệu FotMob (kiểm soát bóng); `form_age_days`: số ngày từ trận cũ nhất trong cửa sổ, lớn khi đội trở lại giải sau nhiều năm (trống với trận bị hoãn) |
+
+Ngoài `team_features`, vòng lặp chính còn đặt thêm:
+- `promoted` của mỗi đội: 1 nếu đội không có mặt ở mùa trước (đội mới lên hạng), 0 nếu có; trống ở mùa đầu tiên. Danh sách
+  đội của mùa trước đã biết trước khi mùa mới bắt đầu, nên không rò rỉ.
+- `league_home_adv380`: lợi thế sân nhà của cả giải = tỉ lệ chủ nhà thắng − tỉ lệ khách thắng trong 380 trận đã đá gần nhất
+  trước trận này; trống khi chưa đủ 380 trận. Giảm còn khoảng −0,02 ở mùa không khán giả 2020/21.
+
+Các cột này được thêm ngày 08/11/2026 theo báo cáo EDA: các trung bình `*5` có thể chỉ dựa trên 1–4 trận, xG và FotMob bỏ
+qua ô trống, và đội trở lại giải mang phong độ cũ nhiều năm (giả thuyết H3, H5, H7).
 
 #### `table_positions(teams_in_season, state, season)`
 Dựng **bảng xếp hạng tại thời điểm trước trận** cho các đội của mùa, theo đúng luật Premier League: điểm → hiệu số → bàn thắng → (mã đội, chỉ để thứ tự ổn định).
@@ -628,11 +674,12 @@ Kết quả là `odds_home_prob`, `odds_draw_prob`, `odds_away_prob`.
      - Vị trí trên bảng xếp hạng.
      - Đặc trưng của hai đội qua `team_features`.
      - Đối đầu: `h2h_matches`, `h2h_home_points`, `h2h_home_goal_diff`, tính từ góc nhìn của đội nhà hiện tại.
+     - `promoted` của hai đội, `league_home_adv380` của giải.
    - **Cập nhật** (chỉ trận đã đá và có tỉ số):
      - `surprise = kết quả thực (1 / 0,5 / 0) − điểm kỳ vọng Elo`;
      - `Δ = 20 × elo_multiplier(cách biệt) × surprise`; đội nhà được cộng Δ, đội khách bị trừ Δ;
      - thêm trận vào `last`, `venue`, các tổng của mùa, `last_date` của hai đội. Đội khách lưu `perf_vs_elo = −surprise` và `opp_elo` = Elo đội nhà;
-     - thêm vào lịch sử đối đầu.
+     - thêm vào lịch sử đối đầu và vào hàng đợi 380 kết quả gần nhất của giải.
 4. Ghép đặc trưng vào bảng trận; thêm xác suất từ kèo, `position_diff`, các `diff_*`.
 
 **Ví dụ Elo:** đội nhà 1600 tiếp đội khách 1500.
@@ -641,7 +688,7 @@ Nếu đội nhà thắng 3-0: hệ số = (11 + 3)/8 = 1,75, nên Δ = 20 × 1,
 Nếu đội nhà thua 0-1: Δ = 20 × 1 × (0 − 0,721) ≈ **−14,4**. Thua đội yếu hơn thì bị trừ nhiều.
 
 ### 9.5 `feature_columns(out)`
-Chọn đúng các cột đặc trưng: tiền tố `elo_`, `odds_`, `diff_`, vị trí, `h2h_*`, `FORM_KEYS` của hai đội, phong độ sân nhà của đội nhà và phong độ sân khách của đội khách.
+Chọn đúng các cột đặc trưng: tiền tố `elo_`, `odds_`, `diff_`, vị trí, `h2h_*`, `league_home_adv380`, `FORM_KEYS` của hai đội, phong độ sân nhà của đội nhà và phong độ sân khách của đội khách.
 Thống kê **của chính trận** (sút, kiểm soát bóng, xG trận đó…) không bao giờ được chọn.
 
 ### 9.6 `leakage_check(matches, full, cols, n_dates=5, seed=0)`: tự kiểm tra rò rỉ
@@ -680,7 +727,7 @@ Nhận xét:
 ## 10. Giai đoạn 6 – kiểm tra, tài liệu và chạy một lệnh
 
 ### 10.1 `validate.py`
-`run_checks(m, f, feat_report)` chạy **108 kiểm tra** trên `matches.csv` và `features.csv`. Hàm con `check(name, ok, detail)` ghi lại kết quả từng kiểm tra.
+`run_checks(m, f, feat_report)` chạy **124 kiểm tra** trên `matches.csv` và `features.csv`. Hàm con `check(name, ok, detail)` ghi lại kết quả từng kiểm tra.
 
 | Nhóm | Ví dụ kiểm tra |
 |---|---|
@@ -688,9 +735,11 @@ Nhận xét:
 | Định dạng | Ngày `YYYY-MM-DD`; giờ `HH:MM`; `status` ∈ {played, upcoming} |
 | Tỉ số | Trận đã đá có tỉ số; `result` khớp tỉ số; `score` khớp số bàn; bàn hiệp 1 ≤ cả trận; trận sắp đá không có tỉ số |
 | Miền giá trị | Mọi cột trong `clean.RANGES` nằm trong miền; kèo > 1; kiểm soát bóng hai đội = 100 ± 2 |
-| Nguồn | FotMob ghép được với mọi trận từ 2011/12; `mismatches.csv` rỗng |
+| Nguồn | FotMob ghép được với mọi trận từ 2011/12; `mismatches.csv` rỗng; có `source_manifest.json` với revision Hugging Face hợp lệ; mọi file lịch sử giống từng byte với `raw_data/` trên Hugging Face (= Raw Storage); mùa hiện tại đọc từ đầu ra crawler |
+| Đặc trưng thời gian | `rest_days` chỉ có giá trị giữa hai trận cùng mùa |
 | Cấu trúc mùa | Mỗi mùa đã xong có 20 đội, 380 trận, 38 trận mỗi đội; mùa hiện tại không có cặp nào gặp 2 lần cùng sân; trận tạm thời và trận sắp đá chỉ thuộc mùa hiện tại |
 | Đặc trưng | `features.csv` có đúng các trận như `matches.csv`; kiểm tra rò rỉ đạt; trận sắp đá không có nhãn nhưng có Elo; xác suất Elo trong [0, 1]; xác suất kèo cộng lại = 1; vị trí trong [1, 20] |
+| Độ tin cậy của phong độ | `window_n5` trong [0, 5], `xg_n5`, `fm_n5` ≤ `window_n5`; `xg5` trống đúng khi `xg_n5 = 0`; `points5` trống đúng khi `window_n5 = 0`; `form_age_days` ≥ 0; mỗi mùa từ 2001/02 có đúng 3 đội `promoted`; `league_home_adv380` trong [−1, 1] |
 
 Một số trường hợp đã biết được ghi là **cảnh báo**, không phải lỗi:
 - `KNOWN_INCOMPLETE`: 2003/04 và 2004/05 chỉ có 335 trận.
@@ -711,7 +760,7 @@ Sinh `DATA_DICTIONARY.md` tự động, nên tài liệu luôn khớp với dữ
 
 ### 10.3 `run_prepare.py`
 Chạy toàn bộ bằng một lệnh: `update_current_season.main()` (giai đoạn 1–4) → `features.main()` → `validate.main()` → `data_dictionary.main()`.
-Các cờ `--offline`, `--rebuild`, `--now` được chuyển thẳng xuống giai đoạn 4. Mã thoát là 0 nếu mọi kiểm tra đạt, 1 nếu có lỗi.
+Các cờ `--offline`, `--rebuild`, `--from-api`, `--now` được chuyển thẳng xuống giai đoạn 4. Mã thoát là 0 nếu mọi kiểm tra đạt, 1 nếu có lỗi.
 Thời gian chạy khoảng 1 phút; lần đầu chạy lâu hơn khoảng 45 giây vì phải đọc file nén FotMob.
 
 ---

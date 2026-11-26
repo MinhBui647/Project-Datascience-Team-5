@@ -1,3 +1,4 @@
+import hashlib
 import io
 import json
 import sys
@@ -11,7 +12,7 @@ import requests
 import clean
 import integrate
 import normalize
-from integrate import CURRENT_SEASON, LAST_SEASON, OUT_DIR, RAW_DIR
+from integrate import CURRENT_SEASON, FIRST_SEASON, LAST_SEASON, OUT_DIR, RAW_DIR
 
 UA = {"User-Agent": "Mozilla/5.0"}
 SEASON_CODE = f"{LAST_SEASON % 100:02d}{(LAST_SEASON + 1) % 100:02d}"         # "2627"
@@ -24,32 +25,41 @@ FM_FIXTURES_FILE = integrate.FOTMOB_DIR / f"fotmob_fixtures_{SEASON_DIR_LABEL}.j
 FM_API = "https://www.fotmob.com/api/data"
 MATCHES_FILE = OUT_DIR / "matches.csv"
 UPDATE_LOG = OUT_DIR / "update_log.csv"
+SOURCE_MANIFEST = OUT_DIR / "source_manifest.json"
 NEXT_ROUND_WINDOW = pd.Timedelta(days=1)  # the whole next round is added only this close to its first kick-off
 
+HF_REPO = "Toibinguz/epl-premier-league-dataset"
+HF_API = f"https://huggingface.co/api/datasets/{HF_REPO}"
+HF_FILES = f"https://huggingface.co/datasets/{HF_REPO}/resolve"
+CRAWLER_DIR = f"{SEASON_DIR_LABEL}_new"                                       # "2026_2027_new"
 
-# ---------------------------------------------------------------- 1. pull raw data
-def pull_football_data():
-    r = requests.get(f"https://www.football-data.co.uk/mmz4281/{SEASON_CODE}/E0.csv", headers=UA, timeout=30)
-    r.raise_for_status()
-    new = pd.read_csv(io.BytesIO(r.content), encoding="latin-1").dropna(subset=["HomeTeam", "FTHG"])
+
+# ---------------------------------------------------------------- 1a. write raw files (same rules for any origin)
+def sha256(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def git_blob_sha1(data):
+    """Id Hugging Face (git) gives a non-LFS file: sha1 of 'blob <size>\\0' + content."""
+    return hashlib.sha1(b"blob %d\0" % len(data) + data).hexdigest()
+
+
+def write_football_data(content, origin):
+    new = pd.read_csv(io.BytesIO(content), encoding="latin-1").dropna(subset=["HomeTeam", "FTHG"])
     old_rows = 0
     if FD_FILE.exists():
         old_rows = len(pd.read_csv(FD_FILE, encoding="latin-1").dropna(subset=["HomeTeam", "FTHG"]))
     if len(new) < old_rows:  # a snapshot must never lose matches
-        print(f"  football-data: remote has {len(new)} matches < local {old_rows}, local file kept")
-        return 0
-    FD_FILE.write_bytes(r.content)
-    print(f"  football-data: {old_rows} -> {len(new)} matches")
-    return len(new) - old_rows
+        print(f"  football-data ({origin}): {len(new)} matches < local {old_rows}, local file kept")
+        return
+    FD_FILE.write_bytes(content)
+    print(f"  football-data ({origin}): {old_rows} -> {len(new)} matches")
 
 
-def pull_understat():
-    r = requests.get(f"https://understat.com/getLeagueData/EPL/{LAST_SEASON}", timeout=30,
-                     headers={**UA, "X-Requested-With": "XMLHttpRequest",
-                              "Referer": f"https://understat.com/league/EPL/{LAST_SEASON}"})
-    r.raise_for_status()
+def write_understat(dates, origin):
+    """dates = 'dates' list of Understat getLeagueData; upsert by understat_id into the all-seasons CSV."""
     rows = []
-    for m in r.json()["dates"]:
+    for m in dates:
         fc = m.get("forecast") or {}
         rows.append({"season": SEASON_DIR_LABEL, "understat_id": int(m["id"]), "datetime": m["datetime"],
                      "is_result": bool(m["isResult"]), "home_team": m["h"]["title"], "away_team": m["a"]["title"],
@@ -62,26 +72,17 @@ def pull_understat():
     merged = pd.concat([old[~old.understat_id.isin(new.understat_id)], new], ignore_index=True)  # upsert
     merged = merged.sort_values(["season", "datetime", "understat_id"]).reset_index(drop=True)
     merged.to_csv(US_FILE, index=False)
-    played_now = int(new.is_result.sum())
-    print(f"  understat: {played_before} -> {played_now} played matches of {len(new)}")
-    return played_now - played_before
+    print(f"  understat ({origin}): {played_before} -> {int(new.is_result.sum())} played matches of {len(new)}")
 
 
-def pull_fpl():
-    fixtures = requests.get("https://fantasy.premierleague.com/api/fixtures/", headers=UA, timeout=30).json()
-    teams = requests.get("https://fantasy.premierleague.com/api/bootstrap-static/", headers=UA, timeout=30).json()["teams"]
+def write_fpl(fixtures, teams, origin):
     pd.DataFrame(fixtures).to_csv(FPL_FIXTURES_FILE, index=False)
     pd.DataFrame(teams)[["id", "code", "name", "short_name"]].to_csv(FPL_TEAMS_FILE, index=False)
-    print(f"  fpl: {len(fixtures)} fixtures, {len(teams)} teams")
+    print(f"  fpl ({origin}): {len(fixtures)} fixtures, {len(teams)} teams")
 
 
-def pull_fotmob():
-    """Season fixtures -> fotmob_fixtures_<season>.json; every finished match not yet stored (with stats)
-    -> raw_data/sofascore/cache_matches/<FotMob match id>.json. De-duplication by FotMob match id."""
-    r = requests.get(f"{FM_API}/leagues", params={"id": 47, "season": f"{LAST_SEASON}/{LAST_SEASON + 1}"},
-                     headers=UA, timeout=30)
-    r.raise_for_status()
-    league = r.json()
+def write_fotmob_fixtures(league, origin):
+    """Returns the finished, not cancelled matches of the season."""
     finished = [m for m in league["fixtures"]["allMatches"]
                 if m["status"].get("finished") and not m["status"].get("cancelled")]
     old_finished = 0
@@ -90,29 +91,163 @@ def pull_fotmob():
         old_finished = sum(bool(m["status"].get("finished")) for m in old["fixtures"]["allMatches"])
     if len(finished) >= old_finished:  # a snapshot must never lose results
         FM_FIXTURES_FILE.write_text(json.dumps(league, ensure_ascii=False), encoding="utf-8")
+    return finished
 
+
+def save_fotmob_detail(match_id, content):
+    """raw_data/sofascore/cache_matches/<FotMob id>.json - one file per match id, so never duplicated."""
+    if not integrate.parse_fotmob_match(json.loads(content)):
+        return False
+    integrate.FOTMOB_NEW_DIR.mkdir(parents=True, exist_ok=True)
+    (integrate.FOTMOB_NEW_DIR / f"{match_id}.json").write_bytes(content)
+    return True
+
+
+# ---------------------------------------------------------------- 1b. default origin: the crawler's output on HF
+def hf_revision():
+    r = requests.get(HF_API, headers=UA, timeout=30)
+    r.raise_for_status()
+    return r.json()["sha"]
+
+
+def hf_tree(revision, folder):
+    """{relative_path: entry} of every file under folder at that revision (follows pagination)."""
+    url, files = f"{HF_API}/tree/{revision}/{folder}?recursive=true", {}
+    while url:
+        r = requests.get(url, headers=UA, timeout=60)
+        r.raise_for_status()
+        files.update({e["path"]: e for e in r.json() if e["type"] == "file"})
+        url = r.links.get("next", {}).get("url")
+    return files
+
+
+def hf_get(revision, path):
+    r = requests.get(f"{HF_FILES}/{revision}/{path}", headers=UA, timeout=120)
+    r.raise_for_status()
+    return r.content
+
+
+def same_bytes(entry, data):
+    lfs = entry.get("lfs") or {}
+    return lfs.get("oid") == sha256(data) if lfs else entry.get("oid") == git_blob_sha1(data)
+
+
+def pull_from_crawler():
+    """Read the crawler's running-season files at one pinned revision and write them where stages 1-3 read."""
+    revision = hf_revision()
+    tree = hf_tree(revision, CRAWLER_DIR)
+    used = []
+
+    def get(name):
+        path = f"{CRAWLER_DIR}/{name}"
+        data = hf_get(revision, path)
+        used.append({"relative_path": path, "content_sha256": sha256(data), "bytes": len(data)})
+        return data
+
+    origin = f"crawler {revision[:7]}"
+    write_football_data(get(f"football_data_raw_{SEASON_CODE}.csv"), origin)
+    write_understat(json.loads(get(f"understat_raw_{SEASON_DIR_LABEL}.json"))["dates"], origin)
+    write_fpl(json.loads(get("fpl_fixtures_latest.json")), json.loads(get("fpl_bootstrap_latest.json"))["teams"],
+              origin)
+    finished = write_fotmob_fixtures(json.loads(get(f"fotmob_fixtures_{SEASON_DIR_LABEL}.json")), origin)
+
+    # match details: the crawler's file wins whenever it has the match (replaces any API copy)
+    prefix, saved, missing = f"{CRAWLER_DIR}/matches/fotmob/", 0, []
+    for m in finished:
+        path, local = f"{prefix}{m['id']}.json", integrate.FOTMOB_NEW_DIR / f"{m['id']}.json"
+        if path not in tree:
+            missing.append(m["id"])
+            continue
+        if local.exists() and same_bytes(tree[path], local.read_bytes()):
+            used.append({"relative_path": path, "content_sha256": sha256(local.read_bytes()),
+                         "bytes": local.stat().st_size})
+            continue
+        saved += save_fotmob_detail(m["id"], get(path[len(CRAWLER_DIR) + 1:]))
+    print(f"  fotmob ({origin}): {len(finished)} finished matches, {saved} match files updated"
+          + (f", not crawled yet: {missing}" if missing else ""))
+    return revision, used
+
+
+# ---------------------------------------------------------------- 1c. fallback origin: the source APIs (--from-api)
+def pull_from_api():
+    """Same files, straight from the source APIs - only when the crawler output is not available."""
+    r = requests.get(f"https://www.football-data.co.uk/mmz4281/{SEASON_CODE}/E0.csv", headers=UA, timeout=30)
+    r.raise_for_status()
+    write_football_data(r.content, "api")
+    r = requests.get(f"https://understat.com/getLeagueData/EPL/{LAST_SEASON}", timeout=30,
+                     headers={**UA, "X-Requested-With": "XMLHttpRequest",
+                              "Referer": f"https://understat.com/league/EPL/{LAST_SEASON}"})
+    r.raise_for_status()
+    write_understat(r.json()["dates"], "api")
+    write_fpl(requests.get("https://fantasy.premierleague.com/api/fixtures/", headers=UA, timeout=30).json(),
+              requests.get("https://fantasy.premierleague.com/api/bootstrap-static/", headers=UA,
+                           timeout=30).json()["teams"], "api")
+    r = requests.get(f"{FM_API}/leagues", params={"id": 47, "season": f"{LAST_SEASON}/{LAST_SEASON + 1}"},
+                     headers=UA, timeout=30)
+    r.raise_for_status()
+    finished = write_fotmob_fixtures(r.json(), "api")
     known = integrate.read_fotmob_details()
     have_stats = set(known.fm_match_id[known.home_possession.notna()].astype(int))
-    todo = [int(m["id"]) for m in finished if int(m["id"]) not in have_stats]
-    integrate.FOTMOB_NEW_DIR.mkdir(parents=True, exist_ok=True)
     saved = 0
-    for match_id in todo:
-        d = requests.get(f"{FM_API}/matchDetails", params={"matchId": match_id}, headers=UA, timeout=30)
-        if d.ok and integrate.parse_fotmob_match(d.json()):
-            (integrate.FOTMOB_NEW_DIR / f"{match_id}.json").write_text(d.text, encoding="utf-8")
-            saved += 1
+    for m in finished:
+        if int(m["id"]) in have_stats:
+            continue
+        d = requests.get(f"{FM_API}/matchDetails", params={"matchId": m["id"]}, headers=UA, timeout=30)
+        saved += d.ok and save_fotmob_detail(m["id"], d.content)
         time.sleep(0.5)
-    print(f"  fotmob: {len(finished)} finished matches, {saved} new match details saved")
-    return saved
+    print(f"  fotmob (api): {len(finished)} finished matches, {saved} new match details saved")
 
 
-def pull_raw():
-    for name, fn in [("football-data", pull_football_data), ("understat", pull_understat), ("fpl", pull_fpl),
-                     ("fotmob", pull_fotmob)]:
-        try:
-            fn()
-        except Exception as e:  # keep going with the raw files already on disk
-            print(f"  {name}: download failed ({e}); using local raw file")
+# ---------------------------------------------------------------- 1d. lineage: which bytes were used
+def historical_raw_files():
+    """Raw files stages 1-3 read that stage 4 never changes (identical to raw_data/ on HF)."""
+    fd = [RAW_DIR / "football_data_co_uk" / f"football_data_raw_{y % 100:02d}{(y + 1) % 100:02d}.csv"
+          for y in range(FIRST_SEASON, LAST_SEASON)]
+    return fd + [RAW_DIR / "transfermarkt" / "tfm_games_full.csv.gz", integrate.FOTMOB_ARCHIVE]
+
+
+def write_source_manifest(revision, crawler_used):
+    """Record exactly which published bytes produced data/clean - joinable with Raw Storage
+    (raw.snapshot_runs.hf_revision -> raw.file_observations.relative_path -> raw.raw_files.content_sha256)."""
+    raw_tree = hf_tree(revision, "raw_data")
+    historical = []
+    for local in historical_raw_files():
+        data = local.read_bytes()
+        rel = "raw_data/" + local.relative_to(RAW_DIR).as_posix()
+        historical.append({"relative_path": rel, "content_sha256": sha256(data), "bytes": len(data),
+                           "same_as_hf": rel in raw_tree and same_bytes(raw_tree[rel], data)})
+    # past seasons of the Understat CSV come from raw_data/ on HF, the running season from the crawler
+    us_rel = "raw_data/" + US_FILE.relative_to(RAW_DIR).as_posix()
+    hf_us = pd.read_csv(io.BytesIO(hf_get(revision, us_rel)))
+    local_us = pd.read_csv(US_FILE)
+    past = lambda d: d[d.season != SEASON_DIR_LABEL].sort_values("understat_id").reset_index(drop=True)
+    historical.append({"relative_path": us_rel, "content_sha256": sha256(US_FILE.read_bytes()),
+                       "bytes": US_FILE.stat().st_size, "note": f"past seasons from HF, {SEASON_DIR_LABEL} from "
+                       f"{CRAWLER_DIR}/understat_raw_{SEASON_DIR_LABEL}.json",
+                       "same_as_hf": past(hf_us).astype(str).equals(past(local_us).astype(str))})
+    manifest = {"repo_id": HF_REPO, "hf_revision": revision, "created_at": datetime.now(timezone.utc).isoformat(),
+                "raw_storage_join": "raw.snapshot_runs(repo_id, hf_revision) -> raw.file_observations"
+                                    "(snapshot_id, relative_path) -> raw.raw_files(content_sha256)",
+                "historical_raw_data": historical, "crawler_files": sorted(crawler_used,
+                                                                           key=lambda e: e["relative_path"])}
+    SOURCE_MANIFEST.write_text(json.dumps(manifest, ensure_ascii=False, indent=2), encoding="utf-8")
+    bad = [h["relative_path"] for h in historical if not h["same_as_hf"]]
+    print(f"  manifest: revision {revision[:7]}, {len(historical)} historical files "
+          f"({'all identical to HF' if not bad else f'DIFFERENT from HF: {bad}'}), {len(crawler_used)} crawler files")
+
+
+def pull_raw(from_api=False):
+    """Returns the HF revision the raw files correspond to (None when pulled from the APIs)."""
+    try:
+        if from_api:
+            pull_from_api()
+            return None
+        revision, used = pull_from_crawler()
+        write_source_manifest(revision, used)
+        return revision
+    except Exception as e:  # keep going with the raw files already on disk
+        print(f"  download failed ({e}); using the local raw files")
+        return None
 
 
 # ---------------------------------------------------------------- 3. matches.csv
@@ -213,9 +348,10 @@ def update_matches(now, rebuild=False):
         else pd.DataFrame(columns=columns)
     removed_upcoming = old[old.status == "upcoming"]
     kept = old[(old.status == "played") & ~old.provisional.astype(bool)]  # final rows are never dropped
-    # ... but refreshed from cleaned.csv, so a new source / column reaches them; old values only fill gaps
-    kept = (cleaned.set_index("match_id").reindex(kept.match_id).combine_first(kept.set_index("match_id"))
-            .reset_index())
+    # ... but a final row still in cleaned.csv is replaced by it, so new sources / columns and cleaning rules
+    # (cells deliberately blanked) reach it; the old row is kept only if the match left the raw data
+    kept = pd.concat([cleaned[cleaned.match_id.isin(kept.match_id)], kept[~kept.match_id.isin(cleaned.match_id)]],
+                     ignore_index=True)
     replaced_provisional = old[(old.status == "played") & old.provisional.astype(bool)]
 
     new_played = cleaned[~cleaned.match_id.isin(kept.match_id)]                 # de-duplication by match_id
@@ -257,19 +393,26 @@ def update_matches(now, rebuild=False):
 
 
 def main():
-    rebuild, offline = "--rebuild" in sys.argv, "--offline" in sys.argv
+    rebuild, offline, from_api = "--rebuild" in sys.argv, "--offline" in sys.argv, "--from-api" in sys.argv
     now = pd.Timestamp(sys.argv[sys.argv.index("--now") + 1], tz="UTC") if "--now" in sys.argv \
         else pd.Timestamp(datetime.now(timezone.utc))
-    print("1/4 Pulling new raw data ..." if not offline else "1/4 Offline: using raw files on disk")
+    print("1/4 Offline: using raw files on disk" if offline else
+          f"1/4 Pulling new raw data from {'the source APIs' if from_api else f'the crawler output ({HF_REPO})'} ...")
+    revision = None
     if not offline:
-        pull_raw()
+        revision = pull_raw(from_api)
+    elif SOURCE_MANIFEST.exists():  # raw files on disk are still those of the last pinned revision
+        revision = json.loads(SOURCE_MANIFEST.read_text(encoding="utf-8"))["hf_revision"]
     print("2/4 Rebuilding stages 1-3 ...")
     integrate.main()
     normalize.main()
     clean.main()
     print("3/4 Updating matches.csv ...")
     out, s, _, added, provisional, upcoming = update_matches(now, rebuild)
-    pd.DataFrame([s]).to_csv(UPDATE_LOG, mode="a", header=not UPDATE_LOG.exists(), index=False)
+    s["raw_origin"] = "api" if from_api and not offline else "crawler (HF)"
+    s["hf_revision"] = revision
+    log = pd.read_csv(UPDATE_LOG) if UPDATE_LOG.exists() else pd.DataFrame()
+    pd.concat([log, pd.DataFrame([s])], ignore_index=True).to_csv(UPDATE_LOG, index=False)  # new columns stay aligned
     print("4/4 Done.\n")
 
     show = ["date", "kickoff_time", "home_team", "away_team", "score"]

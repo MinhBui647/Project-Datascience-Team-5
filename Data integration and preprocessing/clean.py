@@ -4,12 +4,13 @@ import json
 import numpy as np
 import pandas as pd
 
-from integrate import CURRENT_SEASON, FM_FLOAT, OUT_DIR
+from integrate import CURRENT_SEASON, FM_COLUMNS, FM_FLOAT, OUT_DIR
 
 CLOSED_DOORS = (pd.Timestamp("2020-06-17"), pd.Timestamp("2021-05-23"))
 SEASON_MATCHES = 380
 REFEREE_MIN_MATCHES = 5
 POSSESSION_TOLERANCE = 2  # home + away possession must be 100 +- 2 (rounding)
+FM_MIN_SEASON_COVERAGE = 0.5  # a FotMob stat is kept for a season only if FotMob published it for >= 50 % of it
 
 # column -> (min, max) valid range; None = unbounded
 RANGES = {
@@ -23,7 +24,7 @@ RANGES = {
     "attendance": (0, 100_000),
     # FotMob
     **{f"{s}_{c}": rng for s in ("home", "away") for c, rng in {
-        "possession": (0, 100), "pass_accuracy": (0, 100),
+        "possession": (10, 90), "pass_accuracy": (0, 100),  # EPL record is ~83 %; 3 % (NEW-TOT 2016) is a source error
         "big_chances": (0, 20), "big_chances_missed": (0, 20),
         "shots_inside_box": (0, 60), "shots_outside_box": (0, 60),
         "passes": (0, 1500), "accurate_passes": (0, 1500), "touches_opp_box": (0, 150),
@@ -102,6 +103,18 @@ def fix_consistency(df):
                 record(df, bad, c, np.nan, "R11", f"{part} > {whole}")
 
 
+def drop_sparse_fotmob(df):
+    """FotMob published some stats for only a handful of matches in a season (e.g. shots inside / outside the box
+    for 1-49 matches before 2016/17, several of them 0-0 while football-data counts 14-25 shots): unreliable
+    leftovers that would bias the rolling form. Keep a stat only in seasons where most FotMob matches have it."""
+    with_fm = df.fm_match_id.notna()
+    for col in FM_COLUMNS:
+        coverage = df[with_fm].groupby("season")[col].apply(lambda s: s.notna().mean())
+        sparse = coverage[(coverage > 0) & (coverage < FM_MIN_SEASON_COVERAGE)].index
+        record(df, df.season.isin(sparse) & df[col].notna(), col, np.nan, "R12",
+               f"FotMob published this stat for < {FM_MIN_SEASON_COVERAGE:.0%} of the season's matches")
+
+
 def fix_referees(df):
     counts = df.groupby(["season", "referee"]).size()
     single = df.referee.notna() & (df.referee.map(df.referee.value_counts()) == 1)
@@ -152,6 +165,7 @@ def main():
     df = drop_duplicates(df)
     fix_formats_and_ranges(df)
     fix_consistency(df)
+    drop_sparse_fotmob(df)
     fix_referees(df)
     fill_closed_doors(df)
     outside_window = check_season_window(df)
