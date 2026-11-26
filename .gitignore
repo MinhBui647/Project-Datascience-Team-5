@@ -7,6 +7,9 @@ __pycache__/
 env/
 venv/
 ENV/
+.venv/
+.venv_v2/
+.venv_msys2_backup/
 build/
 develop-eggs/
 dist/
@@ -22,21 +25,46 @@ wheels/
 *.egg-info/
 .installed.cfg
 *.egg
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+htmlcov/
 
-# Data raw cache & scratch
-data/
+# Data raw cache, large CSVs & generated model runs (stored on Hugging Face Hub / recreated by run_pipeline.py)
 raw/
 raw_data/
+raw-data/
+raw-archive-v2/
+archive-quarantine/
 2026_2027_new/
 clean/
+data/*
+!data/00_master_entities/
+!data/README.md
+!data/dataset_audit_report.json
+outputs/
+exports/
+test-artifacts/
 scratch/
 .cache/
 *.tmp
 *.log
+*.bak
+
+# Keep EDA deliverable archive while ignoring other zips
+*.zip
+!reports/EDA_matches_features.zip
+
+# Local-only Raw Storage regression tests
+/tests/
+/verification/
 
 # Environment variables & secrets (PROTECT FROM TOKEN SCANNERS)
 .env
 .env.*
+!.env.example
+!.env.v2.example
 secrets.json
 *token*.txt
 *access_key*.txt
@@ -48,6 +76,4 @@ crawler_pipeline/hf_access_key.txt
 .idea/
 .DS_Store
 Thumbs.db
-
-# Antigravity agent files
 .system_generated/
