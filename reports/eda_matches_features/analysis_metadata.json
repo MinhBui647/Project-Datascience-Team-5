@@ -1,0 +1,799 @@
+{
+  "created_at": "2026-11-26T21:12:08.503496+07:00",
+  "inputs": {
+    "matches": {
+      "path": "clean\\matches.csv",
+      "sha256": "502c58d9170fb661d0fe2d410c64d55a466d37c42378bca58ecead2bd6fbe915",
+      "bytes": 3716963
+    },
+    "features": {
+      "path": "clean\\features.csv",
+      "sha256": "84fab0f7b1b8a66acdb5070897b89088de56a5587629514d5febdb516a1b6bd9",
+      "bytes": 7521761
+    }
+  },
+  "rows_matches": 9870,
+  "columns_matches": 106,
+  "rows_features": 9870,
+  "columns_features": 113,
+  "predictors_catalogued": 98,
+  "complete_seasons": [
+    "2000/01",
+    "2001/02",
+    "2002/03",
+    "2005/06",
+    "2006/07",
+    "2007/08",
+    "2008/09",
+    "2009/10",
+    "2010/11",
+    "2011/12",
+    "2012/13",
+    "2013/14",
+    "2014/15",
+    "2015/16",
+    "2016/17",
+    "2017/18",
+    "2018/19",
+    "2019/20",
+    "2020/21",
+    "2021/22",
+    "2022/23",
+    "2023/24",
+    "2024/25",
+    "2025/26"
+  ],
+  "complete_season_matches": 9120,
+  "common_association_sample": 4426,
+  "libraries": {
+    "python": "3.13.2",
+    "pandas": "3.0.6",
+    "numpy": "2.4.0",
+    "matplotlib": "3.10.8"
+  },
+  "source_semantics": "origin/Data_itegration at eaef4cd: Data integration and preprocessing/features.py",
+  "audit_details": {
+    "matches_shape": [
+      9870,
+      106
+    ],
+    "features_shape": [
+      9870,
+      113
+    ],
+    "coverage_by_season": [
+      {
+        "season": "2000/01",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2000-08-19",
+        "last_date": "2001-05-19",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2001/02",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2001-08-18",
+        "last_date": "2002-05-11",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2002/03",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2002-08-17",
+        "last_date": "2003-05-11",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2003/04",
+        "matches": 335,
+        "clubs": 20,
+        "first_date": "2003-08-16",
+        "last_date": "2004-05-08",
+        "rows_season_complete": 0,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2004/05",
+        "matches": 335,
+        "clubs": 20,
+        "first_date": "2004-08-14",
+        "last_date": "2005-04-20",
+        "rows_season_complete": 0,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2005/06",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2005-08-13",
+        "last_date": "2006-05-07",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2006/07",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2006-08-19",
+        "last_date": "2007-05-13",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2007/08",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2007-08-11",
+        "last_date": "2008-05-11",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2008/09",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2008-08-16",
+        "last_date": "2009-05-24",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2009/10",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2009-08-15",
+        "last_date": "2010-05-09",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2010/11",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2010-08-14",
+        "last_date": "2011-05-22",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2011/12",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2011-08-13",
+        "last_date": "2012-05-13",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2012/13",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2012-08-18",
+        "last_date": "2013-05-19",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2013/14",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2013-08-17",
+        "last_date": "2014-05-11",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2014/15",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2014-08-16",
+        "last_date": "2015-05-24",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2015/16",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2015-08-08",
+        "last_date": "2016-05-17",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2016/17",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2016-08-13",
+        "last_date": "2017-05-21",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2017/18",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2017-08-11",
+        "last_date": "2018-05-13",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2018/19",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2018-08-10",
+        "last_date": "2019-05-12",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2019/20",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2019-08-09",
+        "last_date": "2020-07-26",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2020/21",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2020-09-12",
+        "last_date": "2021-05-23",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2021/22",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2021-08-13",
+        "last_date": "2022-05-22",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2022/23",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2022-08-05",
+        "last_date": "2023-05-28",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2023/24",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2023-08-11",
+        "last_date": "2024-05-19",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2024/25",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2024-08-16",
+        "last_date": "2025-05-25",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2025/26",
+        "matches": 380,
+        "clubs": 20,
+        "first_date": "2025-08-15",
+        "last_date": "2026-05-24",
+        "rows_season_complete": 380,
+        "expected_matches_double_round_robin": 380
+      },
+      {
+        "season": "2026/27",
+        "matches": 80,
+        "clubs": 20,
+        "first_date": "2026-08-21",
+        "last_date": "2026-10-25",
+        "rows_season_complete": 0,
+        "expected_matches_double_round_robin": 380
+      }
+    ],
+    "league_counts": {
+      "Premier League": 9870
+    },
+    "source_flags_counts": {
+      "FD+US+TM+FM": 4560,
+      "FD": 3821,
+      "FD+TM+FM": 760,
+      "FD+FM": 649,
+      "FD+US+FM": 80
+    },
+    "shared_field_mismatch_counts": {
+      "season": 0,
+      "date": 0,
+      "kickoff_time": 0,
+      "home_club_id": 0,
+      "home_team": 0,
+      "away_club_id": 0,
+      "away_team": 0,
+      "home_goals": 0,
+      "away_goals": 0,
+      "result": 0,
+      "status": 0,
+      "provisional": 0,
+      "postponed": 0,
+      "gameweek": 0
+    },
+    "missing_rate_matches": {
+      "match_id": 0.0,
+      "league": 0.0,
+      "league_code": 0.0,
+      "season": 0.0,
+      "season_start_year": 0.0,
+      "date": 0.0,
+      "kickoff_time": 0.7223910840932117,
+      "home_club_id": 0.0,
+      "home_team": 0.0,
+      "away_club_id": 0.0,
+      "away_team": 0.0,
+      "score": 0.0,
+      "home_goals": 0.0,
+      "away_goals": 0.0,
+      "result": 0.0,
+      "ht_score": 0.0,
+      "ht_home_goals": 0.0,
+      "ht_away_goals": 0.0,
+      "ht_result": 0.0,
+      "home_shots": 0.00020263424518743666,
+      "away_shots": 0.00030395136778115504,
+      "home_shots_on_target": 0.00020263424518743666,
+      "away_shots_on_target": 0.00030395136778115504,
+      "home_corners": 0.0,
+      "away_corners": 0.0,
+      "home_fouls": 0.0,
+      "away_fouls": 0.0,
+      "home_yellow_cards": 0.0,
+      "away_yellow_cards": 0.0,
+      "home_red_cards": 0.0,
+      "away_red_cards": 0.0,
+      "home_xg": 0.5298885511651469,
+      "away_xg": 0.5298885511651469,
+      "attendance": 0.38551165146909827,
+      "stadium": 0.46099290780141844,
+      "referee": 0.0,
+      "home_manager": 0.46099290780141844,
+      "away_manager": 0.46099290780141844,
+      "home_formation": 0.49949341438703143,
+      "home_formation_shape": 0.49949341438703143,
+      "away_formation": 0.49949341438703143,
+      "away_formation_shape": 0.49949341438703143,
+      "home_possession": 0.3900709219858156,
+      "away_possession": 0.3900709219858156,
+      "home_big_chances": 0.6068895643363729,
+      "away_big_chances": 0.6068895643363729,
+      "home_big_chances_missed": 0.6068895643363729,
+      "away_big_chances_missed": 0.6068895643363729,
+      "home_shots_inside_box": 0.6068895643363729,
+      "away_shots_inside_box": 0.6068895643363729,
+      "home_shots_outside_box": 0.6068895643363729,
+      "away_shots_outside_box": 0.6068895643363729,
+      "home_passes": 0.6068895643363729,
+      "away_passes": 0.6068895643363729,
+      "home_accurate_passes": 0.6068895643363729,
+      "away_accurate_passes": 0.6068895643363729,
+      "home_touches_opp_box": 0.7936170212765957,
+      "away_touches_opp_box": 0.7936170212765957,
+      "home_tackles": 0.6068895643363729,
+      "away_tackles": 0.6068895643363729,
+      "home_interceptions": 0.6068895643363729,
+      "away_interceptions": 0.6068895643363729,
+      "home_clearances": 0.6068895643363729,
+      "away_clearances": 0.6068895643363729,
+      "home_duels_won": 0.6068895643363729,
+      "away_duels_won": 0.6068895643363729,
+      "home_saves": 0.6068895643363729,
+      "away_saves": 0.6068895643363729,
+      "home_fm_xg": 0.7608915906788247,
+      "away_fm_xg": 0.7608915906788247,
+      "home_fm_npxg": 0.7608915906788247,
+      "away_fm_npxg": 0.7608915906788247,
+      "home_fm_xg_open_play": 0.7608915906788247,
+      "away_fm_xg_open_play": 0.7608915906788247,
+      "home_fm_xg_set_play": 0.7611955420466059,
+      "away_fm_xg_set_play": 0.7611955420466059,
+      "home_fm_xgot": 0.7621073961499494,
+      "away_fm_xgot": 0.7621073961499494,
+      "home_pass_accuracy": 0.6068895643363729,
+      "away_pass_accuracy": 0.6068895643363729,
+      "b365_home_odds": 0.07700101317122594,
+      "b365_draw_odds": 0.07700101317122594,
+      "b365_away_odds": 0.07700101317122594,
+      "pinnacle_home_odds": 0.47821681864235055,
+      "pinnacle_draw_odds": 0.47821681864235055,
+      "pinnacle_away_odds": 0.47821681864235055,
+      "avg_home_odds": 0.1833839918946302,
+      "avg_draw_odds": 0.1833839918946302,
+      "avg_away_odds": 0.1833839918946302,
+      "b365_close_home_odds": 0.7223910840932117,
+      "b365_close_draw_odds": 0.7223910840932117,
+      "b365_close_away_odds": 0.7223910840932117,
+      "pinnacle_close_home_odds": 0.47821681864235055,
+      "pinnacle_close_draw_odds": 0.47821681864235055,
+      "pinnacle_close_away_odds": 0.47821681864235055,
+      "avg_close_home_odds": 0.7223910840932117,
+      "avg_close_draw_odds": 0.7223910840932117,
+      "avg_close_away_odds": 0.7223910840932117,
+      "fm_match_id": 0.3871327254305978,
+      "source_flags": 0.0,
+      "attendance_imputed": 0.0,
+      "season_complete": 0.0,
+      "status": 0.0,
+      "provisional": 0.0,
+      "postponed": 0.0,
+      "gameweek": 0.9918946301925026
+    },
+    "missing_rate_features": {
+      "match_id": 0.0,
+      "season": 0.0,
+      "date": 0.0,
+      "kickoff_time": 0.7223910840932117,
+      "gameweek": 0.9918946301925026,
+      "home_club_id": 0.0,
+      "home_team": 0.0,
+      "away_club_id": 0.0,
+      "away_team": 0.0,
+      "status": 0.0,
+      "provisional": 0.0,
+      "postponed": 0.0,
+      "home_elo": 0.0,
+      "away_elo": 0.0,
+      "elo_diff": 0.0,
+      "elo_home_win_prob": 0.0,
+      "home_position": 0.02735562310030395,
+      "away_position": 0.02735562310030395,
+      "home_form": 0.002026342451874367,
+      "home_wins5": 0.002026342451874367,
+      "home_draws5": 0.002026342451874367,
+      "home_losses5": 0.002026342451874367,
+      "home_points5": 0.002026342451874367,
+      "home_goals_for5": 0.002026342451874367,
+      "home_goals_against5": 0.002026342451874367,
+      "home_shots_on_target5": 0.002026342451874367,
+      "home_xg5": 0.5317122593718339,
+      "home_xga5": 0.5317122593718339,
+      "home_opp_elo5": 0.002026342451874367,
+      "home_perf_vs_elo5": 0.002026342451874367,
+      "home_possession5": 0.38247213779128675,
+      "home_pass_accuracy5": 0.6085106382978723,
+      "home_big_chances5": 0.6085106382978723,
+      "home_big_chances_against5": 0.6085106382978723,
+      "home_box_shots5": 0.6085106382978723,
+      "home_box_shots_against5": 0.6085106382978723,
+      "home_box_touches5": 0.7770010131712259,
+      "home_box_touches_against5": 0.7770010131712259,
+      "home_xgot5": 0.762613981762918,
+      "home_xgot_against5": 0.762613981762918,
+      "home_home_points5": 0.004660587639311043,
+      "home_home_goals_for5": 0.004660587639311043,
+      "home_home_goals_against5": 0.004660587639311043,
+      "home_played": 0.0,
+      "home_ppg": 0.02735562310030395,
+      "home_goals_for_pg": 0.02735562310030395,
+      "home_goals_against_pg": 0.02735562310030395,
+      "home_rest_days": 0.02735562310030395,
+      "home_window_n5": 0.0,
+      "home_xg_n5": 0.0,
+      "home_fm_n5": 0.0,
+      "home_form_age_days": 0.002026342451874367,
+      "home_promoted": 0.03850050658561297,
+      "away_form": 0.0026342451874366768,
+      "away_wins5": 0.0026342451874366768,
+      "away_draws5": 0.0026342451874366768,
+      "away_losses5": 0.0026342451874366768,
+      "away_points5": 0.0026342451874366768,
+      "away_goals_for5": 0.0026342451874366768,
+      "away_goals_against5": 0.0026342451874366768,
+      "away_shots_on_target5": 0.0026342451874366768,
+      "away_xg5": 0.5317122593718339,
+      "away_xga5": 0.5317122593718339,
+      "away_opp_elo5": 0.0026342451874366768,
+      "away_perf_vs_elo5": 0.0026342451874366768,
+      "away_possession5": 0.383080040526849,
+      "away_pass_accuracy5": 0.6088145896656535,
+      "away_big_chances5": 0.6088145896656535,
+      "away_big_chances_against5": 0.6088145896656535,
+      "away_box_shots5": 0.6088145896656535,
+      "away_box_shots_against5": 0.6088145896656535,
+      "away_box_touches5": 0.7771023302938197,
+      "away_box_touches_against5": 0.7771023302938197,
+      "away_xgot5": 0.762208713272543,
+      "away_xgot_against5": 0.762208713272543,
+      "away_away_points5": 0.004660587639311043,
+      "away_away_goals_for5": 0.004660587639311043,
+      "away_away_goals_against5": 0.004660587639311043,
+      "away_played": 0.0,
+      "away_ppg": 0.02735562310030395,
+      "away_goals_for_pg": 0.02735562310030395,
+      "away_goals_against_pg": 0.02735562310030395,
+      "away_rest_days": 0.02735562310030395,
+      "away_window_n5": 0.0,
+      "away_xg_n5": 0.0,
+      "away_fm_n5": 0.0,
+      "away_form_age_days": 0.0026342451874366768,
+      "away_promoted": 0.03850050658561297,
+      "h2h_matches": 0.0,
+      "h2h_home_points": 0.0812563323201621,
+      "h2h_home_goal_diff": 0.0812563323201621,
+      "league_home_adv380": 0.03850050658561297,
+      "odds_home_prob": 0.07700101317122594,
+      "odds_draw_prob": 0.07700101317122594,
+      "odds_away_prob": 0.07700101317122594,
+      "position_diff": 0.027659574468085105,
+      "diff_points5": 0.0035460992907801418,
+      "diff_goals_for5": 0.0035460992907801418,
+      "diff_goals_against5": 0.0035460992907801418,
+      "diff_shots_on_target5": 0.0035460992907801418,
+      "diff_xg5": 0.5325227963525836,
+      "diff_xga5": 0.5325227963525836,
+      "diff_ppg": 0.027659574468085105,
+      "diff_perf_vs_elo5": 0.0035460992907801418,
+      "diff_possession5": 0.3872340425531915,
+      "diff_big_chances5": 0.6094224924012158,
+      "diff_big_chances_against5": 0.6094224924012158,
+      "diff_box_touches5": 0.7826747720364742,
+      "diff_xgot5": 0.7631205673758865,
+      "diff_xgot_against5": 0.7631205673758865,
+      "home_goals": 0.0,
+      "away_goals": 0.0,
+      "result": 0.0
+    },
+    "numeric_predictor_complete_case_rows": 2049,
+    "all_column_complete_case_rows": 65,
+    "shot_components_exceed_total_unique_matches": 157,
+    "zero_shot_components_positive_total_unique_matches": 0,
+    "zero_shot_components_positive_total_side_counts": {
+      "home": 0,
+      "away": 0
+    },
+    "selected_temporal_features": {
+      "home_elo": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "away_elo": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "elo_diff": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "elo_home_win_prob": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "home_points5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_goals_for5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_goals_against5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_shots_on_target5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_xg5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 4622,
+        "mismatch_count": 0
+      },
+      "home_xga5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 4622,
+        "mismatch_count": 0
+      },
+      "home_form": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_wins5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_draws5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_losses5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9850,
+        "mismatch_count": 0
+      },
+      "home_home_points5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "home_home_goals_for5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "home_home_goals_against5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "home_played": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "home_ppg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "home_goals_for_pg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "home_goals_against_pg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "home_rest_days": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "away_points5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_goals_for5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_goals_against5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_shots_on_target5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_xg5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 4622,
+        "mismatch_count": 0
+      },
+      "away_xga5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 4622,
+        "mismatch_count": 0
+      },
+      "away_form": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_wins5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_draws5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_losses5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9844,
+        "mismatch_count": 0
+      },
+      "away_away_points5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "away_away_goals_for5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "away_away_goals_against5": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9824,
+        "mismatch_count": 0
+      },
+      "away_played": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "away_ppg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "away_goals_for_pg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "away_goals_against_pg": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "away_rest_days": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9600,
+        "mismatch_count": 0
+      },
+      "h2h_matches": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9870,
+        "mismatch_count": 0
+      },
+      "h2h_home_points": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9068,
+        "mismatch_count": 0
+      },
+      "h2h_home_goal_diff": {
+        "rows_compared": 9870,
+        "nonnull_expected": 9068,
+        "mismatch_count": 0
+      }
+    },
+    "selected_temporal_feature_count": 43,
+    "selected_temporal_mismatch_count": 0,
+    "issue_rows": 644,
+    "semantics_vi": {
+      "scope": "Kiểm toán thời gian chỉ gồm các cột được liệt kê; không xác nhận toàn bộ 87 đặc trưng hoặc thời điểm nhà cung cấp công bố dữ liệu.",
+      "rolling5": "Trung bình trong tối đa 5 trận EPL quan sát trước đó, bỏ qua NaN trong cửa sổ; có thể mang lịch sử qua mùa mới hoặc khoảng vắng EPL.",
+      "rest_days": "Chênh lệch ngày với trận EPL quan sát trước, không phải thời gian nghỉ giữa mọi giải đấu.",
+      "season_ppg": "Điểm và bàn trung bình từ các trận quan sát trước trong cùng mùa; mùa thiếu không tái tạo đầy đủ bảng xếp hạng thực tế.",
+      "h2h": "Tối đa 5 trận đối đầu quan sát trước; điểm và hiệu số quy về đội đang làm chủ nhà, bất kể sân trong trận cũ.",
+      "elo_home_win_prob": "Kỳ vọng điểm Elo với thắng=1, hòa=0.5, thua=0; không phải xác suất thắng sân nhà H đã hiệu chỉnh cho H/D/A.",
+      "attendance": "Giữ cờ attendance_imputed; các số 0 được điền trong giai đoạn COVID không là phép đo độc lập.",
+      "anomalies": "Các dòng cảnh báo cần kiểm tra nguồn; không tự động xóa hoặc sửa dữ liệu.",
+      "odds": "Odds chuẩn hóa có thể hỗ trợ dự đoán; cần xác nhận thời điểm lấy odds so với thời điểm chốt dự đoán."
+    }
+  },
+  "method": "Descriptive EDA only; no predictive models trained; inputs unchanged; seed 42 for season bootstrap."
+}
