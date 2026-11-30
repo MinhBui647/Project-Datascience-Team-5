@@ -57,7 +57,7 @@ flowchart LR
     DC[config/data_contract.json<br/>miền giá trị, schema] --> T2
     DC --> B
     A --> B[EDA<br/>run_eda.py --readiness]
-    C[config/splits.yaml<br/>config/readiness.yaml] --> B
+    C[config/splits.json<br/>config/readiness.json] --> B
     B -- data_requests.csv<br/>lỗi / yêu cầu đặc trưng --> T2
     B --> D[readiness_report.json<br/>PASS / WARN / FAIL]
     B --> E[feature_registry.csv<br/>approved / conditional / rejected]
@@ -93,7 +93,7 @@ Mỗi tiêu chí có **mức độ**:
 - **GATE** — quyết định trạng thái của từng đặc trưng.
 - **WARN** — ghi vào báo cáo, không chặn.
 
-Tất cả số đo lấy trên **train + dev** (các mùa ≤ 2023/24, theo `config/splits.yaml`). **Tập test (từ 2024/25) không được EDA dùng để chọn đặc trưng** — chỉ được dùng để *báo cáo* tỉ lệ thiếu và độ trôi (vì đó là tính chất dữ liệu, không phải hiệu năng).
+Tất cả số đo lấy trên **train + dev** (các mùa ≤ 2023/24, theo `config/splits.json`). **Tập test (từ 2024/25) không được EDA dùng để chọn đặc trưng** — chỉ được dùng để *báo cáo* tỉ lệ thiếu và độ trôi (vì đó là tính chất dữ liệu, không phải hiệu năng).
 
 ### Lớp 1 — Toàn vẹn bộ dữ liệu (BLOCK)
 
@@ -327,7 +327,7 @@ Hiện hai khâu kiểm tra trùng nhau một phần (124 kiểm tra QA của TV
 }
 ```
 
-Hướng dẫn và code sẵn cho phần việc của TV2: [GIAO_CONG_VIEC_THANH_VIEN_2.md](GIAO_CONG_VIEC_THANH_VIEN_2.md).
+Hướng dẫn và code sẵn cho phần việc của TV2: [GIAO_CONG_VIEC_THANH_VIEN_2.md](GIAO_CONG_VIEC_THANH_VIEN_2.md). Phần của TV4 (cổng EDA, `readiness.py`): [GIAO_CONG_VIEC_THANH_VIEN_4.md](GIAO_CONG_VIEC_THANH_VIEN_4.md).
 
 ### 6.2 Chiều xuôi: TV2 công bố gì cho EDA
 
@@ -470,9 +470,9 @@ Sau mỗi vòng đấu, monitoring tính log loss thực tế và PSI của vòn
 
 Khi EDA chọn đặc trưng dựa trên hiệu năng, có nguy cơ "chọn theo test", làm kết quả test đẹp hơn thực tế. Quy tắc:
 
-1. Một file `config/splits.yaml` duy nhất, EDA và Training cùng đọc. Không khâu nào tự định nghĩa ranh giới train/dev/test.
+1. Một file `config/splits.json` duy nhất, EDA và Training cùng đọc. Không khâu nào tự định nghĩa ranh giới train/dev/test.
 2. EDA chỉ tính Δ log loss trên **train + dev**. Các số đo trên test chỉ là tính chất dữ liệu (tỉ lệ thiếu, PSI), không dùng để chọn.
-3. Ngưỡng trong `config/readiness.yaml` được **chốt trước** khi chạy, có ghi vào git; thay ngưỡng phải có commit và lý do.
+3. Ngưỡng trong `config/readiness.json` được **chốt trước** khi chạy, có ghi vào git; thay ngưỡng phải có commit và lý do.
 4. Registry ghi SHA của cả hai file cấu hình, để người chấm kiểm tra lại được.
 
 ---
@@ -483,7 +483,7 @@ Khi EDA chọn đặc trưng dựa trên hiệu năng, có nguy cơ "chọn theo
 
 | File | Việc | Người |
 |---|---|---|
-| `config/splits.yaml`, `config/readiness.yaml` | ranh giới mùa; mọi ngưỡng ở mục 4 | 4 + 7 thống nhất |
+| `config/splits.json`, `config/readiness.json` | ranh giới mùa; mọi ngưỡng ở mục 4 | 4 + 7 thống nhất |
 | `config/data_contract.json` (mới) | miền giá trị, ngưỡng R12, mùa thiếu đã biết; `clean.py` và EDA cùng đọc | 2 + 4 thống nhất |
 | `Data integration and preprocessing/clean.py` | đọc `RANGES` từ `data_contract.json`; `cleaning_log.csv` thêm cột `action`; thêm quy tắc theo DR-002, DR-004 | 2 |
 | `Data integration and preprocessing/data_dictionary.py` | xuất thêm `feature_spec.csv` từ `FEATURE_COLUMNS` | 2 |
@@ -501,7 +501,7 @@ Khi EDA chọn đặc trưng dựa trên hiệu năng, có nguy cơ "chọn theo
 
 ### 9.2 Thứ tự làm
 
-1. **Giai đoạn 1 – hợp đồng TV2 ↔ EDA và cho EDA chạy lại được:** TV2 xuất `feature_spec.csv`, khối `outputs` trong manifest, `source_freshness.json`; EDA đọc spec (đóng DR-001), đổi nguồn đọc sang `data/clean`, tạo `splits.yaml`. Xong khi `run_eda.py` chạy hết với `features.csv` mới.
+1. **Giai đoạn 1 – hợp đồng TV2 ↔ EDA và cho EDA chạy lại được:** TV2 xuất `feature_spec.csv`, khối `outputs` trong manifest, `source_freshness.json`; EDA đọc spec (đóng DR-001), đổi nguồn đọc sang `data/clean`, tạo `splits.json`. Xong khi `run_eda.py` chạy hết với `features.csv` mới.
 2. **Giai đoạn 2 – cổng dữ liệu và sổ yêu cầu:** Lớp 1, 2, 3, 6, 7 (chỉ cần thống kê, không cần mô hình); `data_contract.json` dùng chung; `data_requests.csv` mở DR-002…DR-007 và TV2 xử lý. Xuất `readiness_report.json` và registry bản đầu.
 3. **Giai đoạn 3 – mức ảnh hưởng:** chuyển code kiểm định H1–H9 từ notebook sang `readiness.py::score_influence`, thêm mục tiêu số bàn, thêm kiểm định riêng cho `diff_ppg`, `position_diff`. Xong khi registry có đủ cột Δ và CI.
 4. **Giai đoạn 4 – nối Training và dự đoán:** `train.py` đọc registry; `predict.py` có cổng phục vụ và mô hình dự phòng; `run_all.py`.

@@ -21,6 +21,8 @@
 >
 > **Còn lại cho TV2:** Bước 10 (`python upload.py` lên HF, `git push`) và Bước 11 (gửi tin bàn giao). Bước 9 chưa làm (chờ TV4, TV7 đồng ý).
 >
+> **30/11/2026:** đã thêm Bước 12 (giai đoạn 8 `readiness_feedback.py`: TV2 thấy ngay việc cổng EDA giao) và `run_all.py` chạy cả chuỗi. Việc mới: DR-008, DR-009.
+>
 > **Lưu ý môi trường:** Python mặc định trên máy chưa có pandas. Chạy `pip install -r requirements.txt` ở gốc dự án một lần trước khi chạy pipeline.
 
 ---
@@ -645,6 +647,97 @@ fresh = json.loads((DATA / "source_freshness.json").read_text(encoding="utf-8"))
 stale_sources = [s for s, v in fresh["sources"].items() if v["stale"]]        # ví dụ ['understat']
 stale_features = feats[feats.source.isin(stale_sources)].column.tolist()        # nhóm xg_form -> tắt khi dự đoán
 ```
+
+---
+
+## Bước 12. Nhận phản hồi từ cổng EDA readiness (đã làm 30/11/2026)
+
+Sau khi TV4 dựng cổng ([GIAO_CONG_VIEC_THANH_VIEN_4.md](GIAO_CONG_VIEC_THANH_VIEN_4.md)), mọi vấn đề cổng phát hiện đều có **người sửa**. Phần của TV2 được in ngay ở cuối `run_prepare.py` (giai đoạn 8, chỉ thông tin, không bao giờ làm pipeline dừng), và nằm trong `data/clean/readiness/ISSUES_TV2.md`.
+
+**12a.** File mới `Data integration and preprocessing/readiness_feedback.py`:
+
+```python
+"""Stage 8 (information only): what the EDA readiness gate (TV4) last reported for TV2, and the open data requests.
+
+Reads data/clean/readiness/{readiness_report.json, issues.csv} and docs/data_requests.csv. Never fails the pipeline.
+Run alone: python readiness_feedback.py
+"""
+import hashlib
+import json
+import sys
+
+import pandas as pd
+
+from integrate import HERE, OUT_DIR
+
+READY = OUT_DIR / "readiness"
+REQUESTS = HERE.parent / "docs" / "data_requests.csv"
+
+
+def main(person="TV2"):
+    print("\n== Stage 8: feedback from EDA readiness")
+    rep_file = READY / "readiness_report.json"
+    if not rep_file.exists():
+        print("no readiness report yet: TV4 runs EDA/reports/eda_matches_features/readiness.py (or python run_all.py)")
+        return
+    rep = json.loads(rep_file.read_text(encoding="utf-8"))
+    sha = hashlib.sha256((OUT_DIR / "features.csv").read_bytes()).hexdigest()
+    same = sha == rep["inputs"]["features_sha256"]
+    print(f"last readiness: {rep['verdict']} at {rep['created_at']} "
+          f"({'for this features.csv' if same else 'for the PREVIOUS features.csv: TV4 must rerun readiness.py'})")
+    if (READY / "issues.csv").exists():
+        issues = pd.read_csv(READY / "issues.csv", encoding="utf-8-sig")
+        notify = issues.notify.fillna("").str.split(",").apply(lambda v: person in v)
+        mine = issues[issues.owner.eq(person) & ~issues.severity.eq("INFO")]
+        fyi = issues[notify & ~issues.owner.eq(person) & ~issues.severity.eq("INFO")]
+        print(f"issues for {person}: {len(mine)} to fix, {len(fyi)} to know -> data/clean/readiness/ISSUES_{person}.md")
+        for r in mine.itertuples():
+            print(f"  [{r.severity} {r.code}] {str(r.detail)[:110]}")
+    if REQUESTS.exists():
+        dr = pd.read_csv(REQUESTS, encoding="utf-8-sig")
+        todo = dr[dr.owner.eq(person) & dr.status.isin(["open", "accepted"])]
+        print(f"open data requests for {person}: {todo.request_id.tolist()} (docs/data_requests.csv)")
+
+
+if __name__ == "__main__":
+    if hasattr(sys.stdout, "reconfigure"):
+        sys.stdout.reconfigure(errors="replace")
+    main()
+```
+
+**12b.** Trong `run_prepare.py`, thêm `import readiness_feedback` và một dòng sau `contract.main()`:
+
+```python
+    ok = contract.main() and ok    # stage 7: feature_spec, source_freshness, manifest outputs
+    readiness_feedback.main()      # stage 8: what EDA readiness last reported for TV2 (never fails)
+    return ok
+```
+
+**Kết quả thật** (chạy `python readiness_feedback.py` ngày 30/11):
+
+```text
+== Stage 8: feedback from EDA readiness
+last readiness: PASS_WITH_WARNINGS at 2026-11-30T13:06:56+07:00 (for this features.csv)
+issues for TV2: 3 to fix, 2 to know -> data/clean/readiness/ISSUES_TV2.md
+  [WARN S3] home_shots_on_target: trung bình đổi đột ngột từ mùa 2013/14 (7.94 → 4.8, điểm 0.969); ...
+  [WARN S3] away_shots_on_target: trung bình đổi đột ngột từ mùa 2013/14 (6.24 → 3.82, điểm 0.888); ...
+  [WARN DR] 5 yêu cầu dữ liệu chưa xong: ['DR-002', 'DR-003', 'DR-006', 'DR-008', 'DR-009']
+open data requests for TV2: ['DR-002', 'DR-006', 'DR-008', 'DR-009'] (docs/data_requests.csv)
+```
+
+**Cách đọc:**
+- `for this features.csv`: báo cáo cổng khớp dữ liệu vừa tạo.
+- `for the PREVIOUS features.csv`: bạn vừa tạo dữ liệu mới, cổng chưa chạy lại. `python run_all.py` (ở gốc dự án) chạy cổng ngay sau bước của bạn.
+- Lỗi **BLOCK** (D1–D7) chặn TV7 huấn luyện và dự đoán. `train.py` / `predict.py` in "Lỗi thuộc TV2 …" nên TV7 biết phải chờ bạn. Sửa ở đúng quy tắc trong `clean.py` / `features.py`, chạy lại `run_prepare.py`, rồi `run_all.py`.
+
+**Việc mới cho TV2 từ cổng** (đã ghi trong `docs/data_requests.csv`):
+
+| Mã | Nội dung | Đề xuất |
+|---|---|---|
+| DR-008 (S3) | Tỉ lệ sút trúng đích / tổng cú sút giảm từ ~0,55 (2000/01–2012/13) xuống ~0,34 từ 2013/14, trong khi tổng cú sút không đổi. Nhiều khả năng football-data đổi định nghĩa | xác minh; thêm cờ thời kỳ đo hoặc ghi chú trong `DATA_DICTIONARY.md` |
+| DR-009 (U1) | Vòng tới chỉ được thêm khi còn ≤ 1 ngày (`NEXT_ROUND_WINDOW`), nên phần lớn thời gian `predictions.csv` rỗng | nới lên 7 ngày trong `update_current_season.py`, tăng `schema_version` nếu đổi cột (không đổi cột thì không cần) |
+
+**Chạy cả chuỗi bằng một lệnh** (TV2 → cổng → huấn luyện nếu cần → dự đoán): `python run_all.py`. Nếu bước của TV2 lỗi, `run_all.py` dừng ngay với dòng "Người sửa: TV2".
 
 ---
 
