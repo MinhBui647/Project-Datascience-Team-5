@@ -1,0 +1,4 @@
+# Thư viện riêng cho Dashboard (TV6). Cài thêm SAU khi đã cài requirements.txt ở thư mục gốc:
+#   pip install -r requirements.txt -r dashboard/requirements.txt
+streamlit>=1.35
+plotly>=5.20
