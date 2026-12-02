@@ -1,5 +1,0 @@
-﻿Phép kiểm định,Cặp so sánh,Thước đo,Điểm mốc (Base),Điểm mới (New),Chênh lệch (Delta),CI 95%,p-value,Ý nghĩa (alpha=0.05),Kết luận khoa học
-Paired Bootstrap (N = 840),M3 (LR 6 + lam_diff) vs M0 (Tần suất),Log Loss,1.085457,1.011774,-0.073682,"[-0.099301, -0.047089]",0.000000 (< 0.001),CÓ Ý NGHĨA THỐNG KÊ,Mô hình M3 vượt trội hoàn toàn mốc cơ sở M0 với độ tin cậy > 99.9%
-"Two-Sample Bootstrap (N1=380, N2=380)",Mùa 2025/26 vs Mùa 2024/25 (Concept Drift),Log Loss,0.992627,1.024933,0.032306,"[-0.039739, 0.100356]",0.3540,CHƯA ĐỦ Ý NGHĨA THỐNG KÊ,"CI chứa 0, chênh lệch Log Loss +0.0323 mới là xu hướng quan sát mô tả"
-"Two-Sample Bootstrap (N1=380, N2=80)",Mùa 2026/27 vs Mùa 2024/25 (Concept Drift),Log Loss,0.992627,1.040219,0.047592,"[-0.053794, 0.141498]",0.4395,CHƯA ĐỦ Ý NGHĨA THỐNG KÊ,"CI chứa 0, cỡ mẫu mùa 26/27 nhỏ (N=80) phương sai lớn, cần thêm dữ liệu"
-"Two-Sample Bootstrap (N1=380, N2=80)",Mùa 2026/27 vs Mùa 2025/26 (Concept Drift),Log Loss,1.024933,1.040219,0.015286,"[-0.080063, 0.108496]",0.7740,CHƯA ĐỦ Ý NGHĨA THỐNG KÊ,"CI chứa 0, mức tăng +0.0153 chưa đạt ngưỡng ý nghĩa thống kê"

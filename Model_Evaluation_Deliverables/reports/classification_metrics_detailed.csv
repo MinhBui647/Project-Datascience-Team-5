@@ -1,7 +1,0 @@
-﻿Lớp,Ký hiệu,Precision,Recall,F1-Score,Support
-Chủ nhà thắng (H),H,0.4974,0.8305,0.6222,348
-Hòa (D),D,0.0,0.0,0.0,220
-Khách thắng (A),A,0.4942,0.4706,0.4821,272
-Accuracy,ACC,0.4964,0.4964,0.4964,0
-Macro Average,MACRO,0.3305,0.4337,0.3681,840
-Weighted Average,WEIGHTED,0.3661,0.4964,0.4139,840
