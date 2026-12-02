@@ -6,13 +6,17 @@ import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  SERIES_PALETTE,
   getLabPalette,
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { ClubDetailResponse, EdaResponse } from "@/types/forecast";
+
+type ClubChartTab = "elo" | "venue" | "seasons";
 
 export function HistoricalEdaCharts({
   eda,
@@ -30,6 +34,7 @@ export function HistoricalEdaCharts({
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
   const [showAllMatches, setShowAllMatches] = useState(false);
+  const [clubChartTab, setClubChartTab] = useState<ClubChartTab>("elo");
 
   const edaOption = useMemo<EChartsOption | null>(() => {
     if (!eda) return null;
@@ -181,6 +186,115 @@ export function HistoricalEdaCharts({
     };
   }, [clubDetail, theme, palette, isExpert]);
 
+  const clubVenueOption = useMemo<EChartsOption | null>(() => {
+    const rows = clubDetail?.venue_by_season;
+    if (!rows?.length) return null;
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+      },
+      legend: {
+        top: 0,
+        itemGap: 12,
+        textStyle: { color: palette.textSecondary, fontSize: 11 },
+      },
+      grid: { top: 38, left: 44, right: 12, bottom: 36 },
+      xAxis: {
+        type: "category",
+        data: rows.map((r) => r.season),
+        axisLabel: {
+          interval: rows.length > 14 ? 2 : 0,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+          rotate: 35,
+        },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: 100,
+        axisLabel: {
+          formatter: "{value}%",
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+        },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: [
+        {
+          name: "Sân nhà (% thắng)",
+          type: "bar",
+          barMaxWidth: 12,
+          itemStyle: { color: palette.emerald, borderRadius: [3, 3, 0, 0] },
+          data: rows.map((r) => r.home_win_pct),
+        },
+        {
+          name: "Sân khách (% thắng)",
+          type: "bar",
+          barMaxWidth: 12,
+          itemStyle: { color: palette.violet, borderRadius: [3, 3, 0, 0] },
+          data: rows.map((r) => r.away_win_pct),
+        },
+      ],
+    };
+  }, [clubDetail, theme, palette]);
+
+  const clubSeasonCurvesOption = useMemo<EChartsOption | null>(() => {
+    const curves = clubDetail?.season_curves;
+    if (!curves?.length) return null;
+    const maxLen = Math.max(...curves.map((c) => c.points.length), 1);
+    const rounds = Array.from({ length: maxLen }, (_, i) => i + 1);
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+      },
+      legend: {
+        top: 0,
+        itemGap: 12,
+        textStyle: { color: palette.textSecondary, fontSize: 11 },
+      },
+      grid: { top: 38, left: 44, right: 12, bottom: 28 },
+      xAxis: {
+        type: "category",
+        name: "Vòng",
+        nameLocation: "middle",
+        nameGap: 18,
+        nameTextStyle: { color: palette.textMuted, fontSize: 10 },
+        data: rounds,
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+        },
+      },
+      yAxis: {
+        type: "value",
+        name: "Điểm tích lũy",
+        nameTextStyle: { color: palette.textMuted, fontSize: 10 },
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+        },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: curves.map((c, idx) => ({
+        name: c.season,
+        type: "line",
+        smooth: false,
+        symbol: "circle",
+        symbolSize: 4,
+        lineStyle: { width: 2.2, color: SERIES_PALETTE[idx % SERIES_PALETTE.length] },
+        itemStyle: { color: SERIES_PALETTE[idx % SERIES_PALETTE.length] },
+        data: c.points.map((p) => p.cum_pts),
+      })),
+    };
+  }, [clubDetail, theme, palette]);
+
   const visibleMatches = clubDetail
     ? showAllMatches
       ? clubDetail.match_log
@@ -262,11 +376,74 @@ export function HistoricalEdaCharts({
           </div>
 
           <div className="dash-card-body space-y-4">
-            <EChartBase
-              option={clubEloOption}
-              height={190}
-              ariaLabel={`Lịch sử sức mạnh của ${clubDetail.club.team_name}`}
-            />
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <SegmentedControl<ClubChartTab>
+                ariaLabel="Chế độ biểu đồ hồ sơ CLB"
+                value={clubChartTab}
+                onChange={setClubChartTab}
+                options={[
+                  { value: "elo", label: isExpert ? "Elo 27 mùa" : "Sức mạnh 27 mùa" },
+                  { value: "venue", label: "Sân nhà / Khách" },
+                  { value: "seasons", label: "So sánh các mùa" },
+                ]}
+              />
+            </div>
+
+            {clubChartTab === "elo" ? (
+              <EChartBase
+                option={clubEloOption}
+                height={195}
+                ariaLabel={`Lịch sử sức mạnh của ${clubDetail.club.team_name}`}
+              />
+            ) : null}
+
+            {clubChartTab === "venue" ? (
+              <div className="space-y-3">
+                <EChartBase
+                  option={clubVenueOption}
+                  height={195}
+                  ariaLabel={`Tỷ lệ thắng sân nhà vs sân khách của ${clubDetail.club.team_name}`}
+                />
+                {clubDetail.venue_summary && clubDetail.venue_summary.length > 0 ? (
+                  <div className="overflow-x-auto rounded-lg border border-hairline">
+                    <table className="w-full text-[11.5px] border-collapse">
+                      <thead>
+                        <tr className="border-b border-hairline bg-subtle/60 text-ink-muted uppercase tracking-wider text-[10.5px]">
+                          <th className="py-1.5 px-2.5 text-left">Địa điểm</th>
+                          <th className="py-1.5 px-2 text-right">Trận</th>
+                          <th className="py-1.5 px-2 text-right">Thắng</th>
+                          <th className="py-1.5 px-2 text-right">Hòa</th>
+                          <th className="py-1.5 px-2 text-right">Thua</th>
+                          <th className="py-1.5 px-2 text-right">BT TB</th>
+                          <th className="py-1.5 px-2.5 text-right">BB TB</th>
+                        </tr>
+                      </thead>
+                      <tbody>
+                        {clubDetail.venue_summary.map((row) => (
+                          <tr key={row.venue} className="border-b border-hairline/60 last:border-0">
+                            <td className="py-1.5 px-2.5 font-semibold text-ink">{row.venue}</td>
+                            <td className="py-1.5 px-2 text-right font-mono text-ink-secondary">{row.played}</td>
+                            <td className="py-1.5 px-2 text-right font-mono font-semibold text-positive-ink">{row.win_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono text-warning-ink">{row.draw_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono text-ink-secondary">{row.loss_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono text-ink">{row.avg_gf.toFixed(2)}</td>
+                            <td className="py-1.5 px-2.5 text-right font-mono text-ink-secondary">{row.avg_ga.toFixed(2)}</td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                ) : null}
+              </div>
+            ) : null}
+
+            {clubChartTab === "seasons" ? (
+              <EChartBase
+                option={clubSeasonCurvesOption}
+                height={195}
+                ariaLabel={`So sánh điểm tích lũy các mùa gần nhất của ${clubDetail.club.team_name}`}
+              />
+            ) : null}
 
             {/* Responsive Match Log (no cramped nested scrollbox, 2-line mobile layout) */}
             <div className="space-y-2 border-t border-hairline pt-3">

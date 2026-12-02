@@ -14,6 +14,7 @@ from ..schemas.models import (
     FeatureComparisonItem,
     H2HMatchItem,
     H2HSummary,
+    H2HTimelinePoint,
     ModelProbRow,
     PredictRequest,
     PredictResponse,
@@ -438,6 +439,31 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         for r in h2h_df.tail(6).iloc[::-1].itertuples()
     ]
 
+    h2h_timeline = [
+        H2HTimelinePoint(
+            date=str(r.date),
+            season=str(r.season),
+            home_team=str(r.home_team),
+            away_team=str(r.away_team),
+            home_goals=int(r.home_goals),
+            away_goals=int(r.away_goals),
+            gd_home=(
+                int(r.home_goals) - int(r.away_goals)
+                if str(r.home_team) == req.home_team
+                else int(r.away_goals) - int(r.home_goals)
+            ),
+        )
+        for r in h2h_df.itertuples()
+    ]
+
+    denom = 3 * h_wins + 3 * a_wins + 2 * draws
+    points_share_home = round((3 * h_wins + draws) / denom, 4) if denom > 0 else None
+    lopsidedness = (
+        round(abs(points_share_home - 0.5), 4)
+        if points_share_home is not None
+        else None
+    )
+
     actual_match = None
     exact_df = (
         m_season[m_season["match_id"] == req.match_id]
@@ -486,7 +512,10 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
             home_team_wins=h_wins,
             draws=draws,
             away_team_wins=a_wins,
+            points_share_home=points_share_home,
+            lopsidedness=lopsidedness,
             recent_matches=recent_h2h,
+            timeline=h2h_timeline,
         ),
         actual_match=actual_match,
     )

@@ -131,6 +131,10 @@ class DataStore:
         self.node_metrics_alltime = pd.read_csv(LINK_DIR / "node_metrics_alltime.csv")
         self.edges_alltime = pd.read_csv(LINK_DIR / "edges_alltime.csv")
         self.node_metrics_by_season = pd.read_csv(LINK_DIR / "node_metrics_by_season.csv")
+        notable_path = LINK_DIR / "notable_pairs.csv"
+        self.notable_pairs = (
+            pd.read_csv(notable_path) if notable_path.exists() else pd.DataFrame()
+        )
         self.link_eval_summary = pd.read_csv(LINK_DIR / "evaluation_summary.csv")
         with open(LINK_DIR / "network_summary.json", encoding="utf-8") as f:
             self.network_summary = json.load(f)

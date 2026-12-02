@@ -5,11 +5,18 @@ import pandas as pd
 
 from ..core.store import DataStore, clean_float, get_club_meta
 from ..schemas.models import (
+    ClubCompareResponse,
+    ClubCompareSeries,
     ClubDetailResponse,
     ClubInfo,
     ClubMatchLogRow,
+    ClubSeasonCurve,
+    ClubSeasonCurvePoint,
     ClubSeasonElo,
+    ClubTimeSeriesPoint,
     ClubTrajectory,
+    ClubVenueSeasonRow,
+    ClubVenueSummaryRow,
     EdaResponse,
     LeagueOverviewResponse,
     SeasonEdaRow,
@@ -330,6 +337,63 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
             ClubSeasonElo(season=str(s_name), end_elo=end_elo, final_pts=s_pts, played=len(s_m))
         )
 
+    # Venue breakdown by season (Home vs Away win %) & all-time venue summary
+    all_team_seasons = sorted(m_all["season"].unique())
+    venue_by_season: list[ClubVenueSeasonRow] = []
+    for s_name in all_team_seasons:
+        s_m = m_all[m_all["season"] == s_name]
+        h_m = s_m[s_m["home_team"] == team]
+        a_m = s_m[s_m["away_team"] == team]
+        h_n = len(h_m)
+        a_n = len(a_m)
+        h_win = round(float((h_m["home_goals"] > h_m["away_goals"]).mean() * 100.0), 1) if h_n > 0 else None
+        a_win = round(float((a_m["away_goals"] > a_m["home_goals"]).mean() * 100.0), 1) if a_n > 0 else None
+        venue_by_season.append(
+            ClubVenueSeasonRow(
+                season=str(s_name),
+                home_played=h_n,
+                home_win_pct=h_win,
+                away_played=a_n,
+                away_win_pct=a_win,
+            )
+        )
+
+    venue_summary: list[ClubVenueSummaryRow] = []
+    for venue_label, sub, is_home_side in (
+        ("Sân nhà", m_all[m_all["home_team"] == team], True),
+        ("Sân khách", m_all[m_all["away_team"] == team], False),
+    ):
+        n_v = len(sub)
+        if n_v == 0:
+            continue
+        gf_s = sub["home_goals"] if is_home_side else sub["away_goals"]
+        ga_s = sub["away_goals"] if is_home_side else sub["home_goals"]
+        venue_summary.append(
+            ClubVenueSummaryRow(
+                venue=venue_label,
+                played=n_v,
+                win_pct=round(float((gf_s > ga_s).mean() * 100.0), 1),
+                draw_pct=round(float((gf_s == ga_s).mean() * 100.0), 1),
+                loss_pct=round(float((gf_s < ga_s).mean() * 100.0), 1),
+                avg_gf=round(float(gf_s.mean()), 2),
+                avg_ga=round(float(ga_s.mean()), 2),
+            )
+        )
+
+    # Cumulative points curves for up to 4 most recent seasons of this club
+    season_curves: list[ClubSeasonCurve] = []
+    for s_name in all_team_seasons[-4:]:
+        s_m = m_all[m_all["season"] == s_name]
+        cum_pts = 0
+        curve_pts: list[ClubSeasonCurvePoint] = []
+        for idx, r in enumerate(s_m.itertuples(), start=1):
+            is_h = str(r.home_team) == team
+            gf = int(r.home_goals if is_h else r.away_goals)
+            ga = int(r.away_goals if is_h else r.home_goals)
+            cum_pts += 3 if gf > ga else (1 if gf == ga else 0)
+            curve_pts.append(ClubSeasonCurvePoint(match_number=idx, cum_pts=cum_pts))
+        season_curves.append(ClubSeasonCurve(season=str(s_name), points=curve_pts))
+
     meta = get_club_meta(team)
     latest_teams = set(store.matches[store.matches["season"] == store.latest_season]["home_team"].unique())
     played = len(match_log)
@@ -352,4 +416,78 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
         latest_elo=latest_elo,
         match_log=list(reversed(match_log)),
         elo_history=elo_history,
+        venue_by_season=venue_by_season,
+        venue_summary=venue_summary,
+        season_curves=season_curves,
     )
+
+
+def get_clubs_compare(
+    store: DataStore,
+    teams: list[str],
+    season_from: str | None = None,
+    season_to: str | None = None,
+) -> ClubCompareResponse:
+    valid_set = set(store.all_teams)
+    picked: list[str] = []
+    for t in teams:
+        name = t.strip()
+        if name in valid_set and name not in picked:
+            picked.append(name)
+        if len(picked) == 4:
+            break
+    if not picked:
+        picked = [t for t in ("Arsenal", "Liverpool", "Manchester City") if t in valid_set]
+        if not picked:
+            picked = store.all_teams[:3]
+
+    all_seasons = sorted(store.seasons)
+    s_from = season_from if season_from in all_seasons else all_seasons[max(0, len(all_seasons) - 6)]
+    s_to = season_to if season_to in all_seasons else all_seasons[-1]
+    if s_from > s_to:
+        s_from, s_to = s_to, s_from
+
+    series_list: list[ClubCompareSeries] = []
+    for team in picked:
+        meta = get_club_meta(team)
+        m_team = store.matches[
+            (store.matches["home_team"] == team) | (store.matches["away_team"] == team)
+        ].copy()
+        is_h = m_team["home_team"] == team
+        gf = m_team["home_goals"].where(is_h, m_team["away_goals"])
+        ga = m_team["away_goals"].where(is_h, m_team["home_goals"])
+        pts = pd.Series(0, index=m_team.index, dtype=float)
+        pts = pts.where(gf <= ga, 3.0).where(gf != ga, 1.0)
+        m_team["roll5"] = pts.rolling(5, min_periods=1).mean()
+        m_sub = m_team[(m_team["season"] >= s_from) & (m_team["season"] <= s_to)]
+        form5_pts = [
+            ClubTimeSeriesPoint(
+                date=str(r.date),
+                season=str(r.season),
+                value=round(float(r.roll5), 2),
+            )
+            for r in m_sub.itertuples()
+        ]
+
+        mf_team = store.master_features[
+            (store.master_features["home_team"] == team) | (store.master_features["away_team"] == team)
+        ]
+        mf_sub = mf_team[(mf_team["season"] >= s_from) & (mf_team["season"] <= s_to)]
+        elo_pts: list[ClubTimeSeriesPoint] = []
+        for r in mf_sub.itertuples():
+            val = clean_float(r.home_elo if str(r.home_team) == team else r.away_elo, 1)
+            if val is not None:
+                elo_pts.append(
+                    ClubTimeSeriesPoint(date=str(r.date), season=str(r.season), value=val)
+                )
+
+        series_list.append(
+            ClubCompareSeries(
+                team_name=team,
+                short_code=str(meta["short"]),
+                form5=form5_pts,
+                elo=elo_pts,
+            )
+        )
+
+    return ClubCompareResponse(season_from=s_from, season_to=s_to, teams=series_list)

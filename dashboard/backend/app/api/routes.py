@@ -5,6 +5,7 @@ from fastapi import APIRouter, Depends, Query
 
 from ..core.store import DataStore, get_club_meta, get_store
 from ..schemas.models import (
+    ClubCompareResponse,
     ClubDetailResponse,
     ClubInfo,
     EdaResponse,
@@ -19,7 +20,12 @@ from ..schemas.models import (
     QaReportResponse,
 )
 from ..services.evaluation_service import get_evaluation_summary, get_predictions
-from ..services.league_service import get_club_detail, get_eda_summary, get_league_overview
+from ..services.league_service import (
+    get_club_detail,
+    get_clubs_compare,
+    get_eda_summary,
+    get_league_overview,
+)
 from ..services.network_service import get_network_graph
 from ..services.predictor_service import predict_matchup
 
@@ -148,6 +154,17 @@ def club_detail(
     store: DataStore = Depends(get_store),
 ) -> ClubDetailResponse:
     return get_club_detail(store, team, season)
+
+
+@router.get("/clubs/compare", response_model=ClubCompareResponse)
+def clubs_compare(
+    teams: str = Query("Arsenal,Liverpool,Manchester City"),
+    season_from: str | None = Query(None),
+    season_to: str | None = Query(None),
+    store: DataStore = Depends(get_store),
+) -> ClubCompareResponse:
+    team_list = [t.strip() for t in teams.split(",") if t.strip()]
+    return get_clubs_compare(store, team_list, season_from=season_from, season_to=season_to)
 
 
 @router.get("/evaluation/summary", response_model=EvaluationSummaryResponse)

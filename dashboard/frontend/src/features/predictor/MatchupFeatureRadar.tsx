@@ -1,5 +1,14 @@
 "use client";
 
+import { useMemo } from "react";
+import type { EChartsOption } from "echarts";
+import { EChartBase } from "@/components/charts/EChartBase";
+import {
+  CHART_FONT_MONO,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+} from "@/components/charts/chartTheme";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { Badge } from "@/components/ui/Badge";
 import { TermHelp } from "@/components/ui/TermHelp";
@@ -13,6 +22,7 @@ interface MatchupFeatureRadarProps {
   awayShort: string;
   features: FeatureComparisonItem[];
   h2h: H2HSummary;
+  theme: "dark" | "light";
   audienceMode: AudienceMode;
   snapshotDate?: string | null;
   predictionMode?: string;
@@ -65,16 +75,83 @@ export function MatchupFeatureRadar({
   awayShort,
   features,
   h2h,
+  theme,
   audienceMode,
   snapshotDate,
   predictionMode,
 }: MatchupFeatureRadarProps) {
   const isExpert = audienceMode === "expert";
+  const palette = getLabPalette(theme);
   const h2hCutoffNote = snapshotDate
     ? predictionMode === "pre_match_replay"
       ? `Đối đầu trước ${snapshotDate}`
       : `Tính đến ${snapshotDate}`
     : null;
+
+  const h2hTimeline = h2h.timeline ?? [];
+  const h2hTimelineOption = useMemo<EChartsOption | null>(() => {
+    if (!h2hTimeline.length) return null;
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+        formatter: (params: unknown) => {
+          const arr = Array.isArray(params) ? params : [params];
+          const first = arr[0] as { dataIndex?: number } | undefined;
+          const idx = first?.dataIndex ?? 0;
+          const pt = h2hTimeline[idx];
+          if (!pt) return "";
+          const gdTxt = pt.gd_home > 0 ? `+${pt.gd_home}` : `${pt.gd_home}`;
+          return `<div>
+            <div style="font-weight:700;margin-bottom:2px">${escapeHtml(pt.date)} (${escapeHtml(pt.season)})</div>
+            <div>${escapeHtml(pt.home_team)} <b>${pt.home_goals}–${pt.away_goals}</b> ${escapeHtml(pt.away_team)}</div>
+            <div style="opacity:0.8;margin-top:2px">Hiệu số (${escapeHtml(homeShort)}): <b>${gdTxt}</b></div>
+          </div>`;
+        },
+      },
+      grid: { top: 18, left: 34, right: 10, bottom: 26 },
+      xAxis: {
+        type: "category",
+        data: h2hTimeline.map((p) => p.date.slice(0, 4)),
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+          interval: Math.max(0, Math.floor(h2hTimeline.length / 6) - 1),
+        },
+        axisTick: { show: false },
+      },
+      yAxis: {
+        type: "value",
+        minInterval: 1,
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+        },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: [
+        {
+          name: `Hiệu số (${homeShort})`,
+          type: "bar",
+          barMaxWidth: 14,
+          data: h2hTimeline.map((p) => ({
+            value: p.gd_home,
+            itemStyle: {
+              color:
+                p.gd_home > 0
+                  ? palette.emerald
+                  : p.gd_home < 0
+                    ? palette.sky
+                    : palette.amber,
+              borderRadius: p.gd_home >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3],
+            },
+          })),
+        },
+      ],
+    };
+  }, [h2hTimeline, theme, palette, homeShort]);
 
   return (
     <div className="dash-card flex flex-col justify-between">
@@ -178,8 +255,33 @@ export function MatchupFeatureRadar({
                 <span className="sm:hidden">{awayShort}</span>
                 <span className="hidden sm:inline">{awayTeam}</span> thắng {h2h.away_team_wins}
               </Badge>
+              {h2h.points_share_home !== null && h2h.points_share_home !== undefined ? (
+                <Badge tone="neutral" size="sm">
+                  Điểm {homeShort}: {(h2h.points_share_home * 100).toFixed(1)}%
+                </Badge>
+              ) : null}
+              {isExpert &&
+              h2h.lopsidedness !== null &&
+              h2h.lopsidedness !== undefined ? (
+                <Badge tone="neutral" size="sm">
+                  Độ lệch kèo: {h2h.lopsidedness.toFixed(2)}
+                </Badge>
+              ) : null}
             </div>
           </div>
+
+          {h2hTimeline.length > 0 && h2hTimelineOption ? (
+            <div className="rounded-lg border border-hairline bg-subtle/40 px-2.5 pt-2 pb-1">
+              <div className="text-[11px] text-ink-muted mb-1 flex items-center justify-between">
+                <span>Diễn biến hiệu số đối đầu ({h2hTimeline.length} trận · góc nhìn {homeShort})</span>
+              </div>
+              <EChartBase
+                option={h2hTimelineOption}
+                height={155}
+                ariaLabel={`Diễn biến hiệu số đối đầu giữa ${homeTeam} và ${awayTeam}`}
+              />
+            </div>
+          ) : null}
 
           {h2h.recent_matches.length > 0 ? (
             <div className="space-y-1.5">

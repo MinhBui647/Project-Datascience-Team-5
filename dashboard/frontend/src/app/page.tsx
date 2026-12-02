@@ -197,7 +197,7 @@ export default function HomePage() {
           className="lab-fade-in"
         >
           {activeTab === "predict" ? <PredictorView meta={metaQuery.data} /> : null}
-          {activeTab === "overview" ? <LeagueOverviewView /> : null}
+          {activeTab === "overview" ? <LeagueOverviewView meta={metaQuery.data} /> : null}
           {activeTab === "lab" ? <AnalyticsLabView meta={metaQuery.data} /> : null}
         </div>
       </main>

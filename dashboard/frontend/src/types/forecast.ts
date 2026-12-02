@@ -72,12 +72,25 @@ export interface H2HMatchItem {
   result: string;
 }
 
+export interface H2HTimelinePoint {
+  date: string;
+  season: string;
+  home_team: string;
+  away_team: string;
+  home_goals: number;
+  away_goals: number;
+  gd_home: number;
+}
+
 export interface H2HSummary {
   total_meetings: number;
   home_team_wins: number;
   draws: number;
   away_team_wins: number;
+  points_share_home?: number | null;
+  lopsidedness?: number | null;
   recent_matches: H2HMatchItem[];
+  timeline?: H2HTimelinePoint[];
 }
 
 export interface ActualMatchResult {
@@ -216,6 +229,34 @@ export interface ClubSeasonElo {
   played: number;
 }
 
+export interface ClubVenueSeasonRow {
+  season: string;
+  home_played: number;
+  home_win_pct: number | null;
+  away_played: number;
+  away_win_pct: number | null;
+}
+
+export interface ClubVenueSummaryRow {
+  venue: string;
+  played: number;
+  win_pct: number;
+  draw_pct: number;
+  loss_pct: number;
+  avg_gf: number;
+  avg_ga: number;
+}
+
+export interface ClubSeasonCurvePoint {
+  match_number: number;
+  cum_pts: number;
+}
+
+export interface ClubSeasonCurve {
+  season: string;
+  points: ClubSeasonCurvePoint[];
+}
+
 export interface ClubDetailResponse {
   club: ClubInfo;
   season: string;
@@ -228,6 +269,28 @@ export interface ClubDetailResponse {
   latest_elo: number | null;
   match_log: ClubMatchLogRow[];
   elo_history: ClubSeasonElo[];
+  venue_by_season?: ClubVenueSeasonRow[];
+  venue_summary?: ClubVenueSummaryRow[];
+  season_curves?: ClubSeasonCurve[];
+}
+
+export interface ClubTimeSeriesPoint {
+  date: string;
+  season: string;
+  value: number;
+}
+
+export interface ClubCompareSeries {
+  team_name: string;
+  short_code: string;
+  form5: ClubTimeSeriesPoint[];
+  elo: ClubTimeSeriesPoint[];
+}
+
+export interface ClubCompareResponse {
+  season_from: string;
+  season_to: string;
+  teams: ClubCompareSeries[];
 }
 
 export interface TestMetricRow {
@@ -284,6 +347,20 @@ export interface SeasonBreakdownRow {
   away_goal_mae: number;
 }
 
+export interface RollingAccuracyPoint {
+  date: string;
+  season: string;
+  match_index: number;
+  rolling_acc: number;
+}
+
+export interface GoalAverageComparison {
+  actual_home_avg: number;
+  pred_home_avg: number;
+  actual_away_avg: number;
+  pred_away_avg: number;
+}
+
 export interface EvaluationSummaryResponse {
   n_test: number;
   final_model: string;
@@ -302,6 +379,8 @@ export interface EvaluationSummaryResponse {
   confusion_labels: string[];
   reliability: ReliabilitySeries[];
   season_breakdown: SeasonBreakdownRow[];
+  rolling_accuracy?: RollingAccuracyPoint[];
+  goal_averages?: GoalAverageComparison | null;
 }
 
 export interface PredictionRow {

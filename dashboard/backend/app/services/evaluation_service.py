@@ -8,11 +8,13 @@ from ..core.store import DataStore, clean_float, get_club_meta
 from ..schemas.models import (
     ClassMetricRow,
     EvaluationSummaryResponse,
+    GoalAverageComparison,
     HypothesisRow,
     PredictionRow,
     PredictionsPageResponse,
     ReliabilityBin,
     ReliabilitySeries,
+    RollingAccuracyPoint,
     SeasonBreakdownRow,
     TestMetricRow,
 )
@@ -190,6 +192,27 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
             )
         )
 
+    # Rolling 38-match accuracy & predicted vs actual goal averages
+    df_sorted = df.sort_values(["date", "match_id"]).reset_index(drop=True)
+    roll_series = df_sorted["correct"].astype(float).rolling(38, min_periods=10).mean()
+    rolling_accuracy = [
+        RollingAccuracyPoint(
+            date=str(df_sorted.loc[idx, "date"]),
+            season=str(df_sorted.loc[idx, "season"]),
+            match_index=int(idx) + 1,
+            rolling_acc=round(float(val), 4),
+        )
+        for idx, val in roll_series.items()
+        if pd.notna(val)
+    ]
+
+    goal_averages = GoalAverageComparison(
+        actual_home_avg=round(float(df["true_hg"].mean()), 3),
+        pred_home_avg=round(float(df["exp_home_goals"].mean()), 3),
+        actual_away_avg=round(float(df["true_ag"].mean()), 3),
+        pred_away_avg=round(float(df["exp_away_goals"].mean()), 3),
+    )
+
     return EvaluationSummaryResponse(
         n_test=n_test,
         final_model=str(store.run_info.get("final_model", "M3 LR 6 + lam_diff")),
@@ -208,6 +231,8 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         confusion_labels=CLASSES,
         reliability=reliability,
         season_breakdown=season_breakdown,
+        rolling_accuracy=rolling_accuracy,
+        goal_averages=goal_averages,
     )
 
 

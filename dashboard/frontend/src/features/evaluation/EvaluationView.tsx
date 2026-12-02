@@ -10,6 +10,7 @@ import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
 import type { MetaResponse } from "@/types/forecast";
 import { ModelComparisonChart } from "./ModelComparisonChart";
 import { CalibrationConfusionPanel } from "./CalibrationConfusionPanel";
+import { RollingGoalsPanel } from "./RollingGoalsPanel";
 import { TestPredictionsTable } from "./TestPredictionsTable";
 
 export function EvaluationView({ meta }: { meta?: MetaResponse }) {
@@ -160,6 +161,13 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
         confusionMatrix={data.confusion_matrix}
         confusionLabels={data.confusion_labels}
         classMetrics={data.class_metrics}
+        theme={theme}
+        audienceMode={audienceMode}
+      />
+
+      <RollingGoalsPanel
+        rollingAccuracy={data.rolling_accuracy}
+        goalAverages={data.goal_averages}
         theme={theme}
         audienceMode={audienceMode}
       />

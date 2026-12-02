@@ -7,6 +7,7 @@ import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TermHelp } from "@/components/ui/TermHelp";
+import { getClubVisual } from "@/lib/clubs";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { NetworkEdge, NetworkNode } from "@/types/forecast";
 
@@ -40,6 +41,13 @@ interface NeighborLink {
   meetings: number;
 }
 
+interface RectBox {
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+}
+
 const COMM_LABELS: Record<number, string> = {
   0: "Đá lâu năm",
   1: "Hay lên xuống hạng",
@@ -55,7 +63,28 @@ function clamp(val: number, min: number, max: number): number {
 }
 
 function nodeRadius(pr: number): number {
-  return clamp(5.5 + pr * 4.5, 6.5, 17);
+  return clamp(9.5 + pr * 4.2, 10, 20);
+}
+
+function boxesOverlap(a: RectBox, b: RectBox): boolean {
+  return !(a.x2 < b.x1 || a.x1 > b.x2 || a.y2 < b.y1 || a.y1 > b.y2);
+}
+
+function boxHitsAnyNode(
+  box: RectBox,
+  selfId: string,
+  activeNodes: NetworkNode[],
+  posMap: Map<string, NodeAnimState>,
+): boolean {
+  for (const n of activeNodes) {
+    if (n.club_id === selfId) continue;
+    const p = posMap.get(n.club_id);
+    if (!p || p.alpha < 0.3) continue;
+    const nr = p.r + 3;
+    const nBox: RectBox = { x1: p.x - nr, y1: p.y - nr, x2: p.x + nr, y2: p.y + nr };
+    if (boxesOverlap(box, nBox)) return true;
+  }
+  return false;
 }
 
 function computeNetworkTargets({
@@ -82,21 +111,21 @@ function computeNetworkTargets({
 
   const cx = width / 2;
   const cy = height / 2;
-  const padX = Math.min(72, Math.max(46, width * 0.1));
-  const padY = 38;
+  const padX = Math.min(82, Math.max(54, width * 0.11));
+  const padY = 48;
 
   if (layout === "circular") {
     const sorted = [...activeNodes].sort(
       (a, b) => a.community - b.community || b.pagerank_alltime - a.pagerank_alltime,
     );
-    const radius = Math.max(84, Math.min(width - padX * 2, height - padY * 2) * 0.42);
+    const radius = Math.max(84, Math.min(width - padX * 2, height - padY * 2) * 0.45);
     sorted.forEach((n, idx) => {
       const ang = -Math.PI / 2 + (idx / Math.max(1, sorted.length)) * Math.PI * 2;
       targets.set(n.club_id, {
         x: cx + Math.cos(ang) * radius,
         y: cy + Math.sin(ang) * radius,
         ang,
-        r: nodeRadius(n.pagerank_alltime),
+        r: clamp(8.5 + n.pagerank_alltime * 3.2, 9.5, 16.5),
       });
     });
     return targets;
@@ -105,7 +134,7 @@ function computeNetworkTargets({
   if (layout === "focus") {
     const centerNode = nodeById.get(focusCenterId) ?? activeNodes[0];
     if (!centerNode) return targets;
-    targets.set(centerNode.club_id, { x: cx, y: cy, ang: 0, r: 19 });
+    targets.set(centerNode.club_id, { x: cx, y: cy, ang: 0, r: 22 });
 
     const rivals = [...(adj.get(centerNode.club_id) ?? [])]
       .sort((a, b) => b.meetings - a.meetings)
@@ -113,10 +142,10 @@ function computeNetworkTargets({
       .filter((item): item is { node: NetworkNode; meetings: number } => Boolean(item.node));
 
     const innerCount = Math.min(rivals.length, 10);
-    const maxRy = Math.max(60, height / 2 - padY - 12);
-    const innerRy = maxRy * 0.56;
+    const maxRy = Math.max(66, height / 2 - padY - 6);
+    const innerRy = maxRy * 0.54;
     const outerRy = maxRy * 0.94;
-    const aspectX = width > 560 ? 1.24 : 1.04;
+    const aspectX = width > 560 ? 1.25 : 1.04;
 
     rivals.forEach((item, idx) => {
       const isInner = idx < innerCount;
@@ -132,7 +161,7 @@ function computeNetworkTargets({
         x: clamp(cx + Math.cos(ang) * rx, padX, width - padX),
         y: clamp(cy + Math.sin(ang) * ry, padY, height - padY),
         ang,
-        r: clamp(5 + item.node.pagerank_alltime * 3.4, 6.5, 14),
+        r: clamp(8.5 + item.node.pagerank_alltime * 3.1, 9.5, 16),
       });
     });
     return targets;
@@ -143,7 +172,7 @@ function computeNetworkTargets({
   const sorted = [...activeNodes].sort((a, b) => b.pagerank_alltime - a.pagerank_alltime);
   sorted.forEach((n, idx) => {
     const ang = idx * 2.39996;
-    const dist = 18 + Math.sqrt(idx + 1) * 26;
+    const dist = 24 + Math.sqrt(idx + 1) * 28;
     pos.set(n.club_id, {
       x: clamp(cx + Math.cos(ang) * dist, padX, width - padX),
       y: clamp(cy + Math.sin(ang) * dist, padY, height - padY),
@@ -169,8 +198,8 @@ function computeNetworkTargets({
         const dy = pi.y - pj.y;
         const d = Math.hypot(dx, dy) || 0.1;
         const minSep = pi.r + pj.r + 30;
-        let force = 1650 / (d * d);
-        if (d < minSep) force += (minSep - d) * 0.58;
+        let force = 1800 / (d * d);
+        if (d < minSep) force += (minSep - d) * 0.6;
         const ux = dx / d;
         const uy = dy / d;
         const di = disp.get(ni.club_id);
@@ -191,8 +220,8 @@ function computeNetworkTargets({
       const dx = pb.x - pa.x;
       const dy = pb.y - pa.y;
       const d = Math.hypot(dx, dy) || 0.1;
-      const ideal = Math.max(66, 140 - e.meetings * 1.15);
-      const pull = (d - ideal) * 0.013;
+      const ideal = Math.max(72, 148 - e.meetings * 1.1);
+      const pull = (d - ideal) * 0.012;
       const ux = dx / d;
       const uy = dy / d;
       const da = disp.get(e.source);
@@ -210,14 +239,14 @@ function computeNetworkTargets({
       const p = pos.get(n.club_id);
       const d = disp.get(n.club_id);
       if (!p || !d) continue;
-      d.dx += (cx - p.x) * 0.04;
-      d.dy += (cy - p.y) * 0.05;
+      d.dx += (cx - p.x) * 0.038;
+      d.dy += (cy - p.y) * 0.048;
       p.x = clamp(p.x + clamp(d.dx, -14, 14) * cool, padX, width - padX);
       p.y = clamp(p.y + clamp(d.dy, -14, 14) * cool, padY, height - padY);
     }
   }
 
-  for (let pass = 0; pass < 26; pass++) {
+  for (let pass = 0; pass < 28; pass++) {
     for (let i = 0; i < sorted.length; i++) {
       const ni = sorted[i];
       if (!ni) continue;
@@ -280,13 +309,14 @@ export function ClubNetworkGraph({
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
     width: 680,
-    height: 440,
+    height: 460,
   });
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const animMapRef = useRef<Map<string, NodeAnimState>>(new Map());
   const animFrameRef = useRef<number | null>(null);
+  const logoCacheRef = useRef<Map<string, HTMLImageElement | "failed">>(new Map());
 
   const commColors = useMemo(
     () => [palette.emerald, palette.violet, palette.amber] as const,
@@ -378,23 +408,25 @@ export function ClubNetworkGraph({
     const focusId = hoveredNodeId ?? effectiveSelectedId;
     const focusNeighbors = new Set((adj.get(focusId) ?? []).map((x) => x.id));
 
-    // Draw edges
+    // 1. Draw edges
     for (const e of activeEdges) {
       const pa = posMap.get(e.source);
       const pb = posMap.get(e.target);
       if (!pa || !pb || pa.alpha < 0.05 || pb.alpha < 0.05) continue;
-      if (layout === "focus" && e.source !== effectiveSelectedId && e.target !== effectiveSelectedId) continue;
+      if (layout === "focus" && e.source !== effectiveSelectedId && e.target !== effectiveSelectedId) {
+        continue;
+      }
 
       const isHighlighted = e.source === focusId || e.target === focusId;
-      const baseOpacity = theme === "dark" ? 0.16 : 0.22;
+      const baseOpacity = theme === "dark" ? 0.14 : 0.2;
       ctx.save();
-      ctx.globalAlpha = Math.min(pa.alpha, pb.alpha) * (isHighlighted ? 0.72 : baseOpacity);
+      ctx.globalAlpha = Math.min(pa.alpha, pb.alpha) * (isHighlighted ? 0.68 : baseOpacity);
       ctx.strokeStyle = isHighlighted
         ? palette.emerald
         : theme === "dark"
           ? palette.borderStrong
           : "#94A3B8";
-      ctx.lineWidth = isHighlighted ? clamp(e.meetings / 14, 1.3, 3.2) : 0.9;
+      ctx.lineWidth = isHighlighted ? clamp(e.meetings / 15, 1.2, 3.0) : 0.85;
       ctx.beginPath();
       ctx.moveTo(pa.x, pa.y);
       ctx.lineTo(pb.x, pb.y);
@@ -402,7 +434,7 @@ export function ClubNetworkGraph({
       ctx.restore();
     }
 
-    // Draw nodes sorted by highlight priority
+    // 2. Draw club logo badges
     const ordered = [...nodes].sort((a, b) => {
       const aRank = a.club_id === focusId ? 2 : focusNeighbors.has(a.club_id) ? 1 : 0;
       const bRank = b.club_id === focusId ? 2 : focusNeighbors.has(b.club_id) ? 1 : 0;
@@ -412,26 +444,69 @@ export function ClubNetworkGraph({
     for (const n of ordered) {
       const p = posMap.get(n.club_id);
       if (!p || p.alpha < 0.05) continue;
+
       const isSel = n.club_id === effectiveSelectedId;
       const isHover = n.club_id === hoveredNodeId;
       const isNbr = focusNeighbors.has(n.club_id);
       const dimmed = hoveredNodeId !== null && !isHover && !isNbr;
 
+      const visual = getClubVisual(n.team);
+      const slug = n.logo_slug ?? visual.logoSlug;
+      const imgEntry = slug ? logoCacheRef.current.get(slug) : undefined;
+      const hasReadyImg =
+        imgEntry !== undefined &&
+        imgEntry !== "failed" &&
+        imgEntry.complete &&
+        imgEntry.naturalWidth > 0;
+
+      const ringColor = commColors[n.community] ?? palette.emerald;
+
       ctx.save();
       ctx.globalAlpha = p.alpha * (dimmed ? 0.25 : 1);
-      ctx.fillStyle = commColors[n.community] ?? palette.emerald;
+
+      // White crest disc (matches ClubCrest) or colored fallback disc
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.fillStyle = hasReadyImg ? "#FFFFFF" : visual.crestBg;
       ctx.fill();
 
-      ctx.lineWidth = isSel || isHover ? 2.6 : 1.25;
-      ctx.strokeStyle = isSel || isHover ? palette.textPrimary : palette.surface;
+      if (hasReadyImg) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(2, p.r - 1.5), 0, Math.PI * 2);
+        ctx.clip();
+        const imgPad = Math.max(1.5, p.r * 0.16);
+        const box = (p.r - imgPad) * 2;
+        ctx.drawImage(imgEntry, p.x - (p.r - imgPad), p.y - (p.r - imgPad), box, box);
+        ctx.restore();
+      } else {
+        ctx.fillStyle = visual.crestText;
+        ctx.font = `700 ${Math.max(8, Math.round(p.r * 0.68))}px "JetBrains Mono", monospace`;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(n.short_code.slice(0, 3), p.x, p.y + 0.5);
+      }
+
+      // Community border ring + selection highlight
+      ctx.beginPath();
+      ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+      ctx.lineWidth = isSel || isHover ? 2.8 : 2.0;
+      ctx.strokeStyle = isSel || isHover ? palette.textPrimary : ringColor;
       ctx.stroke();
+
+      if (isSel || isHover) {
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.r + 3.2, 0, Math.PI * 2);
+        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = ringColor;
+        ctx.stroke();
+      }
+
       ctx.restore();
     }
 
-    // Draw collision-free labels
-    const labelBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [];
+    // 3. Draw strictly non-overlapping labels (checks both labelBoxes AND node discs)
+    const labelBoxes: RectBox[] = [];
     const labelPriority = [...nodes].sort((a, b) => {
       const aScore =
         a.club_id === hoveredNodeId
@@ -452,63 +527,116 @@ export function ClubNetworkGraph({
       const p = posMap.get(n.club_id);
       if (!p || p.alpha < 0.55) continue;
       const isFocus = n.club_id === effectiveSelectedId || n.club_id === hoveredNodeId;
-      const shouldLabel =
-        isFocus ||
-        layout === "circular" ||
-        layout === "focus" ||
-        n.pagerank_alltime >= 1.3;
-      if (!shouldLabel) continue;
 
       const labelText =
-        isFocus ||
-        layout === "focus" ||
-        n.pagerank_alltime >= 1.75
-          ? n.team
-          : n.short_code;
+        layout === "circular"
+          ? isFocus
+            ? n.team
+            : n.short_code
+          : isFocus || layout === "focus" || n.pagerank_alltime >= 1.75
+            ? n.team
+            : n.short_code;
 
       ctx.font = isFocus
-        ? '700 12px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
-        : '600 11.5px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+        ? '700 11.5px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
+        : '600 10.5px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
       const tw = ctx.measureText(labelText).width;
-      const th = 14;
+      const th = 13;
 
-      let lx = p.x;
-      let ly = p.y - p.r - 6;
-      let align: CanvasTextAlign = "center";
+      const candidates: Array<{ lx: number; ly: number; align: CanvasTextAlign }> = [];
 
       if (layout === "circular") {
         const cos = Math.cos(p.ang);
         const sin = Math.sin(p.ang);
-        lx = p.x + cos * (p.r + 6);
-        ly = p.y + sin * (p.r + 8) + 4;
-        align = cos > 0.2 ? "left" : cos < -0.2 ? "right" : "center";
+        const align: CanvasTextAlign =
+          cos > 0.25 ? "left" : cos < -0.25 ? "right" : "center";
+        const dist = p.r + 9;
+        candidates.push({
+          lx: p.x + cos * dist,
+          ly: p.y + sin * dist + (sin < -0.35 ? -2 : sin > 0.35 ? 10 : 4),
+          align,
+        });
+      } else {
+        candidates.push(
+          { lx: p.x, ly: p.y - p.r - 7, align: "center" }, // top
+          { lx: p.x, ly: p.y + p.r + 14, align: "center" }, // bottom
+          { lx: p.x + p.r + 7, ly: p.y + 4, align: "left" }, // right
+          { lx: p.x - p.r - 7, ly: p.y + 4, align: "right" }, // left
+        );
       }
 
-      const boxX = align === "center" ? lx - tw / 2 : align === "left" ? lx : lx - tw;
-      const box = { x1: boxX - 4, y1: ly - th + 2, x2: boxX + tw + 4, y2: ly + 4 };
-      if (!isFocus && (box.x1 < 6 || box.x2 > w - 6 || box.y1 < 6 || box.y2 > h - 6)) {
+      let chosen: { lx: number; ly: number; align: CanvasTextAlign; box: RectBox } | null = null;
+      for (const cand of candidates) {
+        const boxX =
+          cand.align === "center"
+            ? cand.lx - tw / 2
+            : cand.align === "left"
+              ? cand.lx
+              : cand.lx - tw;
+        const box: RectBox = {
+          x1: boxX - 4,
+          y1: cand.ly - th + 1,
+          x2: boxX + tw + 4,
+          y2: cand.ly + 4,
+        };
+        if (box.x1 < 6 || box.x2 > w - 6 || box.y1 < 6 || box.y2 > h - 6) continue;
+        if (labelBoxes.some((b) => boxesOverlap(box, b))) continue;
+        if (boxHitsAnyNode(box, n.club_id, activeNodes, posMap)) continue;
+        chosen = { ...cand, box };
+        break;
+      }
+
+      // If full name couldn't fit for focused node in tight space, try short_code fallback
+      if (!chosen && isFocus && labelText !== n.short_code) {
+        const shortW = ctx.measureText(n.short_code).width;
+        for (const cand of candidates) {
+          const boxX =
+            cand.align === "center"
+              ? cand.lx - shortW / 2
+              : cand.align === "left"
+                ? cand.lx
+                : cand.lx - shortW;
+          const box: RectBox = {
+            x1: boxX - 4,
+            y1: cand.ly - th + 1,
+            x2: boxX + shortW + 4,
+            y2: cand.ly + 4,
+          };
+          if (box.x1 < 6 || box.x2 > w - 6 || box.y1 < 6 || box.y2 > h - 6) continue;
+          if (labelBoxes.some((b) => boxesOverlap(box, b))) continue;
+          if (boxHitsAnyNode(box, n.club_id, activeNodes, posMap)) continue;
+          chosen = { ...cand, box };
+          labelBoxes.push(box);
+          ctx.save();
+          ctx.globalAlpha = p.alpha;
+          ctx.textAlign = cand.align;
+          ctx.lineWidth = 3.5;
+          ctx.strokeStyle = palette.surface;
+          ctx.strokeText(n.short_code, cand.lx, cand.ly);
+          ctx.fillStyle = palette.textPrimary;
+          ctx.fillText(n.short_code, cand.lx, cand.ly);
+          ctx.restore();
+          break;
+        }
         continue;
       }
-      const overlaps =
-        !isFocus &&
-        labelBoxes.some(
-          (b) => !(box.x2 < b.x1 || box.x1 > b.x2 || box.y2 < b.y1 || box.y1 > b.y2),
-        );
-      if (overlaps) continue;
-      labelBoxes.push(box);
+
+      if (!chosen) continue;
+      labelBoxes.push(chosen.box);
 
       ctx.save();
       ctx.globalAlpha = p.alpha;
-      ctx.textAlign = align;
+      ctx.textAlign = chosen.align;
       ctx.lineWidth = 3.5;
       ctx.strokeStyle = palette.surface;
-      ctx.strokeText(labelText, lx, ly);
+      ctx.strokeText(labelText, chosen.lx, chosen.ly);
       ctx.fillStyle = isFocus ? palette.textPrimary : palette.textSecondary;
-      ctx.fillText(labelText, lx, ly);
+      ctx.fillText(labelText, chosen.lx, chosen.ly);
       ctx.restore();
     }
   }, [
     nodes,
+    activeNodes,
     activeEdges,
     adj,
     layout,
@@ -525,6 +653,29 @@ export function ClubNetworkGraph({
   useEffect(() => {
     drawCanvasRef.current = drawCanvas;
   }, [drawCanvas]);
+
+  // Preload all club logo PNGs once and trigger canvas redraw as they arrive
+  useEffect(() => {
+    if (typeof window === "undefined") return;
+    let active = true;
+    for (const n of nodes) {
+      const slug = n.logo_slug ?? getClubVisual(n.team).logoSlug;
+      if (!slug || logoCacheRef.current.has(slug)) continue;
+      const img = new window.Image();
+      logoCacheRef.current.set(slug, img);
+      img.onload = () => {
+        if (active) drawCanvasRef.current();
+      };
+      img.onerror = () => {
+        logoCacheRef.current.set(slug, "failed");
+        if (active) drawCanvasRef.current();
+      };
+      img.src = `/club-logos/${slug}.png`;
+    }
+    return () => {
+      active = false;
+    };
+  }, [nodes]);
 
   // Measure canvas stage container responsively
   useEffect(() => {
@@ -545,7 +696,6 @@ export function ClubNetworkGraph({
 
   const focusKey = layout === "focus" ? effectiveSelectedId : "";
 
-  // Compute target positions whenever graph topology, layout, focus center, or container size changes
   const targetPositions = useMemo(
     () =>
       computeNetworkTargets({
@@ -582,8 +732,8 @@ export function ClubNetworkGraph({
       const tgt = targetPositions.get(n.club_id);
       const startX = cur ? cur.x : (tgt?.x ?? cx);
       const startY = cur ? cur.y : (tgt?.y ?? cy);
-      const startAlpha = cur ? cur.alpha : (tgt ? 0 : 0);
-      const startR = cur ? cur.r : (tgt?.r ?? 8);
+      const startAlpha = cur ? cur.alpha : 0;
+      const startR = cur ? cur.r : (tgt?.r ?? 10);
 
       posMap.set(n.club_id, {
         x: firstInit && tgt ? tgt.x : startX,
@@ -597,7 +747,7 @@ export function ClubNetworkGraph({
         tAlpha: tgt ? 1 : 0,
         r: firstInit && tgt ? tgt.r : startR,
         sr: startR,
-        tr: tgt ? tgt.r : 6,
+        tr: tgt ? tgt.r : 8,
         ang: tgt ? tgt.ang : cur?.ang ?? 0,
       });
     }
@@ -661,7 +811,7 @@ export function ClubNetworkGraph({
     for (const [id, p] of animMapRef.current.entries()) {
       if (p.alpha < 0.5) continue;
       const d = Math.hypot(x - p.x, y - p.y);
-      if (d <= p.r + 8 && d < bestDist) {
+      if (d <= p.r + 7 && d < bestDist) {
         bestId = id;
         bestDist = d;
       }
@@ -697,8 +847,8 @@ export function ClubNetworkGraph({
           </h3>
           <p className="dash-card-subtitle">
             {isExpert
-              ? `Kích thước nút theo PageRank · Tự ẩn các đội có ít hơn ${minMeetings} trận đối đầu`
-              : `Hiển thị các cặp gặp nhau từ ${minMeetings} trận trở lên · Bấm vào một đội để xem đối thủ`}
+              ? `Kích thước logo theo PageRank · Tự ẩn các đội có ít hơn ${minMeetings} trận đối đầu`
+              : `Hiển thị các cặp gặp nhau từ ${minMeetings} trận trở lên · Bấm vào logo đội để xem đối thủ`}
           </p>
         </div>
 
@@ -742,7 +892,7 @@ export function ClubNetworkGraph({
         </div>
       </div>
 
-      <div className="dash-card-body space-y-4">
+      <div className="dash-card-body space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
           <div className="flex flex-wrap items-center gap-4">
             {[0, 1, 2].map((cid) => (
@@ -765,14 +915,36 @@ export function ClubNetworkGraph({
           </span>
         </div>
 
+        {/* Dedicated status strip above canvas so it never overlaps top club labels */}
+        {infoNode ? (
+          <div className="rounded-lg border border-hairline bg-subtle/60 px-3 py-1.5 text-xs flex flex-wrap items-center gap-2">
+            <ClubCrest
+              teamName={infoNode.team}
+              shortCode={infoNode.short_code}
+              logoSlug={infoNode.logo_slug}
+              size="xs"
+            />
+            <span className="font-bold text-ink">{infoNode.team}</span>
+            <span className="font-mono text-ink-muted">
+              · {isExpert ? "PR" : "Điểm đối đầu"} {infoNode.pagerank_alltime.toFixed(2)} ·{" "}
+              {infoNode.seasons_in_league} mùa · {infoRivalsCount} đối thủ
+              {hoverVsSelectedMeetings !== null && selectedNode
+                ? hoverVsSelectedMeetings > 0
+                  ? ` · Gặp ${selectedNode.short_code}: ${hoverVsSelectedMeetings} trận`
+                  : ` · Chưa đạt ${minMeetings} trận với ${selectedNode.short_code}`
+                : ""}
+            </span>
+          </div>
+        ) : null}
+
         <div
           ref={stageRef}
-          className="relative w-full h-[440px] rounded-xl border border-hairline bg-subtle/25 overflow-hidden"
+          className="relative w-full h-[460px] rounded-xl border border-hairline bg-subtle/25 overflow-hidden"
         >
           <canvas
             ref={canvasRef}
             role="img"
-            aria-label="Đồ thị mạng lưới đối đầu 46 CLB"
+            aria-label="Mạng lưới đối đầu 46 CLB"
             className="w-full h-full block"
             style={{ cursor: hoveredNodeId ? "pointer" : "default" }}
             onMouseMove={(e) => {
@@ -787,21 +959,6 @@ export function ClubNetworkGraph({
               if (hit) setSelectedNodeId(hit);
             }}
           />
-
-          {infoNode ? (
-            <div className="pointer-events-none absolute top-3 left-3 rounded-lg border border-hairline bg-surface/90 backdrop-blur-sm px-3 py-1.5 text-xs shadow-sm max-w-[calc(100%-24px)]">
-              <span className="font-bold text-ink">{infoNode.team}</span>{" "}
-              <span className="font-mono text-ink-muted">
-                · {isExpert ? "PR" : "Điểm đối đầu"} {infoNode.pagerank_alltime.toFixed(2)} ·{" "}
-                {infoNode.seasons_in_league} mùa · {infoRivalsCount} đối thủ
-                {hoverVsSelectedMeetings !== null && selectedNode
-                  ? hoverVsSelectedMeetings > 0
-                    ? ` · Gặp ${selectedNode.short_code}: ${hoverVsSelectedMeetings} trận`
-                    : ` · Chưa đạt ${minMeetings} trận với ${selectedNode.short_code}`
-                  : ""}
-              </span>
-            </div>
-          ) : null}
         </div>
 
         {selectedNode ? (

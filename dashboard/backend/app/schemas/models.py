@@ -79,12 +79,25 @@ class H2HMatchItem(BaseModel):
     result: str
 
 
+class H2HTimelinePoint(BaseModel):
+    date: str
+    season: str
+    home_team: str
+    away_team: str
+    home_goals: int
+    away_goals: int
+    gd_home: int
+
+
 class H2HSummary(BaseModel):
     total_meetings: int
     home_team_wins: int
     draws: int
     away_team_wins: int
+    points_share_home: float | None = None
+    lopsidedness: float | None = None
     recent_matches: list[H2HMatchItem]
+    timeline: list[H2HTimelinePoint] = []
 
 
 class ActualMatchResult(BaseModel):
@@ -217,6 +230,34 @@ class ClubSeasonElo(BaseModel):
     played: int
 
 
+class ClubVenueSeasonRow(BaseModel):
+    season: str
+    home_played: int
+    home_win_pct: float | None = None
+    away_played: int
+    away_win_pct: float | None = None
+
+
+class ClubVenueSummaryRow(BaseModel):
+    venue: str
+    played: int
+    win_pct: float
+    draw_pct: float
+    loss_pct: float
+    avg_gf: float
+    avg_ga: float
+
+
+class ClubSeasonCurvePoint(BaseModel):
+    match_number: int
+    cum_pts: int
+
+
+class ClubSeasonCurve(BaseModel):
+    season: str
+    points: list[ClubSeasonCurvePoint]
+
+
 class ClubDetailResponse(BaseModel):
     club: ClubInfo
     season: str
@@ -229,6 +270,28 @@ class ClubDetailResponse(BaseModel):
     latest_elo: float | None = None
     match_log: list[ClubMatchLogRow]
     elo_history: list[ClubSeasonElo]
+    venue_by_season: list[ClubVenueSeasonRow] = []
+    venue_summary: list[ClubVenueSummaryRow] = []
+    season_curves: list[ClubSeasonCurve] = []
+
+
+class ClubTimeSeriesPoint(BaseModel):
+    date: str
+    season: str
+    value: float
+
+
+class ClubCompareSeries(BaseModel):
+    team_name: str
+    short_code: str
+    form5: list[ClubTimeSeriesPoint]
+    elo: list[ClubTimeSeriesPoint]
+
+
+class ClubCompareResponse(BaseModel):
+    season_from: str
+    season_to: str
+    teams: list[ClubCompareSeries]
 
 
 class TestMetricRow(BaseModel):
@@ -285,6 +348,20 @@ class SeasonBreakdownRow(BaseModel):
     away_goal_mae: float
 
 
+class RollingAccuracyPoint(BaseModel):
+    date: str
+    season: str
+    match_index: int
+    rolling_acc: float
+
+
+class GoalAverageComparison(BaseModel):
+    actual_home_avg: float
+    pred_home_avg: float
+    actual_away_avg: float
+    pred_away_avg: float
+
+
 class EvaluationSummaryResponse(BaseModel):
     n_test: int
     final_model: str
@@ -303,6 +380,8 @@ class EvaluationSummaryResponse(BaseModel):
     confusion_labels: list[str]
     reliability: list[ReliabilitySeries]
     season_breakdown: list[SeasonBreakdownRow]
+    rolling_accuracy: list[RollingAccuracyPoint] = []
+    goal_averages: GoalAverageComparison | None = None
 
 
 class PredictionRow(BaseModel):

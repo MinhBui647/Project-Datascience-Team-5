@@ -934,6 +934,7 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
               awayShort={data.away_club.short_code}
               features={data.feature_comparison}
               h2h={data.h2h}
+              theme={theme}
               audienceMode={audienceMode}
               snapshotDate={data.snapshot_date}
               predictionMode={data.prediction_mode}

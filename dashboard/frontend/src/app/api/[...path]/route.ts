@@ -9,6 +9,7 @@ const ALLOWED_API_PATHS = new Set<string>([
   "v1/league/overview",
   "v1/league/eda",
   "v1/club/detail",
+  "v1/clubs/compare",
   "v1/evaluation/summary",
   "v1/evaluation/predictions",
   "v1/network/graph",

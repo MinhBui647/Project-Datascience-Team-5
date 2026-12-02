@@ -9,11 +9,13 @@ import { Badge } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
+import type { MetaResponse } from "@/types/forecast";
+import { ClubComparisonPanel } from "./ClubComparisonPanel";
 import { SeasonRaceChart } from "./SeasonRaceChart";
 import { StandingsTable } from "./StandingsTable";
 import { HistoricalEdaCharts } from "./HistoricalEdaCharts";
 
-export function LeagueOverviewView() {
+export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const season = useDashboardStore((s) => s.season);
@@ -129,6 +131,15 @@ export function LeagueOverviewView() {
         audienceMode={audienceMode}
         onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
       />
+
+      {meta ? (
+        <ClubComparisonPanel
+          seasons={meta.seasons}
+          clubs={meta.clubs}
+          theme={theme}
+          audienceMode={audienceMode}
+        />
+      ) : null}
     </div>
   );
 }
