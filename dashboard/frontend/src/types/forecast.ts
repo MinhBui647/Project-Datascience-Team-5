@@ -1,0 +1,420 @@
+export interface ClubInfo {
+  club_id: string;
+  team_name: string;
+  short_code: string;
+  logo_slug: string | null;
+  in_latest_season: boolean;
+}
+
+export interface MetaResponse {
+  project_name: string;
+  seasons: string[];
+  latest_season: string;
+  latest_match_date: string;
+  total_matches: number;
+  total_seasons: number;
+  total_clubs: number;
+  test_seasons: string[];
+  clubs: ClubInfo[];
+  season_teams: Record<string, string[]>;
+  qa_passed: number;
+  qa_checks: number;
+  qa_warnings: number;
+  model_name: string;
+}
+
+export interface PredictRequest {
+  home_team: string;
+  away_team: string;
+  season?: string;
+  match_id?: string | null;
+  elo_delta_home?: number;
+  elo_delta_away?: number;
+  xg_delta_home?: number;
+  xg_delta_away?: number;
+  goals_delta_home?: number;
+  goals_delta_away?: number;
+}
+
+export interface ModelProbRow {
+  model: string;
+  label: string;
+  p_home: number;
+  p_draw: number;
+  p_away: number;
+  predicted_result: "H" | "D" | "A" | string;
+}
+
+export interface ScorelineProb {
+  score: string;
+  home_goals: number;
+  away_goals: number;
+  probability: number;
+}
+
+export interface FeatureComparisonItem {
+  key: string;
+  label: string;
+  home_value: number | null;
+  away_value: number | null;
+  diff: number | null;
+  unit: string;
+  higher_is_better: boolean;
+}
+
+export interface H2HMatchItem {
+  date: string;
+  season: string;
+  home_team: string;
+  away_team: string;
+  home_goals: number;
+  away_goals: number;
+  result: string;
+}
+
+export interface H2HSummary {
+  total_meetings: number;
+  home_team_wins: number;
+  draws: number;
+  away_team_wins: number;
+  recent_matches: H2HMatchItem[];
+}
+
+export interface ActualMatchResult {
+  match_id: string;
+  date: string;
+  season: string;
+  home_goals: number;
+  away_goals: number;
+  result: string;
+  score: string;
+}
+
+export interface PredictResponse {
+  home_club: ClubInfo;
+  away_club: ClubInfo;
+  season: string;
+  prediction_mode: "pre_match_replay" | "season_latest" | string;
+  snapshot_date: string | null;
+  what_if_active: boolean;
+  lam_home: number;
+  lam_away: number;
+  rho: number;
+  models: ModelProbRow[];
+  primary_probs: ModelProbRow;
+  score_matrix_7x7: number[][];
+  top_scores: ScorelineProb[];
+  derived_markets: {
+    over_2_5: number;
+    btts: number;
+    home_clean_sheet: number;
+    away_clean_sheet: number;
+  };
+  feature_comparison: FeatureComparisonItem[];
+  h2h: H2HSummary;
+  actual_match: ActualMatchResult | null;
+}
+
+export interface StandingsRow {
+  rank: number;
+  club_id: string;
+  team_name: string;
+  short_code: string;
+  logo_slug: string | null;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  gf: number;
+  ga: number;
+  gd: number;
+  pts: number;
+  ppg: number;
+  elo: number | null;
+  xg5: number | null;
+  form5: string[];
+  zone: "ucl" | "uel" | "relegation" | "midtable" | string;
+}
+
+export interface TrajectoryPoint {
+  match_number: number;
+  date: string;
+  cum_pts: number;
+  cum_gd: number;
+  elo: number | null;
+  xg5: number | null;
+  round_rank: number;
+}
+
+export interface ClubTrajectory {
+  club_id: string;
+  team_name: string;
+  short_code: string;
+  final_rank: number;
+  final_pts: number;
+  points: TrajectoryPoint[];
+}
+
+export interface SeasonKpi {
+  season: string;
+  matches_played: number;
+  avg_goals_per_match: number;
+  home_win_pct: number;
+  draw_pct: number;
+  away_win_pct: number;
+  leader_team: string;
+  leader_pts: number;
+}
+
+export interface LeagueOverviewResponse {
+  season: string;
+  kpis: SeasonKpi;
+  standings: StandingsRow[];
+  trajectories: ClubTrajectory[];
+}
+
+export interface SeasonEdaRow {
+  season: string;
+  n_matches: number;
+  home_win_pct: number;
+  draw_pct: number;
+  away_win_pct: number;
+  avg_home_goals: number;
+  avg_away_goals: number;
+  avg_total_goals: number;
+  home_adv_pct: number;
+}
+
+export interface EdaResponse {
+  total_matches: number;
+  total_seasons: number;
+  overall_home_pct: number;
+  overall_draw_pct: number;
+  overall_away_pct: number;
+  overall_avg_goals: floatOrNumber;
+  seasons: SeasonEdaRow[];
+}
+type floatOrNumber = number;
+
+export interface ClubMatchLogRow {
+  match_id: string;
+  date: string;
+  venue: "H" | "A" | string;
+  opponent: string;
+  opponent_id: string;
+  goals_for: number;
+  goals_against: number;
+  result: "W" | "D" | "L" | string;
+  elo_pre: number | null;
+  xg5: number | null;
+}
+
+export interface ClubSeasonElo {
+  season: string;
+  end_elo: number;
+  final_pts: number;
+  played: number;
+}
+
+export interface ClubDetailResponse {
+  club: ClubInfo;
+  season: string;
+  played: number;
+  won: number;
+  drawn: number;
+  lost: number;
+  pts: number;
+  ppg: number;
+  latest_elo: number | null;
+  match_log: ClubMatchLogRow[];
+  elo_history: ClubSeasonElo[];
+}
+
+export interface TestMetricRow {
+  model: string;
+  n: number;
+  log_loss: number;
+  rps: number;
+  brier: number;
+  accuracy: number;
+}
+
+export interface HypothesisRow {
+  H: string;
+  hypothesis: string;
+  n_matches: number;
+  eval_seasons: string;
+  ll_base: number | null;
+  ll_new: number | null;
+  delta: number;
+  ci_low: number;
+  ci_high: number;
+  verdict: string;
+  source: string;
+}
+
+export interface ClassMetricRow {
+  label: string;
+  name: string;
+  precision: number;
+  recall: number;
+  f1: number;
+  support: number;
+}
+
+export interface ReliabilityBin {
+  bin_center: number;
+  mean_pred: number;
+  observed_freq: number;
+  count: number;
+}
+
+export interface ReliabilitySeries {
+  label: string;
+  ece: number;
+  bins: ReliabilityBin[];
+}
+
+export interface SeasonBreakdownRow {
+  season: string;
+  n: number;
+  log_loss: number;
+  accuracy: number;
+  home_goal_mae: number;
+  away_goal_mae: number;
+}
+
+export interface EvaluationSummaryResponse {
+  n_test: number;
+  final_model: string;
+  macro_f1: number;
+  accuracy: number;
+  home_goal_mae: number;
+  away_goal_mae: number;
+  home_goal_rmse: number;
+  away_goal_rmse: number;
+  exact_score_rate: number;
+  consistent_exact_score_rate: number;
+  test_metrics: TestMetricRow[];
+  hypotheses: HypothesisRow[];
+  class_metrics: ClassMetricRow[];
+  confusion_matrix: number[][];
+  confusion_labels: string[];
+  reliability: ReliabilitySeries[];
+  season_breakdown: SeasonBreakdownRow[];
+}
+
+export interface PredictionRow {
+  match_id: string;
+  season: string;
+  date: string;
+  home_team: string;
+  away_team: string;
+  home_id: string;
+  away_id: string;
+  p_home: number;
+  p_draw: number;
+  p_away: number;
+  pred_result: string;
+  true_result: string;
+  exp_home_goals: number;
+  exp_away_goals: number;
+  likeliest_score: string;
+  pred_score_consistent: string;
+  true_score: string;
+  log_loss: number;
+  correct: boolean;
+  upset: boolean;
+}
+
+export interface PredictionsPageResponse {
+  total: number;
+  items: PredictionRow[];
+}
+
+export interface NetworkNode {
+  club_id: string;
+  team: string;
+  short_code: string;
+  logo_slug: string | null;
+  community: number;
+  pagerank_alltime: number;
+  degree_opponents: number;
+  strength_matches: number;
+  seasons_in_league: number;
+  first_season: string;
+  last_season: string;
+  mean_season_pagerank: number;
+}
+
+export interface NetworkEdge {
+  source: string;
+  target: string;
+  source_name: string;
+  target_name: string;
+  meetings: number;
+}
+
+export interface SeasonPageRankRow {
+  team: string;
+  club_id: string;
+  season: string;
+  played: number;
+  pts: number;
+  gd: number;
+  pagerank: number;
+  rank_points: number;
+  rank_pagerank: number;
+  rank_gap: number;
+}
+
+export interface LinkEvalRow {
+  model: string;
+  config: string;
+  label: string;
+  kind: string;
+  log_loss: number;
+  delta: number;
+  lo: number;
+  hi: number;
+}
+
+export interface NetworkGraphResponse {
+  summary: {
+    n_teams: number;
+    n_matches: number;
+    n_edges_undirected: number;
+    density: number;
+    modularity: number;
+    spearman_mean: number;
+    spearman_min: number;
+    communities: Array<{
+      id: number;
+      size: number;
+      mean_seasons: number;
+      members: string[];
+    }>;
+  };
+  available_seasons: string[];
+  selected_season: string;
+  min_meetings: number;
+  nodes: NetworkNode[];
+  edges: NetworkEdge[];
+  season_comparison: SeasonPageRankRow[];
+  link_evaluation: LinkEvalRow[];
+}
+
+export interface QaCheckItem {
+  name: string;
+  passed: boolean;
+  detail: string;
+}
+
+export interface QaReportResponse {
+  checks: number;
+  passed: number;
+  failed: unknown[];
+  warnings: string[];
+  run_info: Record<string, unknown>;
+  items: QaCheckItem[];
+}

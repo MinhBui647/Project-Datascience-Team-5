@@ -1,0 +1,26 @@
+"""Backend configuration & REPO_ROOT resolution for KHDL Team 5 Dashboard."""
+from __future__ import annotations
+
+import os
+import sys
+from pathlib import Path
+
+# Resolve repo root: dashboard/backend/app/core/config.py -> parents[4]
+REPO_ROOT = Path(__file__).resolve().parents[4]
+
+if str(REPO_ROOT) not in sys.path:
+    sys.path.insert(0, str(REPO_ROOT))
+
+CLEAN_DIR = REPO_ROOT / "clean"
+MODELING_DIR = CLEAN_DIR / "modeling_outputs"
+LINK_DIR = REPO_ROOT / "link_analysis" / "results"
+
+
+def get_cors_origins() -> list[str]:
+    raw = os.getenv("CORS_ORIGINS", "").strip()
+    if raw:
+        return [o.strip() for o in raw.split(",") if o.strip()]
+    return [
+        "http://localhost:3005",
+        "http://127.0.0.1:3005",
+    ]

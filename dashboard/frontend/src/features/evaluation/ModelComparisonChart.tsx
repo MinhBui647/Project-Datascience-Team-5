@@ -1,0 +1,162 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { EChartsOption } from "echarts";
+import { EChartBase } from "@/components/charts/EChartBase";
+import {
+  CHART_FONT_MONO,
+  getLabPalette,
+  getLabTooltipStyle,
+} from "@/components/charts/chartTheme";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { TermHelp } from "@/components/ui/TermHelp";
+import type { AudienceMode } from "@/stores/useDashboardStore";
+import type { TestMetricRow } from "@/types/forecast";
+
+type MetricKey = "log_loss" | "rps" | "brier" | "accuracy";
+
+const MODEL_VI: Record<string, string> = {
+  "M4 Dixon-Coles": "Dixon–Coles (Tỷ số)",
+  "M7 Blend": "Kết hợp cân bằng",
+  "M3 LR 6 + lam_diff": "Mô hình AI chính (M3)",
+  "M2 LR 6 cols": "Mô hình cơ sở (6 chỉ số)",
+  "M0 Frequency": "Đoán theo tần suất cũ",
+};
+
+export function ModelComparisonChart({
+  rows,
+  theme,
+  audienceMode,
+}: {
+  rows: TestMetricRow[];
+  theme: "dark" | "light";
+  audienceMode: AudienceMode;
+}) {
+  const palette = getLabPalette(theme);
+  const isExpert = audienceMode === "expert";
+  const [metric, setMetric] = useState<MetricKey>("log_loss");
+
+  const sorted = useMemo(() => {
+    const copy = rows.filter(
+      (r) =>
+        !r.model.toLowerCase().includes("bookmaker") &&
+        !r.model.toLowerCase().includes("odds"),
+    );
+    copy.sort((a, b) =>
+      metric === "accuracy" ? a[metric] - b[metric] : b[metric] - a[metric],
+    );
+    return copy;
+  }, [rows, metric]);
+
+  const option = useMemo<EChartsOption>(() => {
+    const isPct = metric === "accuracy";
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+        axisPointer: { type: "shadow" },
+      },
+      grid: { top: 20, left: 16, right: 64, bottom: 26, containLabel: true },
+      xAxis: {
+        type: "value",
+        scale: true,
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 11,
+          formatter: (v: number) => (isPct ? `${(v * 100).toFixed(0)}%` : v.toFixed(2)),
+        },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      yAxis: {
+        type: "category",
+        data: sorted.map((r) => (isExpert ? r.model : (MODEL_VI[r.model] ?? r.model))),
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: palette.textSecondary, fontSize: 11.5 },
+      },
+      series: [
+        {
+          name: metric,
+          type: "bar",
+          barMaxWidth: 22,
+          data: sorted.map((r) => {
+            const isMain = r.model.includes("M3");
+            const isTop = r.model.includes("M4");
+            const color = isMain
+              ? palette.emerald
+              : isTop
+                ? palette.violet
+                : palette.neutral;
+            return {
+              value: r[metric],
+              itemStyle: { color, borderRadius: [0, 5, 5, 0] },
+            };
+          }),
+          label: {
+            show: true,
+            position: "right",
+            distance: 8,
+            fontFamily: CHART_FONT_MONO,
+            fontSize: 11,
+            color: palette.textPrimary,
+            formatter: (params: unknown) => {
+              const p = params as { value?: number };
+              const v = p.value ?? 0;
+              return isPct ? `${(v * 100).toFixed(1)}%` : v.toFixed(4);
+            },
+          },
+        },
+      ],
+    };
+  }, [sorted, metric, theme, palette, isExpert]);
+
+  return (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h3 className="dash-card-title flex items-center gap-1.5">
+            <span>
+              {isExpert
+                ? "So sánh hiệu năng mô hình M0–M7 (840 trận Test)"
+                : "So sánh các mô hình AI trên 840 trận thực tế"}
+            </span>
+            <TermHelp term="log_loss" />
+          </h3>
+          <p className="dash-card-subtitle">
+            {metric === "accuracy"
+              ? "Tỷ lệ đoán đúng kết quả cuối cùng (cao hơn tốt hơn)"
+              : "Đo sai số xác suất trên 840 trận thực tế (thấp hơn = chính xác hơn)"}
+          </p>
+        </div>
+
+        <SegmentedControl
+          ariaLabel="Chỉ số đánh giá mô hình"
+          value={metric}
+          onChange={setMetric}
+          options={
+            isExpert
+              ? [
+                  { value: "log_loss", label: "Log Loss (↓)" },
+                  { value: "rps", label: "RPS (↓)" },
+                  { value: "brier", label: "Brier (↓)" },
+                  { value: "accuracy", label: "Accuracy (↑)" },
+                ]
+              : [
+                  { value: "log_loss", label: "Độ chuẩn xác (↓)" },
+                  { value: "accuracy", label: "Tỷ lệ trúng (↑)" },
+                  { value: "rps", label: "RPS (↓)" },
+                ]
+          }
+        />
+      </div>
+      <div className="dash-card-body">
+        <EChartBase
+          option={option}
+          height={295}
+          ariaLabel="So sánh các mô hình trên tập Test"
+        />
+      </div>
+    </div>
+  );
+}

@@ -15,7 +15,7 @@ Nhánh `Integration_Final` gom code từ các phần việc của nhóm, giữ n
 | 3 | Vũ Đình Đồng (202400036) | Big Data Management | [`scripts/`](scripts/), [`sql/`](sql/), [`config/`](config/), [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) (`origin/Raw_Storage`) | Đã tích hợp |
 | 4 | Vũ Hoàng Dương (202416175) | Exploratory Data Analysis | [`reports/eda_matches_features/`](reports/eda_matches_features/) (`origin/EDA`) | Đã tích hợp |
 | 5 | Đoàn Quốc Khánh (202416243) | Link Analysis | [`link_analysis/`](link_analysis/) (`origin/Link_Analysis`) | Đã tích hợp |
-| 6 | Hồ Viết Mạnh | Data Visualization & Dashboard | `dashboard/` | Chờ cập nhật |
+| 6 | Hồ Viết Mạnh | Data Visualization & Dashboard | `dashboard/` | Đã tích hợp |
 | 7 | Mỵ Duy Hải Anh | Predictive Modeling | [`modeling/`](modeling/), [`EPL_train_dev_test_.ipynb`](EPL_train_dev_test_.ipynb) (`origin/predict_model`) | Đã tích hợp |
 | 8 | Lưu Hoàng Phương (202416317) | Model Evaluation | `evaluation/` | Chờ cập nhật |
 | 9 | Đỗ Lê Hoàng (202416208) | Project Integration & Reporting | [`run_pipeline.py`](run_pipeline.py), [`docs/FINAL_INTEGRATION_AND_REPORT.md`](docs/FINAL_INTEGRATION_AND_REPORT.md) | Đã tích hợp (7/9 phần) |

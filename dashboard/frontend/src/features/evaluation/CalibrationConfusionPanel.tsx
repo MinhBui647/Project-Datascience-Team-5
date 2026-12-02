@@ -1,0 +1,280 @@
+"use client";
+
+import { useMemo } from "react";
+import type { EChartsOption } from "echarts";
+import { EChartBase } from "@/components/charts/EChartBase";
+import {
+  CHART_FONT_MONO,
+  getHeatmapLabelColor,
+  getLabPalette,
+  getLabTooltipStyle,
+} from "@/components/charts/chartTheme";
+import { Badge } from "@/components/ui/Badge";
+import { TermHelp } from "@/components/ui/TermHelp";
+import type { AudienceMode } from "@/stores/useDashboardStore";
+import type { ClassMetricRow, ReliabilitySeries } from "@/types/forecast";
+
+export function CalibrationConfusionPanel({
+  reliability,
+  confusionMatrix,
+  confusionLabels,
+  classMetrics,
+  theme,
+  audienceMode,
+}: {
+  reliability: ReliabilitySeries[];
+  confusionMatrix: number[][];
+  confusionLabels: string[];
+  classMetrics: ClassMetricRow[];
+  theme: "dark" | "light";
+  audienceMode: AudienceMode;
+}) {
+  const palette = getLabPalette(theme);
+  const isExpert = audienceMode === "expert";
+
+  const relOption = useMemo<EChartsOption>(() => {
+    const colorMap: Record<string, string> = {
+      H: palette.emerald,
+      D: palette.amber,
+      A: palette.violet,
+    };
+    const nameMap: Record<string, string> = {
+      H: "Chủ thắng",
+      D: "Hòa",
+      A: "Khách thắng",
+    };
+
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "item",
+      },
+      legend: {
+        top: 0,
+        itemGap: 10,
+        textStyle: { color: palette.textSecondary, fontSize: 11 },
+      },
+      // Fixed: grid.top = 50 + yAxis.nameLocation = "middle" prevents legend collision!
+      grid: { top: 50, left: 58, right: 20, bottom: 44 },
+      xAxis: {
+        type: "value",
+        min: 0,
+        max: 1,
+        name: "Xác suất AI dự đoán",
+        nameLocation: "middle",
+        nameGap: 26,
+        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: 1,
+        name: "Tần suất thực tế",
+        nameLocation: "middle",
+        nameGap: 40,
+        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: [
+        {
+          name: "Chuẩn lý tưởng",
+          type: "line",
+          data: [
+            [0, 0],
+            [1, 1],
+          ],
+          symbol: "none",
+          lineStyle: { type: "dashed", color: palette.borderStrong, width: 1.5 },
+        },
+        ...reliability.map((rel) => ({
+          name: isExpert
+            ? `Lớp ${rel.label} (ECE=${rel.ece.toFixed(3)})`
+            : `${nameMap[rel.label] ?? rel.label} (sai lệch ${(rel.ece * 100).toFixed(1)}%)`,
+          type: "line" as const,
+          data: rel.bins.map((b) => [b.mean_pred, b.observed_freq]),
+          symbol: "circle",
+          symbolSize: 7,
+          itemStyle: { color: colorMap[rel.label] ?? palette.emerald },
+          lineStyle: { width: 2.2, color: colorMap[rel.label] ?? palette.emerald },
+        })),
+      ],
+    };
+  }, [reliability, theme, palette, isExpert]);
+
+  const cmOption = useMemo<EChartsOption>(() => {
+    let maxV = 1;
+    const raw: Array<{ col: number; row: number; val: number }> = [];
+    for (let r = 0; r < confusionMatrix.length; r++) {
+      const row = confusionMatrix[r] ?? [];
+      for (let c = 0; c < row.length; c++) {
+        const val = row[c] ?? 0;
+        if (val > maxV) maxV = val;
+        raw.push({ col: c, row: r, val });
+      }
+    }
+
+    const data = raw.map(({ col, row, val }) => ({
+      value: [col, row, val],
+      label: {
+        color: getHeatmapLabelColor(val / maxV, theme),
+      },
+    }));
+
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        formatter: (params: unknown) => {
+          const p = params as { value?: [number, number, number] };
+          if (!p.value) return "";
+          const [col, row, val] = p.value;
+          return `Thực tế <strong>${confusionLabels[row]}</strong> · AI chọn <strong>${confusionLabels[col]}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
+        },
+      },
+      // Fixed: grid.left = 96 prevents clipping "Thực tế H/D/A"
+      grid: { top: 18, left: 96, right: 16, bottom: 44 },
+      xAxis: {
+        type: "category",
+        data: confusionLabels.map((l) => `Chọn ${l}`),
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+      },
+      yAxis: {
+        type: "category",
+        data: confusionLabels.map((l) => `Thực tế ${l}`),
+        inverse: true,
+        axisLine: { show: false },
+        axisTick: { show: false },
+        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+      },
+      visualMap: {
+        min: 0,
+        max: maxV,
+        show: false,
+        inRange: {
+          color:
+            theme === "dark"
+              ? ["#131C28", "#2B2250", "#5B21B6", "#8B5CF6"]
+              : ["#F1F5F9", "#DDD6FE", "#A78BFA", "#6D28D9"],
+        },
+      },
+      series: [
+        {
+          type: "heatmap",
+          data,
+          label: {
+            show: true,
+            fontFamily: CHART_FONT_MONO,
+            fontSize: 14,
+            fontWeight: 700,
+          },
+          itemStyle: {
+            borderColor: palette.surface,
+            borderWidth: 3,
+            borderRadius: 6,
+          },
+        },
+      ],
+    };
+  }, [confusionMatrix, confusionLabels, theme, palette]);
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      <div className="dash-card">
+        <div className="dash-card-header">
+          <div>
+            <h3 className="dash-card-title flex items-center gap-1.5">
+              <span>
+                {isExpert
+                  ? "Độ tin cậy xác suất (Reliability & ECE)"
+                  : "Xác suất AI báo có đáng tin không?"}
+              </span>
+              <TermHelp term="calibration" />
+            </h3>
+            <p className="dash-card-subtitle">
+              Đường thực tế càng sát nét đứt chéo, con số % mà AI đưa ra càng trung thực
+            </p>
+          </div>
+        </div>
+        <div className="dash-card-body">
+          <EChartBase option={relOption} height={300} ariaLabel="Biểu đồ Reliability Diagram" />
+          {!isExpert ? (
+            <p className="mt-3 pt-3 border-t border-hairline text-xs text-ink-secondary">
+              <strong className="text-ink">Sai lệch hiệu chuẩn trung bình (~2–3%):</strong> Khi AI dự báo xác suất 60%, các đội thắng thực tế khoảng 6/10 trận.
+            </p>
+          ) : null}
+        </div>
+      </div>
+
+      <div className="dash-card">
+        <div className="dash-card-header">
+          <div>
+            <h3 className="dash-card-title">
+              {isExpert
+                ? "Ma trận nhầm lẫn & Precision / Recall / F1"
+                : "Đối chiếu kết quả đoán nhiều nhất vs Thực tế"}
+            </h3>
+            <p className="dash-card-subtitle">
+              Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản (H/D/A) nên không nên chỉ nhìn nhãn đoán cứng
+            </p>
+          </div>
+        </div>
+        <div className="dash-card-body space-y-4">
+          <EChartBase option={cmOption} height={215} ariaLabel="Ma trận nhầm lẫn H/D/A" />
+          <div className="overflow-x-auto border-t border-hairline pt-3">
+            <table className="w-full text-xs">
+              <thead>
+                <tr className="text-ink-muted text-[11px] border-b border-hairline">
+                  <th className="py-1.5 text-left">Kết quả</th>
+                  <th className="py-1.5 text-right">Số trận</th>
+                  <th className="py-1.5 text-right">
+                    {isExpert ? "Precision" : "Độ trúng khi chọn"}
+                  </th>
+                  <th className="py-1.5 text-right">
+                    {isExpert ? "Recall" : "Độ phủ thực tế"}
+                  </th>
+                  {isExpert ? <th className="py-1.5 text-right">F1</th> : null}
+                </tr>
+              </thead>
+              <tbody>
+                {classMetrics.map((c) => (
+                  <tr key={c.label} className="border-b border-hairline/50">
+                    <td className="py-1.5 font-medium text-ink">
+                      <Badge
+                        size="sm"
+                        tone={
+                          c.label === "H"
+                            ? "positive"
+                            : c.label === "D"
+                              ? "warning"
+                              : "info"
+                        }
+                      >
+                        {c.name}
+                      </Badge>
+                    </td>
+                    <td className="py-1.5 text-right font-mono text-ink-secondary">{c.support}</td>
+                    <td className="py-1.5 text-right font-mono text-ink">
+                      {(c.precision * 100).toFixed(1)}%
+                    </td>
+                    <td className="py-1.5 text-right font-mono text-ink">
+                      {(c.recall * 100).toFixed(1)}%
+                    </td>
+                    {isExpert ? (
+                      <td className="py-1.5 text-right font-mono font-bold text-ink">
+                        {(c.f1 * 100).toFixed(1)}%
+                      </td>
+                    ) : null}
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}

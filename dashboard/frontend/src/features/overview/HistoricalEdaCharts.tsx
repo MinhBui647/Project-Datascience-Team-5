@@ -1,0 +1,366 @@
+"use client";
+
+import { useMemo, useState } from "react";
+import type { EChartsOption } from "echarts";
+import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
+import { EChartBase } from "@/components/charts/EChartBase";
+import {
+  CHART_FONT_MONO,
+  getLabPalette,
+  getLabTooltipStyle,
+} from "@/components/charts/chartTheme";
+import { Badge } from "@/components/ui/Badge";
+import { ClubCrest } from "@/components/ui/ClubCrest";
+import type { AudienceMode } from "@/stores/useDashboardStore";
+import type { ClubDetailResponse, EdaResponse } from "@/types/forecast";
+
+export function HistoricalEdaCharts({
+  eda,
+  clubDetail,
+  theme,
+  audienceMode,
+  onPredictClub,
+}: {
+  eda?: EdaResponse;
+  clubDetail?: ClubDetailResponse;
+  theme: "dark" | "light";
+  audienceMode: AudienceMode;
+  onPredictClub: (team: string, opponent: string) => void;
+}) {
+  const palette = getLabPalette(theme);
+  const isExpert = audienceMode === "expert";
+  const [showAllMatches, setShowAllMatches] = useState(false);
+
+  const edaOption = useMemo<EChartsOption | null>(() => {
+    if (!eda) return null;
+    const seasons = eda.seasons.map((s) => s.season);
+    const covidIdx = seasons.indexOf("2020/21");
+    const covidVal = covidIdx >= 0 ? eda.seasons[covidIdx]?.home_adv_pct : undefined;
+
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+      },
+      legend: {
+        top: 0,
+        itemGap: 12,
+        textStyle: { color: palette.textSecondary, fontSize: 11 },
+      },
+      grid: { top: 56, left: 46, right: 16, bottom: 44 },
+      xAxis: {
+        type: "category",
+        data: seasons,
+        axisLabel: {
+          interval: 2,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+          rotate: 35,
+        },
+      },
+      yAxis: {
+        type: "value",
+        axisLabel: {
+          formatter: "{value}%",
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 11,
+        },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: [
+        {
+          name: "Chủ nhà thắng (%)",
+          type: "line",
+          data: eda.seasons.map((s) => s.home_win_pct),
+          symbol: "circle",
+          symbolSize: 5,
+          itemStyle: { color: palette.emerald },
+          lineStyle: { width: 2.2, color: palette.emerald },
+        },
+        {
+          name: "Khách thắng (%)",
+          type: "line",
+          data: eda.seasons.map((s) => s.away_win_pct),
+          symbol: "circle",
+          symbolSize: 5,
+          itemStyle: { color: palette.violet },
+          lineStyle: { width: 2.2, color: palette.violet },
+        },
+        {
+          name: "Lợi thế sân nhà (H% - A%)",
+          type: "bar",
+          // Explicit series color fixes ECharts legend swatch mismatch!
+          itemStyle: { color: palette.emerald, opacity: 0.45 },
+          data: eda.seasons.map((s) => ({
+            value: s.home_adv_pct,
+            itemStyle: {
+              color: s.home_adv_pct < 0 ? palette.rose : palette.emerald,
+              opacity: s.home_adv_pct < 0 ? 0.85 : 0.35,
+            },
+          })),
+          barMaxWidth: 14,
+          ...(covidIdx >= 0 && covidVal !== undefined
+            ? {
+                markPoint: {
+                  symbolSize: 36,
+                  label: {
+                    fontSize: 9.5,
+                    color: "#FFFFFF",
+                    formatter: "COVID\n-2.4%",
+                  },
+                  itemStyle: { color: palette.rose },
+                  data: [{ name: "COVID 2020/21", coord: [covidIdx, covidVal] }],
+                },
+              }
+            : {}),
+        },
+      ],
+    };
+  }, [eda, theme, palette]);
+
+  const clubEloOption = useMemo<EChartsOption | null>(() => {
+    if (!clubDetail) return null;
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "axis",
+      },
+      grid: { top: 20, left: 56, right: 16, bottom: 36 },
+      xAxis: {
+        type: "category",
+        data: clubDetail.elo_history.map((h) => h.season),
+        axisLabel: {
+          interval: clubDetail.elo_history.length > 14 ? 2 : 0,
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 10,
+          rotate: 35,
+        },
+      },
+      yAxis: {
+        type: "value",
+        scale: true,
+        name: isExpert ? "Điểm Elo" : "Sức mạnh (Elo)",
+        nameLocation: "middle",
+        nameGap: 42,
+        nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        splitLine: { lineStyle: { color: palette.hairline } },
+      },
+      series: [
+        {
+          name: isExpert ? "Elo cuối mùa" : "Chỉ số sức mạnh",
+          type: "line",
+          data: clubDetail.elo_history.map((h) => h.end_elo),
+          smooth: true,
+          symbol: "circle",
+          symbolSize: 6,
+          itemStyle: { color: palette.emerald },
+          lineStyle: { width: 2.5, color: palette.emerald },
+          areaStyle: { color: "rgba(16, 185, 129, 0.12)" },
+          markLine: {
+            silent: true,
+            symbol: "none",
+            lineStyle: {
+              type: "dashed",
+              color: palette.borderStrong,
+              width: 1.2,
+            },
+            label: {
+              formatter: "TB giải (1500)",
+              position: "insideEndTop",
+              color: palette.textMuted,
+              fontSize: 10,
+            },
+            data: [{ yAxis: 1500 }],
+          },
+        },
+      ],
+    };
+  }, [clubDetail, theme, palette, isExpert]);
+
+  const visibleMatches = clubDetail
+    ? showAllMatches
+      ? clubDetail.match_log
+      : clubDetail.match_log.slice(0, 5)
+    : [];
+
+  return (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      {/* 27-Season EDA */}
+      <div className="dash-card">
+        <div className="dash-card-header">
+          <div>
+            <h3 className="dash-card-title">Xu hướng 27 mùa giải (2000/01 – 2026/27)</h3>
+            <p className="dash-card-subtitle">
+              Điểm nhấn: Mùa COVID 2020/21 không khán giả khiến lợi thế sân nhà tụt xuống -2.4%
+            </p>
+          </div>
+          {eda ? (
+            <Badge tone="neutral">
+              {eda.total_matches.toLocaleString()} trận · TB {eda.overall_avg_goals} bàn/trận
+            </Badge>
+          ) : null}
+        </div>
+        <div className="dash-card-body">
+          <EChartBase option={edaOption} height={310} ariaLabel="Xu hướng 27 mùa giải EPL" />
+        </div>
+        <div className="dash-card-footer">
+          <span>* Mùa 2026/27 mới đá 80 trận (đang diễn ra)</span>
+          {eda ? (
+            <span className="font-mono">
+              H {eda.overall_home_pct}% · D {eda.overall_draw_pct}% · A {eda.overall_away_pct}%
+            </span>
+          ) : null}
+        </div>
+      </div>
+
+      {/* Selected Club Profile */}
+      {clubDetail ? (
+        <div className="dash-card">
+          <div className="dash-card-header">
+            <div className="flex items-center gap-3 min-w-0">
+              <ClubCrest
+                teamName={clubDetail.club.team_name}
+                shortCode={clubDetail.club.short_code}
+                logoSlug={clubDetail.club.logo_slug}
+                size="md"
+              />
+              <div className="min-w-0">
+                <h3 className="dash-card-title truncate">
+                  Hồ sơ CLB: {clubDetail.club.team_name} ({clubDetail.season})
+                </h3>
+                <p className="dash-card-subtitle">
+                  {clubDetail.played} trận · {clubDetail.won}T – {clubDetail.drawn}H –{" "}
+                  {clubDetail.lost}B · {clubDetail.pts}đ ({clubDetail.ppg.toFixed(2)} PPG)
+                </p>
+              </div>
+            </div>
+            <div className="flex items-center gap-2 shrink-0">
+              {clubDetail.latest_elo ? (
+                <Badge tone="positive">
+                  {isExpert ? "Elo" : "Sức mạnh"} {clubDetail.latest_elo.toFixed(0)}
+                </Badge>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => {
+                  const recentOpp =
+                    clubDetail.match_log[0]?.opponent ??
+                    (clubDetail.club.team_name === "Arsenal"
+                      ? "Manchester City"
+                      : "Arsenal");
+                  onPredictClub(clubDetail.club.team_name, recentOpp);
+                }}
+                className="inline-flex items-center gap-1 rounded-lg border border-positive-border bg-positive-bg px-2.5 py-1 text-xs font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
+              >
+                Dự đoán <ArrowUpRight size={12} />
+              </button>
+            </div>
+          </div>
+
+          <div className="dash-card-body space-y-4">
+            <EChartBase
+              option={clubEloOption}
+              height={190}
+              ariaLabel={`Lịch sử sức mạnh của ${clubDetail.club.team_name}`}
+            />
+
+            {/* Responsive Match Log (no cramped nested scrollbox, 2-line mobile layout) */}
+            <div className="space-y-2 border-t border-hairline pt-3">
+              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                <span>Nhật ký trận đấu gần đây</span>
+                <span>{clubDetail.match_log.length} trận</span>
+              </div>
+
+              <div className="space-y-1.5">
+                {visibleMatches.map((m) => (
+                  <div
+                    key={m.match_id}
+                    className="rounded-lg border border-hairline bg-subtle/60 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
+                  >
+                    {/* Mobile Line 1 / Desktop Main */}
+                    <div className="flex items-center justify-between sm:justify-start gap-2 flex-1 min-w-0">
+                      <span className="hidden sm:inline font-mono text-ink-muted w-22 shrink-0">
+                        {m.date}
+                      </span>
+                      <span className="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-surface border border-hairline text-ink-secondary shrink-0">
+                        {m.venue === "H" ? "Sân nhà" : "Sân khách"}
+                      </span>
+                      <span className="inline-flex items-center gap-2 font-semibold text-ink min-w-0 flex-1">
+                        <ClubCrest teamName={m.opponent} size="xs" />
+                        <span className="truncate">vs {m.opponent}</span>
+                      </span>
+                      <span className="sm:hidden inline-flex items-center gap-2 shrink-0">
+                        <span className="font-mono font-bold text-ink">
+                          {m.goals_for}–{m.goals_against}
+                        </span>
+                        <Badge
+                          size="sm"
+                          tone={
+                            m.result === "W"
+                              ? "positive"
+                              : m.result === "D"
+                                ? "warning"
+                                : "negative"
+                          }
+                        >
+                          {m.result === "W" ? "Thắng" : m.result === "D" ? "Hòa" : "Thua"}
+                        </Badge>
+                      </span>
+                    </div>
+
+                    {/* Mobile Line 2 (date + venue) */}
+                    <div className="flex sm:hidden items-center justify-between text-[11px] text-ink-muted font-mono">
+                      <span>{m.date}</span>
+                      <span>{m.venue === "H" ? "Sân nhà" : "Sân khách"}</span>
+                    </div>
+
+                    {/* Desktop Score & Result */}
+                    <div className="hidden sm:flex items-center gap-2 shrink-0">
+                      <span className="font-mono font-bold text-ink">
+                        {m.goals_for}–{m.goals_against}
+                      </span>
+                      <Badge
+                        size="sm"
+                        tone={
+                          m.result === "W"
+                            ? "positive"
+                            : m.result === "D"
+                              ? "warning"
+                              : "negative"
+                        }
+                      >
+                        {m.result === "W" ? "Thắng" : m.result === "D" ? "Hòa" : "Thua"}
+                      </Badge>
+                    </div>
+                  </div>
+                ))}
+              </div>
+
+              {clubDetail.match_log.length > 5 ? (
+                <button
+                  type="button"
+                  onClick={() => setShowAllMatches((v) => !v)}
+                  className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                >
+                  {showAllMatches ? (
+                    <>
+                      <ChevronUp size={13} /> Thu gọn
+                    </>
+                  ) : (
+                    <>
+                      <ChevronDown size={13} /> Xem tất cả {clubDetail.match_log.length} trận
+                    </>
+                  )}
+                </button>
+              ) : null}
+            </div>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}

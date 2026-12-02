@@ -1,0 +1,279 @@
+"""Model Evaluation, Confusion Matrix, Calibration (ECE), Pure-Football Hypotheses (H1-H8, H10) & Test Explorer."""
+from __future__ import annotations
+
+import numpy as np
+import pandas as pd
+
+from ..core.store import DataStore, clean_float, get_club_meta
+from ..schemas.models import (
+    ClassMetricRow,
+    EvaluationSummaryResponse,
+    HypothesisRow,
+    PredictionRow,
+    PredictionsPageResponse,
+    ReliabilityBin,
+    ReliabilitySeries,
+    SeasonBreakdownRow,
+    TestMetricRow,
+)
+
+CLASSES = ["H", "D", "A"]
+CLASS_NAMES = {"H": "Chủ nhà thắng (H)", "D": "Hòa (D)", "A": "Đội khách thắng (A)"}
+PROB_COL = {"H": "p_home", "D": "p_draw", "A": "p_away"}
+
+
+def _prepare_test_df(store: DataStore) -> pd.DataFrame:
+    df = store.predictions_test.copy()
+    # Parse true_score "hg-ag"
+    parsed = df["true_score"].astype(str).str.split("-", expand=True)
+    df["true_hg"] = pd.to_numeric(parsed[0], errors="coerce").fillna(0).astype(int)
+    df["true_ag"] = pd.to_numeric(parsed[1], errors="coerce").fillna(0).astype(int)
+
+    p_true = np.where(
+        df["true_result"] == "H",
+        df["p_home"],
+        np.where(df["true_result"] == "D", df["p_draw"], df["p_away"]),
+    )
+    df["log_loss"] = -np.log(np.clip(p_true.astype(float), 1e-12, 1.0))
+    df["correct"] = df["pred_result"] == df["true_result"]
+    p_pred = df[["p_home", "p_draw", "p_away"]].max(axis=1)
+    df["upset"] = (~df["correct"]) & (p_pred >= 0.50)
+    return df
+
+
+def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
+    df = _prepare_test_df(store)
+    n_test = len(df)
+
+    # Test metrics table (pure football models only, excluding bookmaker/odds benchmarks)
+    test_metrics = [
+        TestMetricRow(
+            model=str(r.model),
+            n=int(r.n),
+            log_loss=round(float(r.log_loss), 4),
+            rps=round(float(r.rps), 4),
+            brier=round(float(r.brier), 4),
+            accuracy=round(float(r.accuracy), 4),
+        )
+        for r in store.test_metrics.itertuples()
+        if "bookmaker" not in str(r.model).lower() and "odds" not in str(r.model).lower()
+    ]
+
+    # Pure-football hypotheses H1-H8 + H10 from Link Analysis (exclude H9/bookmaker)
+    hypotheses: list[HypothesisRow] = []
+    for r in store.hypothesis_tests.itertuples():
+        h_code = str(r.H)
+        h_text = str(r.hypothesis).lower()
+        verdict_text = str(r.verdict).lower()
+        if h_code == "H9" or "bookmaker" in h_text or "odds" in h_text or "bookmaker" in verdict_text:
+            continue
+        hypotheses.append(
+            HypothesisRow(
+                H=h_code,
+                hypothesis=str(r.hypothesis),
+                n_matches=int(r.n_matches),
+                eval_seasons=str(r.eval_seasons),
+                ll_base=clean_float(r.LL_base, 4),
+                ll_new=clean_float(r.LL_new, 4),
+                delta=round(float(r.delta), 4),
+                ci_low=round(float(r.CI_low), 4),
+                ci_high=round(float(r.CI_high), 4),
+                verdict=str(r.verdict),
+                source="Modeling TV7",
+            )
+        )
+
+    h10_row = store.link_eval_summary[store.link_eval_summary["config"].astype(str).str.contains("85")]
+    if not h10_row.empty:
+        r10 = h10_row.iloc[0]
+        hypotheses.append(
+            HypothesisRow(
+                H="H10",
+                hypothesis="Graph features (gr_*) add to 85 tabular features + Elo",
+                n_matches=6140,
+                eval_seasons="2010->2026",
+                ll_base=round(float(r10["log_loss"]) - float(r10["delta"]), 4),
+                ll_new=round(float(r10["log_loss"]), 4),
+                delta=round(float(r10["delta"]), 4),
+                ci_low=round(float(r10["lo"]), 4),
+                ci_high=round(float(r10["hi"]), 4),
+                verdict="not enough evidence",
+                source="Link Analysis TV5",
+            )
+        )
+
+    # Confusion Matrix & Per-class Precision / Recall / F1
+    cm: list[list[int]] = []
+    class_metrics: list[ClassMetricRow] = []
+    for t_lbl in CLASSES:
+        row_counts = [
+            int(((df["true_result"] == t_lbl) & (df["pred_result"] == p_lbl)).sum())
+            for p_lbl in CLASSES
+        ]
+        cm.append(row_counts)
+
+    for lbl in CLASSES:
+        tp = int(((df["true_result"] == lbl) & (df["pred_result"] == lbl)).sum())
+        fp = int(((df["true_result"] != lbl) & (df["pred_result"] == lbl)).sum())
+        fn = int(((df["true_result"] == lbl) & (df["pred_result"] != lbl)).sum())
+        support = int((df["true_result"] == lbl).sum())
+        prec = tp / max(tp + fp, 1)
+        rec = tp / max(tp + fn, 1)
+        f1 = (2 * prec * rec / (prec + rec)) if (prec + rec) > 0 else 0.0
+        class_metrics.append(
+            ClassMetricRow(
+                label=lbl,
+                name=CLASS_NAMES[lbl],
+                precision=round(prec, 4),
+                recall=round(rec, 4),
+                f1=round(f1, 4),
+                support=support,
+            )
+        )
+
+    macro_f1 = float(np.mean([c.f1 for c in class_metrics]))
+    accuracy = float(df["correct"].mean())
+
+    # Goal MAE & RMSE
+    err_h = df["exp_home_goals"].astype(float) - df["true_hg"].astype(float)
+    err_a = df["exp_away_goals"].astype(float) - df["true_ag"].astype(float)
+    home_mae = float(np.abs(err_h).mean())
+    away_mae = float(np.abs(err_a).mean())
+    home_rmse = float(np.sqrt((err_h ** 2).mean()))
+    away_rmse = float(np.sqrt((err_a ** 2).mean()))
+    exact_score_rate = float((df["likeliest_score"].astype(str) == df["true_score"].astype(str)).mean())
+    consistent_score_series = (
+        df["pred_home_goals"].astype(int).astype(str)
+        + "-"
+        + df["pred_away_goals"].astype(int).astype(str)
+    )
+    consistent_exact_score_rate = float((consistent_score_series == df["true_score"].astype(str)).mean())
+
+    # 10-bin Reliability Diagram & ECE for H, D, A
+    edges = np.linspace(0.0, 1.0, 11)
+    reliability: list[ReliabilitySeries] = []
+    for lbl in CLASSES:
+        probs = df[PROB_COL[lbl]].astype(float).values
+        obs = (df["true_result"] == lbl).astype(float).values
+        bins_out: list[ReliabilityBin] = []
+        ece = 0.0
+        for b in range(10):
+            lo, hi = edges[b], edges[b + 1]
+            mask = (probs >= lo) & (probs <= hi if b == 9 else probs < hi)
+            cnt = int(mask.sum())
+            if cnt > 0:
+                mp = float(probs[mask].mean())
+                of = float(obs[mask].mean())
+                ece += (cnt / n_test) * abs(of - mp)
+                bins_out.append(
+                    ReliabilityBin(
+                        bin_center=round((lo + hi) / 2, 2),
+                        mean_pred=round(mp, 4),
+                        observed_freq=round(of, 4),
+                        count=cnt,
+                    )
+                )
+        reliability.append(ReliabilitySeries(label=lbl, ece=round(ece, 4), bins=bins_out))
+
+    # Season breakdown
+    season_breakdown: list[SeasonBreakdownRow] = []
+    for s_name in sorted(df["season"].unique()):
+        sub = df[df["season"] == s_name]
+        season_breakdown.append(
+            SeasonBreakdownRow(
+                season=str(s_name),
+                n=len(sub),
+                log_loss=round(float(sub["log_loss"].mean()), 4),
+                accuracy=round(float(sub["correct"].mean()), 4),
+                home_goal_mae=round(float(np.abs(sub["exp_home_goals"] - sub["true_hg"]).mean()), 3),
+                away_goal_mae=round(float(np.abs(sub["exp_away_goals"] - sub["true_ag"]).mean()), 3),
+            )
+        )
+
+    return EvaluationSummaryResponse(
+        n_test=n_test,
+        final_model=str(store.run_info.get("final_model", "M3 LR 6 + lam_diff")),
+        macro_f1=round(macro_f1, 4),
+        accuracy=round(accuracy, 4),
+        home_goal_mae=round(home_mae, 3),
+        away_goal_mae=round(away_mae, 3),
+        home_goal_rmse=round(home_rmse, 3),
+        away_goal_rmse=round(away_rmse, 3),
+        exact_score_rate=round(exact_score_rate, 4),
+        consistent_exact_score_rate=round(consistent_exact_score_rate, 4),
+        test_metrics=test_metrics,
+        hypotheses=hypotheses,
+        class_metrics=class_metrics,
+        confusion_matrix=cm,
+        confusion_labels=CLASSES,
+        reliability=reliability,
+        season_breakdown=season_breakdown,
+    )
+
+
+def get_predictions(
+    store: DataStore,
+    season: str = "all",
+    team: str = "",
+    outcome: str = "all",
+    sort: str = "log_loss_desc",
+    limit: int = 30,
+    offset: int = 0,
+) -> PredictionsPageResponse:
+    df = _prepare_test_df(store)
+
+    if season and season != "all":
+        df = df[df["season"] == season]
+    if team.strip():
+        q = team.strip().lower()
+        df = df[
+            df["home_team"].str.lower().str.contains(q)
+            | df["away_team"].str.lower().str.contains(q)
+        ]
+    if outcome == "correct":
+        df = df[df["correct"]]
+    elif outcome == "wrong":
+        df = df[~df["correct"]]
+    elif outcome == "upset":
+        df = df[df["upset"]]
+
+    if sort == "log_loss_desc":
+        df = df.sort_values("log_loss", ascending=False)
+    elif sort == "confidence_desc":
+        df = df.assign(_maxp=df[["p_home", "p_draw", "p_away"]].max(axis=1)).sort_values("_maxp", ascending=False)
+    else:
+        df = df.sort_values(["date", "match_id"], ascending=False)
+
+    total = len(df)
+    page_df = df.iloc[offset : offset + limit]
+
+    items = []
+    for r in page_df.itertuples():
+        hm = get_club_meta(str(r.home_team))
+        am = get_club_meta(str(r.away_team))
+        items.append(
+            PredictionRow(
+                match_id=str(r.match_id),
+                season=str(r.season),
+                date=str(r.date),
+                home_team=str(r.home_team),
+                away_team=str(r.away_team),
+                home_id=str(hm["club_id"]),
+                away_id=str(am["club_id"]),
+                p_home=round(float(r.p_home), 4),
+                p_draw=round(float(r.p_draw), 4),
+                p_away=round(float(r.p_away), 4),
+                pred_result=str(r.pred_result),
+                true_result=str(r.true_result),
+                exp_home_goals=round(float(r.exp_home_goals), 2),
+                exp_away_goals=round(float(r.exp_away_goals), 2),
+                likeliest_score=str(r.likeliest_score),
+                pred_score_consistent=f"{int(r.pred_home_goals)}-{int(r.pred_away_goals)}",
+                true_score=str(r.true_score),
+                log_loss=round(float(r.log_loss), 4),
+                correct=bool(r.correct),
+                upset=bool(r.upset),
+            )
+        )
+
+    return PredictionsPageResponse(total=total, items=items)
