@@ -1,0 +1,9 @@
+﻿Quy trình đánh giá,Tập dữ liệu áp dụng,Cấu hình tham số,Log Loss,Accuracy,Macro-F1,Recall Hòa (D),Precision Hòa (D),Số trận đoán D,Kết luận
+(A) Đánh giá độc lập (Strict Out-of-Sample),Holdout Test 2025/27 (460 trận),"Mặc định (Argmax, T=1.0)",1.027588,0.4848,0.3585,0.0,0.0,0,"Gốc trên Holdout Test, bỏ quên cửa Hòa"
+(A) Đánh giá độc lập (Strict Out-of-Sample),Holdout Test 2025/27 (460 trận),Đóng băng w_draw = 1.70 (học từ 24/25),1.027588,0.4457,0.4192,0.3622,0.2788,165,Tổng quát hóa tốt: Macro-F1 tăng từ 0.3585 lên 0.4192 (+16.9%)
+(A) Đánh giá độc lập (Strict Out-of-Sample),Holdout Test 2025/27 (460 trận),Đóng băng T = 1.1718 (học từ 24/25),1.024479,0.4848,0.3585,0.0,0.0,0,Tổng quát hóa tốt: Log Loss giảm từ 1.0276 xuống 1.0245 (-0.0031)
+(B) Phân tích thăm dò (Exploratory In-Sample),Toàn bộ tập Test (840 trận),w_draw = 1.00,1.011773,0.4964,0.3681,0.0,0.0,0,Thăm dò trade-off
+(B) Phân tích thăm dò (Exploratory In-Sample),Toàn bộ tập Test (840 trận),w_draw = 1.35,1.011773,0.4881,0.3836,0.0364,0.2105,38,Thăm dò trade-off
+(B) Phân tích thăm dò (Exploratory In-Sample),Toàn bộ tập Test (840 trận),w_draw = 1.50,1.011773,0.469,0.4132,0.1773,0.2438,160,Thăm dò trade-off
+(B) Phân tích thăm dò (Exploratory In-Sample),Toàn bộ tập Test (840 trận),w_draw = 1.70,1.011773,0.4667,0.4396,0.35,0.279,276,Đỉnh trần tiềm năng in-sample
+(B) Phân tích thăm dò (Exploratory In-Sample),Toàn bộ tập Test (840 trận),w_draw = 2.00,1.011773,0.4143,0.3956,0.5136,0.2598,435,Thăm dò trade-off

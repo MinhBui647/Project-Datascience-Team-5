@@ -1,0 +1,16 @@
+{
+  "run_name": "run_20261111_0227_no_odds",
+  "colab": true,
+  "features_csv": "/content/drive/MyDrive/datasets/epl--league-dataset/clean/features.csv",
+  "train_seasons": "2000/2001 → 2021/2022",
+  "dev_seasons": "2022/2023 → 2023/2024",
+  "test_from": "2024/2025",
+  "use_odds_feature": false,
+  "odds_feats": [],
+  "poisson_alpha": 0.01,
+  "rho_dixon_coles_eval": -0.03511418985760679,
+  "C_6cols": 0.01,
+  "C_6cols_lam": 0.01,
+  "final_model": "M3 LR 6 + lam_diff",
+  "test_log_loss_final": 1.011774401272981
+}

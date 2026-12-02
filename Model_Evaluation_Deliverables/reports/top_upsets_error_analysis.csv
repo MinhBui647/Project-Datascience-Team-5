@@ -1,0 +1,6 @@
+﻿Match ID,Ngày,Chủ nhà,Đội khách,Exp Home Goals,Exp Away Goals,Chênh lệch lambda,P(H),P(D),P(A),Dự đoán,Thực tế,Tỷ số thực tế,P(kết quả thực tế),Log Loss
+EPL_2024_2025_ARS_WHU,2025-02-22,Arsenal,West Ham,2.84,0.56,2.28,0.8104,0.1449,0.0447,H,A,0-1,0.0447,3.107782
+EPL_2024_2025_LIV_NFO,2024-09-14,Liverpool,Nottingham Forest,2.53,0.62,1.91,0.7928,0.1521,0.055,H,A,0-1,0.055,2.900422
+EPL_2025_2026_MCI_TOT,2025-08-23,Manchester City,Tottenham,2.41,0.68,1.73,0.7565,0.1719,0.0716,H,A,0-2,0.0716,2.63666
+EPL_2025_2026_LIV_MUN,2025-10-19,Liverpool,Manchester United,2.21,0.76,1.45,0.7282,0.1881,0.0837,H,A,1-2,0.0837,2.480516
+EPL_2024_2025_BOU_IPS,2025-04-02,Bournemouth,Ipswich,2.15,0.73,1.42,0.7202,0.1885,0.0913,H,A,1-2,0.0913,2.393604

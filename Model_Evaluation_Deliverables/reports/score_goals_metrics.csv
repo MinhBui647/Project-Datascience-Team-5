@@ -1,0 +1,16 @@
+﻿Metric,Giá trị,Đơn vị
+Phương sai bàn thắng Đội Nhà (Var),1.5419,Bàn^2
+Phương sai bàn thắng Đội Khách (Var),1.2894,Bàn^2 (-16.38% so với chủ)
+MAE Bàn thắng Đội Nhà,0.9692,Bàn
+RMSE Bàn thắng Đội Nhà,1.1917,Bàn
+MAE Bàn thắng Đội Khách,0.8495,Bàn
+RMSE Bàn thắng Đội Khách,1.0953,Bàn
+MAE Hiệu số bàn thắng,1.2896,Bàn
+RMSE Hiệu số bàn thắng,1.6206,Bàn
+MAE Tổng số bàn thắng,1.284,Bàn
+RMSE Tổng số bàn thắng,1.6165,Bàn
+Brier Score Kèo Tài/Xỉu 2.5 bàn,0.2498,Brier Score (Tài thực tế: 55.24%)
+Poisson Log-Likelihood ma trận tỷ số,-2.9407,nats/trận
+Exact Score: Naive Mode Baseline (Luôn đoán 1-1),12.0238,% (101/840 trận)
+Exact Score: Mô hình likeliest_score,11.9048,% (100/840 trận - thấp hơn Baseline 1 trận)
+Exact Score: Mô hình pred_pair (round lambda),8.4524,% (71/840 trận)
