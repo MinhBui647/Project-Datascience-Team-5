@@ -18,6 +18,8 @@ from ..schemas.models import (
     NetworkEdge,
     NetworkGraphResponse,
     NetworkNode,
+    NotableSeasonRow,
+    RivalryRow,
     SeasonPageRankRow,
 )
 
@@ -30,6 +32,12 @@ GRAPH_VS_ELO_FEATURES: list[tuple[str, str]] = [
     ("gr_h2h_gd", "Đối đầu trực tiếp (hiệu số)"),
 ]
 SCATTER_MAX_POINTS = 2500
+# A season counts as complete when some club played all 38 rounds (2003/04 and 2004/05
+# are missing matches in the source data, so they are left out like in the report).
+FULL_SEASON_MIN_PLAYED = 38
+NOTABLE_GAPS_PER_SIDE = 3
+RIVALRY_MIN_MEETINGS = 20
+RIVALRY_ROWS = 5
 
 
 def read_link_eval_n_matches() -> int | None:
@@ -130,6 +138,74 @@ def _pair_records(store: DataStore) -> dict[tuple[str, str], tuple[int, int, int
         records[(a, b)] = (wa, wb, d, share_a)
         records[(b, a)] = (wb, wa, d, None if share_a is None else round(1 - share_a, 4))
     return records
+
+
+def _notable_seasons(by_season: pd.DataFrame) -> tuple[list[NotableSeasonRow], int, int]:
+    """Club-seasons where PageRank and the table disagree most, plus champion agreement.
+
+    Returns (rows, number of complete seasons, champions that also topped PageRank).
+    rank_gap = rank_points - rank_pagerank, so a positive gap means PageRank ranks the
+    club higher than the table does.
+    """
+    if by_season.empty:
+        return [], 0, 0
+    max_played = by_season.groupby("season")["played"].max()
+    full = sorted(max_played[max_played >= FULL_SEASON_MIN_PLAYED].index.tolist())
+    df = by_season[by_season["season"].isin(full)].copy()
+    if df.empty:
+        return [], 0, 0
+
+    def row(r: object, kind: str) -> NotableSeasonRow:
+        return NotableSeasonRow(
+            season=str(r.season),
+            team=str(r.team),
+            club_id=str(r.club_id),
+            pts=clean_int(r.pts) or 0,
+            rank_points=clean_int(r.rank_points) or 0,
+            rank_pagerank=clean_int(r.rank_pagerank) or 0,
+            rank_gap=clean_int(r.rank_gap) or 0,
+            kind=kind,
+        )
+
+    champions = df[df["rank_points"] == 1]
+    misses = champions[champions["rank_pagerank"] != 1].sort_values("season")
+    rows = [row(r, "champion_not_top") for r in misses.itertuples()]
+    by_gap = df.sort_values(["rank_gap", "season"], ascending=[False, True])
+    rows += [row(r, "pagerank_higher") for r in by_gap.head(NOTABLE_GAPS_PER_SIDE).itertuples()]
+    by_gap = df.sort_values(["rank_gap", "season"], ascending=[True, True])
+    rows += [row(r, "pagerank_lower") for r in by_gap.head(NOTABLE_GAPS_PER_SIDE).itertuples()]
+    return rows, len(full), int((champions["rank_pagerank"] == 1).sum())
+
+
+def _rivalry_extremes(pairs: pd.DataFrame) -> tuple[list[RivalryRow], list[RivalryRow]]:
+    """Most one-sided and most balanced head-to-heads among pairs that met often."""
+    if pairs.empty:
+        return [], []
+    df = pairs[pairs["meetings"] >= RIVALRY_MIN_MEETINGS].copy()
+    if df.empty:
+        return [], []
+
+    def row(r: object) -> RivalryRow:
+        share = float(r.points_share_a)
+        flip = share < 0.5
+        return RivalryRow(
+            team_a=str(r.team_b if flip else r.team_a),
+            club_id_a=str(r.club_id_b if flip else r.club_id_a),
+            team_b=str(r.team_a if flip else r.team_b),
+            club_id_b=str(r.club_id_a if flip else r.club_id_b),
+            meetings=clean_int(r.meetings) or 0,
+            wins_a=clean_int(r.wins_b if flip else r.wins_a) or 0,
+            wins_b=clean_int(r.wins_a if flip else r.wins_b) or 0,
+            draws=clean_int(r.draws) or 0,
+            points_share_a=round(1 - share if flip else share, 4),
+        )
+
+    one_sided = df.sort_values(["lopsidedness", "meetings"], ascending=[False, False])
+    balanced = df.sort_values(["lopsidedness", "meetings"], ascending=[True, False])
+    return (
+        [row(r) for r in one_sided.head(RIVALRY_ROWS).itertuples()],
+        [row(r) for r in balanced.head(RIVALRY_ROWS).itertuples()],
+    )
 
 
 def get_network_graph(
@@ -242,6 +318,9 @@ def get_network_graph(
         and "bookmaker" not in str(r.label).lower()
     ]
 
+    notable_seasons, full_seasons, champions_top = _notable_seasons(store.node_metrics_by_season)
+    lopsided_pairs, balanced_pairs = _rivalry_extremes(store.notable_pairs)
+
     return NetworkGraphResponse(
         summary=store.network_summary,
         available_seasons=available_seasons,
@@ -253,6 +332,11 @@ def get_network_graph(
         link_evaluation=link_eval,
         communities=_describe_communities(store),
         link_eval_n_matches=read_link_eval_n_matches(),
+        notable_seasons=notable_seasons,
+        full_seasons=full_seasons,
+        champions_top_pagerank=champions_top,
+        lopsided_pairs=lopsided_pairs,
+        balanced_pairs=balanced_pairs,
     )
 
 

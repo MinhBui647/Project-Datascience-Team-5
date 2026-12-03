@@ -22,7 +22,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   const evalQuery = useQuery({
     queryKey: ["evaluation-summary"],
     queryFn: () => forecastApi.getEvaluationSummary(),
-    enabled: labSubTab === "network",
+    enabled: labSubTab === "diagnostics",
   });
 
   const nTest = meta?.n_test_matches;
@@ -50,10 +50,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                 value: "diagnostics",
                 label: isExpert ? "Chẩn đoán sâu & Bất định" : "Phân tích sâu & Độ tự tin",
               },
-              {
-                value: "network",
-                label: isExpert ? "Giả thuyết & Mạng lưới" : "Yếu tố quyết định & Bản đồ",
-              },
+              { value: "network", label: "Link Analysis – Mạng lưới đối đầu" },
             ]}
           />
         }
@@ -62,9 +59,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
       <div key={labSubTab} className="lab-fade-in space-y-5">
         {labSubTab === "performance" ? <EvaluationView meta={meta} /> : null}
 
-        {labSubTab === "diagnostics" ? <DeepDiagnosticsView meta={meta} /> : null}
-
-        {labSubTab === "network" ? (
+        {labSubTab === "diagnostics" ? (
           <>
             {evalQuery.data ? (
               <HypothesisForestChart
@@ -73,15 +68,11 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                 audienceMode={audienceMode}
               />
             ) : null}
-            <div className="rounded-xl border border-hairline bg-subtle/70 px-4 py-2.5 text-xs text-ink-secondary leading-relaxed">
-              <strong className="text-ink">Giả thuyết H10 (mạng lưới {totalClubs} CLB):</strong>{" "}
-              {isExpert
-                ? "Bên dưới: đồ thị đối đầu và PageRank so với BXH (mô tả), mức trùng giữa đặc trưng đồ thị gr_* và elo_diff (r = 0.65–0.94), rồi kết quả kiểm định. Đặc trưng đồ thị không cải thiện log loss nên không đưa vào mô hình cuối."
-                : "Bên dưới là bản đồ đối đầu, so sánh sức mạnh mạng lưới với chỉ số Elo và kết quả kiểm chứng. Mạng lưới phản ánh đúng thứ hạng nhưng gần như trùng thông tin với Elo, nên không giúp dự đoán tốt hơn và không được dùng trong mô hình cuối."}
-            </div>
-            <NetworkView meta={meta} />
+            <DeepDiagnosticsView meta={meta} />
           </>
         ) : null}
+
+        {labSubTab === "network" ? <NetworkView meta={meta} /> : null}
       </div>
     </div>
   );

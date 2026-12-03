@@ -133,7 +133,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           narration:
             "Kiểm định 9 giả thuyết bóng đá chứng minh Elo, phong độ 5 trận và xG mới thực sự giúp giảm sai số, còn các yếu tố trùng lặp bị loại bỏ để mô hình gọn và không nhìn trộm dữ liệu tương lai.",
           tab: "lab",
-          subTab: "network",
+          subTab: "diagnostics",
         },
       ],
     },
@@ -162,7 +162,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           narration:
             "Phát hiện này thúc đẩy nhóm kiểm định 9 giả thuyết đặc trưng bóng đá: giả thuyết biến động lợi thế sân nhà (H5) không đạt ý nghĩa thống kê, trong khi Elo (H1), Phong độ 5 trận (H2) và xG (H3) mới là 3 động lực giá trị nhất.",
           tab: "lab",
-          subTab: "network",
+          subTab: "diagnostics",
         },
         {
           title: `Quay lại mùa hiện tại ${latestSeason}`,

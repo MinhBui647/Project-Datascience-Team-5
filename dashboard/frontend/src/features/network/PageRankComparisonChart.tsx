@@ -19,6 +19,7 @@ export function PageRankComparisonChart({
   onSelectSeason,
   rows,
   spearmanMean,
+  highlightClubId = null,
   theme,
   audienceMode,
 }: {
@@ -27,6 +28,7 @@ export function PageRankComparisonChart({
   onSelectSeason: (s: string) => void;
   rows: SeasonPageRankRow[];
   spearmanMean: number;
+  highlightClubId?: string | null;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
@@ -91,13 +93,31 @@ export function PageRankComparisonChart({
           type: "scatter",
           symbolSize: 11,
           itemStyle: { color: palette.violet },
-          data: rows.map((r) => [r.rank_points, r.rank_pagerank]),
+          data: rows.map((r) => {
+            const hit = r.club_id === highlightClubId;
+            return {
+              value: [r.rank_points, r.rank_pagerank],
+              symbolSize: hit ? 16 : 11,
+              itemStyle: { color: hit ? palette.amber : palette.violet },
+              label: hit
+                ? {
+                    show: true,
+                    position: "right",
+                    formatter: r.team,
+                    color: palette.textPrimary,
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }
+                : undefined,
+            };
+          }),
         },
       ],
     };
-  }, [rows, theme, palette, isExpert]);
+  }, [rows, theme, palette, isExpert, highlightClubId]);
 
-  const visibleRows = showAllRows ? rows : rows.slice(0, 10);
+  const highlightIdx = rows.findIndex((r) => r.club_id === highlightClubId);
+  const visibleRows = showAllRows || highlightIdx >= 10 ? rows : rows.slice(0, 10);
 
   return (
     <div className="space-y-5">
@@ -115,7 +135,7 @@ export function PageRankComparisonChart({
             <p className="dash-card-subtitle">
               {isExpert
                 ? `Tính trên toàn bộ trận của mùa, chỉ để mô tả · Spearman TB các mùa: ${spearmanMean.toFixed(4)}`
-                : `Chấm càng gần đường chéo, PageRank xếp hạng càng giống BXH (độ khớp TB ${spearmanMean.toFixed(2)} trên thang 0–1)`}
+                : `Chấm càng gần đường chéo, hạng mạng lưới càng giống hạng BXH (độ khớp TB ${spearmanMean.toFixed(2)} trên thang 0–1)`}
             </p>
           </div>
           <select
@@ -150,7 +170,10 @@ export function PageRankComparisonChart({
               </thead>
               <tbody>
                 {visibleRows.map((r) => (
-                  <tr key={r.club_id} className="border-b border-hairline/50">
+                  <tr
+                    key={r.club_id}
+                    className={`border-b border-hairline/50 ${r.club_id === highlightClubId ? "bg-warning-bg" : ""}`}
+                  >
                     <td className="py-1.5 font-medium text-ink">{r.team}</td>
                     <td className="py-1.5 text-right font-mono text-ink">{r.pts}</td>
                     <td className="py-1.5 text-right font-mono text-ink-secondary">
@@ -169,7 +192,7 @@ export function PageRankComparisonChart({
               </tbody>
             </table>
 
-            {rows.length > 10 ? (
+            {rows.length > 10 && highlightIdx < 10 ? (
               <button
                 type="button"
                 onClick={() => setShowAllRows((v) => !v)}

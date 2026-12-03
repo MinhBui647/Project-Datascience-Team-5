@@ -490,6 +490,29 @@ export interface SeasonPageRankRow {
   rank_gap: number;
 }
 
+export interface NotableSeasonRow {
+  season: string;
+  team: string;
+  club_id: string;
+  pts: number;
+  rank_points: number;
+  rank_pagerank: number;
+  rank_gap: number;
+  kind: "champion_not_top" | "pagerank_higher" | "pagerank_lower";
+}
+
+export interface RivalryRow {
+  team_a: string;
+  club_id_a: string;
+  team_b: string;
+  club_id_b: string;
+  meetings: number;
+  wins_a: number;
+  wins_b: number;
+  draws: number;
+  points_share_a: number;
+}
+
 export interface LinkEvalRow {
   model: string;
   config: string;
@@ -537,6 +560,11 @@ export interface NetworkGraphResponse {
   link_evaluation: LinkEvalRow[];
   communities: NetworkCommunity[];
   link_eval_n_matches: number | null;
+  notable_seasons: NotableSeasonRow[];
+  full_seasons: number;
+  champions_top_pagerank: number;
+  lopsided_pairs: RivalryRow[];
+  balanced_pairs: RivalryRow[];
 }
 
 export interface GraphEloCorrelation {

@@ -491,6 +491,33 @@ class SeasonPageRankRow(BaseModel):
     rank_gap: int
 
 
+class NotableSeasonRow(BaseModel):
+    """A club-season where PageRank and the points table tell different stories."""
+
+    season: str
+    team: str
+    club_id: str
+    pts: int
+    rank_points: int
+    rank_pagerank: int
+    rank_gap: int
+    kind: str  # "champion_not_top" | "pagerank_higher" | "pagerank_lower"
+
+
+class RivalryRow(BaseModel):
+    """Head-to-head record oriented so that team_a is the side with more points."""
+
+    team_a: str
+    club_id_a: str
+    team_b: str
+    club_id_b: str
+    meetings: int
+    wins_a: int
+    wins_b: int
+    draws: int
+    points_share_a: float
+
+
 class LinkEvalRow(BaseModel):
     model: str
     config: str
@@ -524,6 +551,11 @@ class NetworkGraphResponse(BaseModel):
     link_evaluation: list[LinkEvalRow]
     communities: list[NetworkCommunity] = []
     link_eval_n_matches: int | None = None
+    notable_seasons: list[NotableSeasonRow] = []
+    full_seasons: int = 0
+    champions_top_pagerank: int = 0
+    lopsided_pairs: list[RivalryRow] = []
+    balanced_pairs: list[RivalryRow] = []
 
 
 class GraphEloCorrelation(BaseModel):
