@@ -9,7 +9,8 @@ export type TermKey =
   | "score_matrix"
   | "log_loss"
   | "calibration"
-  | "network";
+  | "network"
+  | "pagerank";
 
 const TERMS: Record<TermKey, { title: string; body: string }> = {
   elo: {
@@ -34,7 +35,11 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
   },
   network: {
     title: "Mạng lưới đối đầu các CLB",
-    body: "Kết nối các đội bóng dựa trên số lần chạm trán qua toàn bộ các mùa giải EPL. Chấm tròn càng lớn thể hiện đội bóng trụ hạng lâu và có thành tích đối đầu mạnh (PageRank), tương quan sát với thứ hạng BXH.",
+    body: "Mỗi CLB là một chấm, đường nối là hai đội đã gặp nhau đủ số trận đang chọn. Chấm càng lớn khi đội thắng được nhiều đối thủ mạnh qua các mùa (PageRank), nên đội trụ hạng lâu và giàu thành tích thường to nhất. Chọn một CLB để xem đội đó lấn lướt hay chịu kém từng đối thủ.",
+  },
+  pagerank: {
+    title: "Sức mạnh mạng lưới (PageRank)",
+    body: "Mỗi trận, đội thua \"bầu\" cho đội thắng; được đội mạnh bầu thì điểm cao hơn. Bản dùng để dự đoán chỉ tính từ các trận trước ngày thi đấu trong 3 năm gần nhất. Bản so với BXH ở đây tính trên cả mùa, chỉ để mô tả.",
   },
 };
 

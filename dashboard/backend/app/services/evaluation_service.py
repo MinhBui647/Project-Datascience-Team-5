@@ -18,6 +18,7 @@ from ..schemas.models import (
     SeasonBreakdownRow,
     TestMetricRow,
 )
+from .network_service import read_link_eval_baselines, read_link_eval_n_matches
 
 CLASSES = ["H", "D", "A"]
 CLASS_NAMES = {"H": "Chủ nhà thắng (H)", "D": "Hòa (D)", "A": "Đội khách thắng (A)"}
@@ -113,8 +114,9 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         else pd.DataFrame()
     )
     if not h10_rows.empty:
-        lr_h10 = h10_rows[h10_rows["model"].astype(str).str.lower() == "logreg"]
-        r10 = lr_h10.iloc[0] if not lr_h10.empty else h10_rows.iloc[0]
+        # Main H10 result in link_analysis/README.md and the final report is Gradient Boosting (hgb)
+        hgb_h10 = h10_rows[h10_rows["model"].astype(str).str.lower() == "hgb"]
+        r10 = hgb_h10.iloc[0] if not hgb_h10.empty else h10_rows.iloc[0]
         delta_val = round(float(r10["delta"]), 4)
         ci_lo = round(float(r10["lo"]), 4)
         ci_hi = round(float(r10["hi"]), 4)
@@ -124,7 +126,8 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
             else ("worse" if ci_lo > 0 else "not enough evidence")
         )
         m_2010 = store.matches[store.matches["season"] >= "2010/11"]
-        n_h10_matches = int(len(m_2010))
+        # Use the number of matches actually evaluated, not the current row count
+        n_h10_matches = read_link_eval_n_matches() or int(len(m_2010))
         h10_seasons = (
             f"{m_2010['season'].min()}->{m_2010['season'].max()}"
             if not m_2010.empty
@@ -133,10 +136,11 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         hypotheses.append(
             HypothesisRow(
                 H="H10",
-                hypothesis="Graph features (gr_*) add to 85 tabular features + Elo",
+                hypothesis="Graph features (gr_*) add to the 85 tabular features (Elo included)",
                 n_matches=n_h10_matches,
                 eval_seasons=h10_seasons,
-                ll_base=round(float(r10["log_loss"]) - float(r10["delta"]), 4),
+                ll_base=read_link_eval_baselines().get(str(r10["model"]))
+                or round(float(r10["log_loss"]) - float(r10["delta"]), 4),
                 ll_new=round(float(r10["log_loss"]), 4),
                 delta=delta_val,
                 ci_low=ci_lo,

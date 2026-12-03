@@ -470,6 +470,11 @@ export interface NetworkEdge {
   source_name: string;
   target_name: string;
   meetings: number;
+  /** Head-to-head record seen from `source` (notable_pairs.csv). */
+  wins_source: number;
+  wins_target: number;
+  draws: number;
+  points_share_source: number | null;
 }
 
 export interface SeasonPageRankRow {
@@ -494,6 +499,17 @@ export interface LinkEvalRow {
   delta: number;
   lo: number;
   hi: number;
+  base_log_loss: number | null;
+}
+
+export interface NetworkCommunity {
+  id: number;
+  size: number;
+  label: string;
+  median_first_season: string;
+  median_last_season: string;
+  median_seasons: number;
+  members: string[];
 }
 
 export interface NetworkGraphResponse {
@@ -519,6 +535,38 @@ export interface NetworkGraphResponse {
   edges: NetworkEdge[];
   season_comparison: SeasonPageRankRow[];
   link_evaluation: LinkEvalRow[];
+  communities: NetworkCommunity[];
+  link_eval_n_matches: number | null;
+}
+
+export interface GraphEloCorrelation {
+  feature: string;
+  label: string;
+  r: number;
+  n: number;
+}
+
+export interface GraphEloPoint {
+  elo_diff: number;
+  pagerank_log_ratio: number;
+}
+
+export interface ClubStrengthPoint {
+  date: string;
+  season: string;
+  opponent: string;
+  venue: "H" | "A";
+  elo: number | null;
+  pagerank: number | null;
+}
+
+export interface GraphEloOverlapResponse {
+  n_matches: number;
+  correlations: GraphEloCorrelation[];
+  scatter: GraphEloPoint[];
+  team: string;
+  available_teams: string[];
+  trajectory: ClubStrengthPoint[];
 }
 
 export interface QaCheckItem {

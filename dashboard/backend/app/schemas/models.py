@@ -471,6 +471,11 @@ class NetworkEdge(BaseModel):
     source_name: str
     target_name: str
     meetings: int
+    # Head-to-head record from the source club's point of view (notable_pairs.csv)
+    wins_source: int = 0
+    wins_target: int = 0
+    draws: int = 0
+    points_share_source: float | None = None
 
 
 class SeasonPageRankRow(BaseModel):
@@ -495,6 +500,17 @@ class LinkEvalRow(BaseModel):
     delta: float
     lo: float
     hi: float
+    base_log_loss: float | None = None
+
+
+class NetworkCommunity(BaseModel):
+    id: int
+    size: int
+    label: str
+    median_first_season: str
+    median_last_season: str
+    median_seasons: float
+    members: list[str]
 
 
 class NetworkGraphResponse(BaseModel):
@@ -506,6 +522,38 @@ class NetworkGraphResponse(BaseModel):
     edges: list[NetworkEdge]
     season_comparison: list[SeasonPageRankRow]
     link_evaluation: list[LinkEvalRow]
+    communities: list[NetworkCommunity] = []
+    link_eval_n_matches: int | None = None
+
+
+class GraphEloCorrelation(BaseModel):
+    feature: str
+    label: str
+    r: float
+    n: int
+
+
+class GraphEloPoint(BaseModel):
+    elo_diff: float
+    pagerank_log_ratio: float
+
+
+class ClubStrengthPoint(BaseModel):
+    date: str
+    season: str
+    opponent: str
+    venue: str
+    elo: float | None = None
+    pagerank: float | None = None
+
+
+class GraphEloOverlapResponse(BaseModel):
+    n_matches: int
+    correlations: list[GraphEloCorrelation]
+    scatter: list[GraphEloPoint]
+    team: str
+    available_teams: list[str]
+    trajectory: list[ClubStrengthPoint]
 
 
 class QaCheckItem(BaseModel):

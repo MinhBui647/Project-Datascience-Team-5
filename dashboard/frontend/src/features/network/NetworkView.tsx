@@ -8,6 +8,8 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
 import { ClubNetworkGraph } from "./ClubNetworkGraph";
+import { GraphEloOverlapPanel } from "./GraphEloOverlapPanel";
+import { H10EvaluationPanel } from "./H10EvaluationPanel";
 import { PageRankComparisonChart } from "./PageRankComparisonChart";
 import type { MetaResponse } from "@/types/forecast";
 
@@ -40,37 +42,42 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   if (!data) return null;
 
   const totalSeasons = meta?.total_seasons ?? data.available_seasons.length;
+  const { summary } = data;
+  // Louvain modularity below ~0.3 is conventionally read as weak community structure
+  const weakCommunities = summary.modularity < 0.3;
 
   return (
     <div className="space-y-5">
       <RuledKpiStrip
         items={[
           {
-            label: "Quy mô bản đồ đối đầu",
-            value: `${data.summary.n_teams} CLB / ${data.summary.n_edges_undirected} cặp`,
-            sublabel: `Tổng hợp từ ${data.summary.n_matches.toLocaleString()} trận EPL`,
+            label: "Quy mô mạng lưới",
+            value: `${summary.n_teams} CLB / ${summary.n_edges_undirected} cặp`,
+            sublabel: `Từ ${summary.n_matches.toLocaleString("vi-VN")} trận Ngoại hạng Anh`,
             tone: "emerald",
           },
           {
-            label: isExpert ? "Mật độ mạng lưới" : "Tỷ lệ cặp từng gặp nhau",
+            label: isExpert ? "Mật độ mạng lưới" : "Tỷ lệ cặp đội từng gặp nhau",
             value: isExpert
-              ? data.summary.density.toFixed(4)
-              : `${(data.summary.density * 100).toFixed(1)}%`,
-            sublabel: `Đồ thị đối đầu dày đặc qua ${totalSeasons} mùa`,
+              ? summary.density.toFixed(4)
+              : `${(summary.density * 100).toFixed(1)}%`,
+            sublabel: "Gần như cặp nào cũng từng gặp nhau",
             tone: "violet",
           },
           {
-            label: isExpert ? "Louvain Modularity" : "Phân nhóm CLB",
-            value: isExpert ? data.summary.modularity.toFixed(4) : `${data.summary.communities.length} nhóm`,
-            sublabel: "Chia theo thâm niên trụ lại Ngoại Hạng Anh",
+            label: isExpert ? "Louvain modularity" : "Mức tách nhóm",
+            value: isExpert ? summary.modularity.toFixed(4) : weakCommunities ? "Rất yếu" : "Rõ rệt",
+            sublabel: weakCommunities
+              ? `${data.communities.length} nhóm, chủ yếu tách theo thời kỳ góp mặt`
+              : `${data.communities.length} nhóm`,
             tone: "amber",
           },
           {
-            label: isExpert ? "Spearman PageRank vs BXH" : "Độ khớp sức mạnh vs BXH",
-            value: isExpert
-              ? data.summary.spearman_mean.toFixed(4)
-              : `${(data.summary.spearman_mean * 100).toFixed(1)}%`,
-            sublabel: `Thấp nhất theo mùa: ${data.summary.spearman_min.toFixed(3)}`,
+            label: isExpert ? "Spearman PageRank – BXH (TB)" : "Độ khớp xếp hạng với BXH",
+            value: summary.spearman_mean.toFixed(isExpert ? 4 : 2),
+            sublabel: isExpert
+              ? `Mùa thấp nhất ${summary.spearman_min.toFixed(3)}`
+              : `Thang 0–1, 1 là trùng khớp · mùa thấp nhất ${summary.spearman_min.toFixed(2)}`,
             tone: "default",
           },
         ]}
@@ -80,6 +87,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         <ClubNetworkGraph
           nodes={data.nodes}
           edges={data.edges}
+          communities={data.communities}
           minMeetings={minMeetings}
           onChangeMinMeetings={setMinMeetings}
           totalSeasons={totalSeasons}
@@ -92,11 +100,20 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           selectedSeason={data.selected_season}
           onSelectSeason={setSeason}
           rows={data.season_comparison}
-          linkEvaluation={data.link_evaluation}
+          spearmanMean={summary.spearman_mean}
           theme={theme}
           audienceMode={audienceMode}
         />
       </div>
+
+      <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} />
+
+      <H10EvaluationPanel
+        rows={data.link_evaluation}
+        nMatches={data.link_eval_n_matches}
+        theme={theme}
+        audienceMode={audienceMode}
+      />
     </div>
   );
 }

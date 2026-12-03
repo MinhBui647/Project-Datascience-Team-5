@@ -9,6 +9,7 @@ import type {
   LeagueOverviewResponse,
   LeagueTacticalMapResponse,
   MetaResponse,
+  GraphEloOverlapResponse,
   NetworkGraphResponse,
   PredictRequest,
   PredictResponse,
@@ -105,6 +106,9 @@ export const forecastApi = {
     apiFetch<NetworkGraphResponse>(
       `network/graph?season=${encodeURIComponent(season)}&min_meetings=${minMeetings}`,
     ),
+
+  getGraphEloOverlap: (team = "Arsenal") =>
+    apiFetch<GraphEloOverlapResponse>(`network/elo-overlap?team=${encodeURIComponent(team)}`),
 
   getQaReport: () => apiFetch<QaReportResponse>("qa/report"),
 

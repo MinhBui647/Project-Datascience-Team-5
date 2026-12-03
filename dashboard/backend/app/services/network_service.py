@@ -1,14 +1,135 @@
 """Link Analysis & Club Network Graph service."""
 from __future__ import annotations
 
+import re
+
+import numpy as np
+import pandas as pd
+
+from ..core.config import LINK_DIR
 from ..core.store import DataStore, clean_float, clean_int, get_club_meta
 from ..schemas.models import (
+    ClubStrengthPoint,
+    GraphEloCorrelation,
+    GraphEloOverlapResponse,
+    GraphEloPoint,
     LinkEvalRow,
+    NetworkCommunity,
     NetworkEdge,
     NetworkGraphResponse,
     NetworkNode,
     SeasonPageRankRow,
 )
+
+# Graph features compared against elo_diff (same 5 columns used in the H10 experiment)
+GRAPH_VS_ELO_FEATURES: list[tuple[str, str]] = [
+    ("gr_pagerank_log_ratio", "PageRank (log tỷ số)"),
+    ("gr_common_opp_diff", "Đối thủ chung (chênh lệch)"),
+    ("gr_trans2_diff", "Bắc cầu 2 bước (chênh lệch)"),
+    ("gr_h2h_share", "Đối đầu trực tiếp (tỷ lệ điểm)"),
+    ("gr_h2h_gd", "Đối đầu trực tiếp (hiệu số)"),
+]
+SCATTER_MAX_POINTS = 2500
+
+
+def read_link_eval_n_matches() -> int | None:
+    """Number of matches in the rolling-origin evaluation (from link_analysis/results/evaluation.txt)."""
+    path = LINK_DIR / "evaluation.txt"
+    if not path.exists():
+        return None
+    m = re.search(r"\(n\s*=\s*(\d+)\s*trận\)", path.read_text(encoding="utf-8"))
+    return int(m.group(1)) if m else None
+
+
+_SECTION_MODEL = {"Gradient Boosting": "hgb", "Logistic Regression": "logreg"}
+
+
+def read_link_eval_baselines() -> dict[str, float]:
+    """Reference log loss (85 features) of the main rolling-origin run per model, from evaluation.txt.
+
+    evaluation_summary.csv stores only rounded deltas, so log_loss - delta can be off by 0.0001.
+    """
+    path = LINK_DIR / "evaluation.txt"
+    if not path.exists():
+        return {}
+    out: dict[str, float] = {}
+    model: str | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("==="):
+            model = None
+            head = line.strip("= ").split("|")
+            if len(head) == 2 and head[1].strip().startswith("rolling"):
+                name = head[0].split("(")[0].strip()
+                model = _SECTION_MODEL.get(name)
+        elif model and "(tham chiếu)" in line and model not in out:
+            m = re.search(r"(\d+\.\d+)", line)
+            if m:
+                out[model] = float(m.group(1))
+    return out
+
+
+def _season_year(season: str) -> int | None:
+    try:
+        return int(str(season)[:4])
+    except ValueError:
+        return None
+
+
+def _describe_communities(store: DataStore) -> list[NetworkCommunity]:
+    """Describe Louvain communities from data instead of hard-coded labels.
+
+    On the EPL graph the split mostly follows *when* clubs were in the league
+    (clubs that coexisted play each other most), so the label states the
+    interquartile range of the seasons its members played.
+    """
+    nodes = store.node_metrics_alltime
+    if nodes.empty:
+        return []
+    by_season = store.node_metrics_by_season
+    out: list[NetworkCommunity] = []
+    for cid, grp in nodes.groupby("community"):
+        first_years = [y for y in (_season_year(s) for s in grp["first_season"]) if y is not None]
+        last_years = [y for y in (_season_year(s) for s in grp["last_season"]) if y is not None]
+        label = f"Nhóm nhỏ ({len(grp)} CLB)"
+        if len(grp) >= 5 and not by_season.empty:
+            years = [
+                y
+                for y in (
+                    _season_year(s)
+                    for s in by_season[by_season["club_id"].isin(grp["club_id"])]["season"]
+                )
+                if y is not None
+            ]
+            if years:
+                q1, q3 = np.percentile(years, [25, 75])
+                label = f"Chủ yếu mùa {int(q1)}–{int(q3)}"
+        out.append(
+            NetworkCommunity(
+                id=int(cid),
+                size=int(len(grp)),
+                label=label,
+                median_first_season=str(int(np.median(first_years))) if first_years else "",
+                median_last_season=str(int(np.median(last_years))) if last_years else "",
+                median_seasons=round(float(grp["seasons_in_league"].median()), 1),
+                members=grp.sort_values("pagerank_alltime", ascending=False)["team"].astype(str).tolist(),
+            )
+        )
+    return sorted(out, key=lambda c: c.id)
+
+
+def _pair_records(store: DataStore) -> dict[tuple[str, str], tuple[int, int, int, float | None]]:
+    """(club_a, club_b) -> (wins_a, wins_b, draws, points_share_a), stored for both orientations."""
+    pairs = store.notable_pairs
+    records: dict[tuple[str, str], tuple[int, int, int, float | None]] = {}
+    if pairs.empty:
+        return records
+    for r in pairs.itertuples():
+        a, b = str(r.club_id_a), str(r.club_id_b)
+        wa, wb, d = clean_int(r.wins_a) or 0, clean_int(r.wins_b) or 0, clean_int(r.draws) or 0
+        share_a = clean_float(r.points_share_a, 4)
+        records[(a, b)] = (wa, wb, d, share_a)
+        records[(b, a)] = (wb, wa, d, None if share_a is None else round(1 - share_a, 4))
+    return records
 
 
 def get_network_graph(
@@ -41,16 +162,24 @@ def get_network_graph(
         if not store.edges_alltime.empty
         else store.edges_alltime
     )
-    edges = [
-        NetworkEdge(
-            source=str(r.club_id_a),
-            target=str(r.club_id_b),
-            source_name=str(r.team_a),
-            target_name=str(r.team_b),
-            meetings=clean_int(r.meetings) or 0,
+    pair_records = _pair_records(store)
+    edges: list[NetworkEdge] = []
+    for r in edges_df.itertuples():
+        a, b = str(r.club_id_a), str(r.club_id_b)
+        wa, wb, d, share_a = pair_records.get((a, b), (0, 0, 0, None))
+        edges.append(
+            NetworkEdge(
+                source=a,
+                target=b,
+                source_name=str(r.team_a),
+                target_name=str(r.team_b),
+                meetings=clean_int(r.meetings) or 0,
+                wins_source=wa,
+                wins_target=wb,
+                draws=d,
+                points_share_source=share_a,
+            )
         )
-        for r in edges_df.itertuples()
-    ]
 
     if store.node_metrics_by_season.empty:
         available_seasons: list[str] = []
@@ -93,6 +222,7 @@ def get_network_graph(
             for r in s_df.itertuples()
         ]
 
+    baselines = read_link_eval_baselines()
     link_eval = [
         LinkEvalRow(
             model=str(r.model),
@@ -103,6 +233,8 @@ def get_network_graph(
             delta=clean_float(r.delta, 4) or 0.0,
             lo=clean_float(r.lo, 4) or 0.0,
             hi=clean_float(r.hi, 4) or 0.0,
+            base_log_loss=baselines.get(str(r.model))
+            or clean_float(float(r.log_loss) - float(r.delta), 4),
         )
         for r in store.link_eval_summary.itertuples()
         if "odds" not in str(r.config).lower()
@@ -119,4 +251,73 @@ def get_network_graph(
         edges=edges,
         season_comparison=season_comparison,
         link_evaluation=link_eval,
+        communities=_describe_communities(store),
+        link_eval_n_matches=read_link_eval_n_matches(),
+    )
+
+
+def get_graph_elo_overlap(store: DataStore, team: str = "Arsenal") -> GraphEloOverlapResponse:
+    """How much the pre-match graph features (gr_*) overlap with Elo (supports H10).
+
+    Every value comes from master_features.csv, i.e. features computed strictly
+    from matches before kick-off; nothing here uses the match result.
+    """
+    mf = store.master_features
+    needed = {"elo_diff", "home_elo", "away_elo", "gr_pagerank_home", "gr_pagerank_away"}
+    if mf.empty or not needed.issubset(mf.columns):
+        return GraphEloOverlapResponse(
+            n_matches=0, correlations=[], scatter=[], team=team, available_teams=[], trajectory=[]
+        )
+
+    correlations: list[GraphEloCorrelation] = []
+    for col, label in GRAPH_VS_ELO_FEATURES:
+        if col not in mf.columns:
+            continue
+        pair = mf[["elo_diff", col]].apply(pd.to_numeric, errors="coerce").dropna()
+        if len(pair) < 3:
+            continue
+        r = clean_float(pair["elo_diff"].corr(pair[col]), 3)
+        if r is not None:
+            correlations.append(GraphEloCorrelation(feature=col, label=label, r=r, n=int(len(pair))))
+
+    sc = (
+        mf[["elo_diff", "gr_pagerank_log_ratio"]].apply(pd.to_numeric, errors="coerce").dropna()
+        if "gr_pagerank_log_ratio" in mf.columns
+        else pd.DataFrame(columns=["elo_diff", "gr_pagerank_log_ratio"])
+    )
+    step = max(1, int(np.ceil(len(sc) / SCATTER_MAX_POINTS)))
+    scatter = [
+        GraphEloPoint(
+            elo_diff=round(float(r.elo_diff), 1),
+            pagerank_log_ratio=round(float(r.gr_pagerank_log_ratio), 3),
+        )
+        for r in sc.iloc[::step].itertuples()
+    ]
+
+    available_teams = sorted(set(mf["home_team"].dropna().astype(str)) | set(mf["away_team"].dropna().astype(str)))
+    if team not in available_teams and available_teams:
+        team = "Arsenal" if "Arsenal" in available_teams else available_teams[0]
+
+    club = mf[(mf["home_team"] == team) | (mf["away_team"] == team)]
+    trajectory: list[ClubStrengthPoint] = []
+    for r in club.itertuples():
+        is_home = str(r.home_team) == team
+        trajectory.append(
+            ClubStrengthPoint(
+                date=str(r.date),
+                season=str(r.season),
+                opponent=str(r.away_team if is_home else r.home_team),
+                venue="H" if is_home else "A",
+                elo=clean_float(r.home_elo if is_home else r.away_elo, 1),
+                pagerank=clean_float(r.gr_pagerank_home if is_home else r.gr_pagerank_away, 3),
+            )
+        )
+
+    return GraphEloOverlapResponse(
+        n_matches=int(len(sc)),
+        correlations=correlations,
+        scatter=scatter,
+        team=team,
+        available_teams=available_teams,
+        trajectory=trajectory,
     )

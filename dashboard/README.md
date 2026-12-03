@@ -58,7 +58,8 @@ npm run start -- -p 3005
 - `GET /api/v1/clubs/compare?teams=Arsenal,Liverpool,Manchester%20City` — So sánh phong độ trượt 5 trận và Elo theo thời gian của tối đa 4 CLB.
 - `GET /api/v1/evaluation/summary` — Tổng hợp metrics thuần bóng đá, Confusion Matrix, ECE, `season_breakdown`, `rolling_accuracy` (cửa sổ 38 trận), `goal_averages`, `H1–H8 & H10`, `exact_score_rate` (theo `likeliest_score` M4) và `consistent_exact_score_rate` (theo `pred_home_goals-pred_away_goals` nhất quán với `pred_result` của M3).
 - `GET /api/v1/evaluation/predictions` — Khám phá & lọc 840 trận tập Test, mỗi dòng gồm cả `likeliest_score` (M4) và `pred_score_consistent` (tỷ số khớp `pred_result`).
-- `GET /api/v1/network/graph?min_meetings=14` — Đồ thị 46 CLB & PageRank theo mùa.
+- `GET /api/v1/network/graph?min_meetings=14` — Đồ thị 46 CLB (kèm thành tích đối đầu từng cặp), mô tả cụm Louvain, PageRank cuối mùa vs BXH và kết quả kiểm định H10.
+- `GET /api/v1/network/elo-overlap?team=Arsenal` — Mức trùng giữa đặc trưng đồ thị `gr_*` (trước trận) và `elo_diff`: hệ số tương quan, mẫu phân tán và diễn biến Elo/PageRank trước trận của một CLB.
 - `GET /api/v1/qa/report` — Chi tiết kiểm định chất lượng dữ liệu thuần bóng đá.
 
 ## Xuất bộ biểu đồ tĩnh cho báo cáo (`export_figures.py`)
