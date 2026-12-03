@@ -1,8 +1,10 @@
 # Project Data Science — Team 5: Dự đoán Kết quả & Tỷ số Ngoại Hạng Anh (2000/01 – 2026/27)
 
-Đồ án môn Khoa học Dữ liệu của **Nhóm 5**: xây dựng pipeline hoàn chỉnh từ thu thập dữ liệu, quản lý kho dữ liệu thô, tích hợp và làm sạch, khám phá dữ liệu (EDA), phân tích mạng lưới đối đầu, huấn luyện mô hình dự đoán kết quả (Thắng / Hòa / Thua — `H/D/A`) & phân phối tỷ số cho giải Ngoại Hạng Anh (EPL) qua 27 mùa giải (`2000/01 – 2026/27`, 9.870 trận đấu), cùng giao diện trực quan hóa tương tác **EPL Forecast Lab** (`dashboard/`).
+Đồ án môn Khoa học Dữ liệu của **Nhóm 5**: xây dựng pipeline hoàn chỉnh từ thu thập dữ liệu, quản lý kho dữ liệu thô, tích hợp và làm sạch, khám phá dữ liệu (EDA), phân tích mạng lưới đối đầu, huấn luyện mô hình dự đoán kết quả (Thắng / Hòa / Thua — `H/D/A`) & phân phối tỷ số cho giải Ngoại Hạng Anh (EPL) qua 27 mùa giải (`2000/01 – 2026/27`, 9.910 trận đấu, cập nhật thời gian thực), cùng giao diện trực quan hóa tương tác **EPL Forecast Lab** (`dashboard/`).
 
-Dữ liệu đã làm sạch được đồng bộ trên Hugging Face Dataset Hub (`Toibinguz/epl-premier-league-dataset`). **Nhánh phát triển tích hợp chính của dự án là `Dev`.**
+Dữ liệu đã làm sạch được đồng bộ trên Hugging Face Dataset Hub (`Toibinguz/epl-premier-league-dataset`) và tự động cập nhật trực tuyến theo thời gian thực ở tầng Dashboard. **Nhánh phát triển tích hợp chính của dự án là `Dev`.**
+
+> **QUY TẮC GIT BẮT BUỘC:** **Không thành viên nào được phép commit hoặc push trực tiếp lên nhánh `Dev` (hoặc `main`).** Mọi thay đổi (code, pipeline, mô hình, UI/Visualization, tài liệu) đều phải tạo nhánh riêng từ `Dev` và gửi **Pull Request (PR)** vào `Dev` để review và merge.
 
 ---
 
@@ -81,11 +83,11 @@ python run_pipeline.py --force-sync
 ```
 
 **Tóm tắt 6 giai đoạn trong `run_pipeline.py`:**
-- **Stage 0 (HF Sync):** Tải và đồng bộ 18 file dữ liệu sạch trong `clean/` và `data/clean/` (9.870 trận đấu qua 27 mùa, từ `2000-08-19` đến `2026-10-25`).
+- **Stage 0 (HF Sync):** Tải và đồng bộ 18 file dữ liệu sạch trong `clean/` và `data/clean/` (dữ liệu nền 27 mùa từ `2000-08-19`; sau đó `live_sync_service.py` tiếp tục cập nhật tự động các vòng đấu mới nhất mùa `2026/27`).
 - **Stage 1 (QA — TV2 `validate.py`):** Chạy 124 bài kiểm tra chất lượng và chống rò rỉ dữ liệu (`leakage_check_passed = True`).
 - **Stage 2 (EDA — TV4 `run_eda.py`):** Chạy 254 kiểm tra dữ liệu, xuất 16 biểu đồ PNG, 98 đặc trưng ứng viên và `report.html`.
-- **Stage 3 (Link Analysis — TV5):** Chạy 6 test tự động và xuất 9 đặc trưng đồ thị (`gr_*`) cho toàn bộ 9.870 trận.
-- **Stage 4 (Master Table — TV9):** Gộp các bảng theo `match_id` thành `clean/master_features.csv` (9.870 dòng × 122 cột: 12 định danh, 107 đặc trưng trước trận, 3 nhãn).
+- **Stage 3 (Link Analysis — TV5):** Chạy 6 test tự động và xuất 9 đặc trưng đồ thị (`gr_*`) cho toàn bộ các trận đấu.
+- **Stage 4 (Master Table — TV9):** Gộp các bảng theo `match_id` thành `clean/master_features.csv` (122 cột: 12 định danh, 107 đặc trưng trước trận, 3 nhãn).
 - **Stage 5 (Modeling — TV7 `modeling.train_eval`):** Huấn luyện Poisson + Dixon–Coles và các mô hình `M0–M7`, kiểm định giả thuyết `H1–H9`, đánh giá trên tập Test (840 trận mùa `2024/25 – 2026/27`). Đầu ra (`predictions_test.csv`, `test_metrics.csv`, `hypothesis_tests.csv`, `final_models.joblib`) được lưu vào `outputs/run_*/` và đồng bộ sang `clean/modeling_outputs/`.
 
 ### 3.2. Khởi chạy Dashboard Tương tác (`EPL Forecast Lab`)
@@ -126,16 +128,63 @@ Script sẽ tạo 11 biểu đồ Plotly (`.html`, kèm `.png` nếu máy có `k
 
 ---
 
-## 4. Hướng dẫn cho Thành viên làm UI & Data Visualization
+## 4. Kiến trúc Time-Series & Đồng bộ Thời gian thực
 
-### 4.1. Tài liệu Chuẩn Bắt buộc
+Toàn bộ dự án xử lý bài toán dự đoán bóng đá dưới dạng **chuỗi thời gian (Time-Series)** nghiêm ngặt, kết hợp cơ chế **đồng bộ dữ liệu trực tuyến (Live Sync)** để vừa bảo toàn tính khoa học (zero data leakage), vừa cập nhật được kết quả các vòng đấu mới nhất mùa `2026/27`:
+
+1. **Chia tập theo trình tự thời gian (Chronological Train / Val / Test Split):**
+   - Không chia ngẫu nhiên (`no random shuffle`); các mô hình được huấn luyện trên các mùa giải quá khứ, hiệu chỉnh tham số (`w_draw*`, nhiệt độ `T*`) trên tập Validation (`2023/24`) và đánh giá ngoài mẫu (Out-of-Sample) trên tập Test (`2024/25 – 2026/27`).
+   - Kiểm soát hiện tượng trôi phân phối theo thời gian qua **Độ chính xác trượt 38 trận** (`rolling_accuracy`), **Cảnh báo trôi dữ liệu** (`significance_drift`) và hệ số suy giảm theo thời gian (`half-life` trên đồ thị mạng lưới & Elo carry-over `0.8` giữa các mùa).
+2. **Đặc trưng trượt & Chống rò rỉ tương lai (`date < snapshot_date`):**
+   - Mọi đặc trưng đầu vào (`elo`, `points5`, `xg5`, `goals_for5`, 9 đặc trưng đồ thị `gr_*`, và 7 chiều chiến thuật ở `tactical_service.py`) tại mốc `snapshot_date` chỉ đọc các trận đã diễn ra **trước** thời điểm đó.
+   - Hỗ trợ 2 chế độ suy luận:
+     - **`pre_match_replay`** (khi truyền `match_id`): Tái hiện đúng trạng thái và chỉ số của hai đội ngay trước giờ bóng lăn trong quá khứ.
+     - **`season_latest`**: Tổng hợp phong độ đến ngày trận mới nhất đã đấu để dự đoán cặp đấu sắp tới.
+3. **Đồng bộ Thời gian thực (`live_sync_service.py`):**
+   - **Backend (`dashboard/backend/app/services/live_sync_service.py`):** Tự động chạy vòng lặp nền (mặc định mỗi `300s`, cấu hình qua `LIVE_SYNC_INTERVAL_SEC`) và kích hoạt ngay khi bấm nút **Làm mới** (`POST /api/v1/data/refresh?live=true`):
+     - Kéo kết quả mới nhất mùa `2026/27` từ `football-data.co.uk` (tự động dự phòng Hugging Face `2026_2027_new`), kết hợp vòng đấu từ FPL API và chỉ số xG từ Understat.
+     - Ghi nguyên tử (`atomic`) vào `clean/matches.csv`, tái tạo `clean/features.csv` và tính gia tăng đặc trưng đồ thị `gr_*` vào `clean/master_features.csv` (đồng bộ sang `data/clean/`), sau đó gọi `reload_store()`.
+   - **Frontend (`page.tsx` & `PredictorView.tsx`):** Tự động kiểm tra `GET /api/v1/data/version` mỗi `30s` (và khi focus lại tab trình duyệt); khi `data_version` thay đổi sẽ tự động làm mới toàn bộ cache React Query và hiển thị trạng thái **`Trực tuyến · Dữ liệu đến YYYY-MM-DD · Kiểm tra HH:MM`**.
+
+---
+
+## 5. Quy trình Git & Hướng dẫn cho Thành viên (Bắt buộc dùng Pull Request)
+
+### 5.1. Quy định chung cho Toàn bộ Thành viên
+
+- **CẤM commit / push trực tiếp lên nhánh `Dev` (và `main`).**
+- Mọi chỉnh sửa (dù nhỏ: sửa bug, cập nhật pipeline, thêm biểu đồ, chỉnh UI, sửa README/tài liệu) **bắt buộc phải tách nhánh mới từ `Dev` và tạo Pull Request (PR)** vào `Dev` để kiểm tra và merge.
+
+```bash
+# 1. Luôn kéo nhánh Dev mới nhất trước khi tạo nhánh làm việc
+git checkout Dev
+git pull origin Dev
+
+# 2. Tạo nhánh riêng theo tính năng / phần việc của bạn
+# Ví dụ: feat/ui-tactical-map, fix/live-sync, docs/update-readme
+git checkout -b <loai>/<ten-nhanh>
+
+# 3. Kiểm tra code trước khi push
+# - Nếu sửa Frontend (trong dashboard/frontend/):
+cd dashboard/frontend
+npm run typecheck
+npm run build
+cd ../..
+
+# 4. Commit và push nhánh riêng lên GitHub, sau đó mở Pull Request -> nhánh Dev
+git add <cac-file-da-sua>
+git commit -m "<type>(<scope>): mo ta ngan gon thay doi"
+git push -u origin <loai>/<ten-nhanh>
+```
+
+### 5.2. Tài liệu Chuẩn Bắt buộc cho UI & Data Visualization
 
 Thành viên phụ trách **UI, UX hoặc vẽ biểu đồ (Data Visualization)** **PHẢI lấy file sau làm tài liệu chuẩn gốc**:
 
 - 👉 **[`docs/UI_AND_VISUALIZATION_GUIDE.md`](docs/UI_AND_VISUALIZATION_GUIDE.md)** — Quy định đầy đủ về:
-  - Kiến trúc tách lớp FastAPI + Next.js Proxy (`ALLOWED_API_PATHS`) + Apache ECharts.
+  - Kiến trúc tách lớp FastAPI + Next.js Proxy (`ALLOWED_API_PATHS`) + Apache ECharts (render vector SVG sắc nét).
   - Hệ sinh thái component (`shadcn/ui`, `Tremor Raw`, `Magic UI`, `Aceternity UI`, `EChartBase`) và Design Tokens Dark/Light (`tokens.css`).
-  - Quy chuẩn vẽ biểu đồ không cắt nhãn, đảo chiều đúng logic, chống rò rỉ tương lai (`snapshot_date`) và đồng bộ `Phổ thông / Chuyên sâu`.
+  - Quy chuẩn vẽ biểu đồ không cắt nhãn, đảo chiều đúng logic, chống rò rỉ tương lai (`snapshot_date`), không dùng thuật ngữ cá độ, và đồng bộ `Phổ thông / Chuyên sâu`.
   - Checklist 6 bước khi thêm API hoặc biểu đồ mới.
   - Danh mục website bóng đá, dashboard mẫu và các repo tham khảo chung.
 
@@ -144,36 +193,9 @@ Tài liệu bổ trợ nên đọc thêm khi chỉnh sửa UI/UX:
 - [`dashboard/UI_UX_AUDIT_AND_REDESIGN_PLAN.md`](dashboard/UI_UX_AUDIT_AND_REDESIGN_PLAN.md) — Các lỗi UI/UX cần tránh lặp lại và định hướng thiết kế V2.
 - [`docs/PRODUCT_AUDIT_REPORT.md`](docs/PRODUCT_AUDIT_REPORT.md) — Báo cáo kiểm toán trải nghiệm sản phẩm và độ tin cậy dữ liệu hiển thị.
 
-### 4.2. Quy trình Git & Pull Request (Bắt buộc cho UI / Visualize)
-
-Để tránh xung đột mã nguồn và giữ nhánh `Dev` luôn chạy ổn định:
-**Mọi thành viên khi làm một tính năng UI hoặc biểu đồ/visualization mới đều phải tạo một nhánh riêng tách từ `Dev`, kiểm tra chạy/build đạt chuẩn trên máy mình, sau đó mở Pull Request (PR) vào nhánh `Dev` để chủ dự án review và merge.** Không commit hoặc push trực tiếp lên `Dev`.
-
-```bash
-# 1. Cập nhật nhánh Dev mới nhất
-git checkout Dev
-git pull origin Dev
-
-# 2. Tạo nhánh riêng cho phần UI / Visualization bạn phụ trách
-# Ví dụ: feat/ui-match-timeline hoặc feat/viz-club-radar
-git checkout -b feat/ui-<ten-tinh-nang>
-
-# 3. Code và kiểm tra trước khi push (trong dashboard/frontend/)
-cd dashboard/frontend
-npm run typecheck
-npm run lint
-npm run build
-cd ../..
-
-# 4. Commit và push nhánh riêng lên GitHub, sau đó tạo Pull Request -> nhánh Dev
-git add .
-git commit -m "feat(ui): mo ta ngan tinh nang UI/Visualize"
-git push -u origin feat/ui-<ten-tinh-nang>
-```
-
 ---
 
-## 5. Tài liệu Tham khảo Theo từng Phần của Dự án
+## 6. Tài liệu Tham khảo Theo từng Phần của Dự án
 
 - **Hướng dẫn chuẩn UI & Data Visualization:** [`docs/UI_AND_VISUALIZATION_GUIDE.md`](docs/UI_AND_VISUALIZATION_GUIDE.md)
 - **Hướng dẫn chi tiết Dashboard & API:** [`dashboard/README.md`](dashboard/README.md)
