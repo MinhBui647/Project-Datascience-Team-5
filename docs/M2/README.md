@@ -82,8 +82,7 @@ Archive dùng để tái dựng/kiểm toán **byte gốc**; PostgreSQL JSONB d�
 ## 6. Schema DDL và bảo mật
 
 - `sql/schema/raw_schema_v2.sql`: `CREATE SCHEMA raw`, 7 bảng raw đã được kiểm kê.
-- `sql/m4_4_handover_schema_v2.sql`: `CREATE SCHEMA handover`, 2 bảng `delivery_checkpoints` và `delivery_events`.
-- Tên `RAW_STORAGE_DEPLOYMENT_V1.md` thuộc handover lịch sử, không có trong source release này. Dựng V2 từ `sql/schema/raw_schema_v2.sql`, `sql/m4_4_handover_schema_v2.sql` và [Operations](../OPERATIONS.md).
+- Tên `RAW_STORAGE_DEPLOYMENT_V1.md` thuộc handover lịch sử, không có trong source release này. Dựng V2 từ `sql/schema/raw_schema_v2.sql` và [Operations](../OPERATIONS.md).
 - `.env.example` / `.env.v2.example`: ví dụ cấu hình, không điền token/mật khẩu thật vào Git.
 
 **Gate M2 → M3:** schema có thể ghi raw record JSONB kèm lineage; lưu file đa định dạng; thông tin snapshot và archive được biểu diễn rõ; có thể truy xuất một record theo `snapshot_id` + `relative_path`.

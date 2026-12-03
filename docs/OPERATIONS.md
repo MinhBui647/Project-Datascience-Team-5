@@ -15,7 +15,7 @@ py -3.11 -m venv venv
 & .\venv\Scripts\python.exe -B -m pip check
 ```
 
-Dựng schema từ `sql/schema/raw_schema_v2.sql` và `sql/m4_4_handover_schema_v2.sql` theo điều kiện guard của từng script. Fresh-DB bootstrap đầy đủ chưa được nghiệm thu; không lấy CLI incremental làm công cụ nạp baseline lần đầu. Khi chuyển thư mục mà giữ DB cũ, xem phần restore archive trong [AUTOMATED_INGEST.md](AUTOMATED_INGEST.md).
+Dựng schema từ `sql/schema/raw_schema_v2.sql` theo điều kiện guard của từng script (schema `handover` của M4.4 đã được gỡ khỏi source; DB cũ còn schema này thì không cần xóa). Fresh-DB bootstrap đầy đủ chưa được nghiệm thu; không lấy CLI incremental làm công cụ nạp baseline lần đầu. Khi chuyển thư mục mà giữ DB cũ, xem phần restore archive trong [AUTOMATED_INGEST.md](AUTOMATED_INGEST.md).
 
 ## 2. Lệnh thường dùng
 

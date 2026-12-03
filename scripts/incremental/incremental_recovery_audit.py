@@ -29,6 +29,8 @@ from scripts.incremental.incremental_execution_context import candidate_format
 DEFAULT_REPO = "Toibinguz/epl-premier-league-dataset"
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+# Known non-Raw folders; keep in sync with prepare_incremental_manifest.
+EXCLUDED_PREFIXES = ("clean/", "who_scored_26_27/")
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
 
@@ -178,7 +180,7 @@ def verified_manifest(root: Path, prepared: PreparedContext) -> dict[str, dict] 
         all_paths.add(path)
         if path.startswith(RAW_PREFIXES):
             raw[path] = row
-        elif not (path.startswith("clean/") or path in ("README.md", ".gitattributes")):
+        elif not (path.startswith(EXCLUDED_PREFIXES) or path in ("README.md", ".gitattributes")):
             raise RuntimeError("Unexpected non-Raw manifest path")
     if len(raw) != p.expected_raw_files:
         raise RuntimeError("Manifest Raw path count mismatch")

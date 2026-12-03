@@ -34,6 +34,8 @@ from scripts.tools.incremental_execution_context import candidate_format
 REPO = 'Toibinguz/epl-premier-league-dataset'
 DB = 'epl_raw_storage_v2'
 RAW_PREFIXES = ('raw_data/', '2026_2027_new/')
+# Known non-Raw folders; keep in sync with prepare_incremental_manifest.
+EXCLUDED_PREFIXES = ('clean/', 'who_scored_26_27/')
 SHA40 = re.compile(r'[0-9a-f]{40}\Z')
 SHA256 = re.compile(r'[0-9a-f]{64}\Z')
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
@@ -165,7 +167,7 @@ def check_manifest(data: dict, req: ManifestRequest) -> dict[str, dict]:
                 raise RuntimeError('Unsupported Raw manifest format: ' + path)
             raw[path] = item
         else:
-            if not (path.startswith('clean/') or path in ('.gitattributes', 'README.md')):
+            if not (path.startswith(EXCLUDED_PREFIXES) or path in ('.gitattributes', 'README.md')):
                 raise RuntimeError('Unexpected non-Raw manifest path: ' + path)
             excluded.add(path)
     if len(raw) != r.raw_files or len(excluded) != r.manifest_files - r.raw_files:

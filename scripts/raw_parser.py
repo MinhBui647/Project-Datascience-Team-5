@@ -1,10 +1,4 @@
-#!/usr/bin/env python3
-"""M3.2: parse archived raw bytes into JSONB-compatible objects (NO DB writes).
 
-Supported formats: csv, csv.gz, json, tar.gz.
-Call iter_parse_events(path, file_format) to stream ParsedRecord/ArchiveMember events.
-Original archived files are never changed. Business normalization belongs downstream.
-"""
 from __future__ import annotations
 
 import csv
@@ -112,13 +106,7 @@ def _iter_json_value(value: Any, *, prefix: str = "",
 
 
 def _csv_jsonb_headers(header: list[str]) -> list[str]:
-    """Make empty CSV headers addressable without dropping/merging any cells.
 
-    Source header text and raw bytes remain available in the immutable archive.
-    Generated names use zero-based column positions and avoid collisions with
-    real header names. Duplicate *named* headers are still rejected to avoid
-    ambiguous mapping and silent information loss.
-    """
     if not header or not any(col.strip() for col in header):
         raise ParseError("CSV has no usable header names")
     named = [col for col in header if col.strip()]
@@ -151,11 +139,7 @@ def _iter_csv_rows(handle: io.TextIOBase) -> Iterator[ParsedRecord]:
     for row_num, row in enumerate(reader, start=1):
         width = len(original_header)
         if len(row) > width:
-            # Some historical Football-Data CSVs append empty cells after the
-            # declared header (e.g. season 2003-04: 57 headers, 62/72 cells).
-            # Only disregard trailing cells when ALL are empty/whitespace.
-            # The original bytes remain intact in the immutable raw archive.
-            # Never drop a non-empty value that has no corresponding header.
+    
             if any(cell.strip() for cell in row[width:]):
                 raise ParseError(
                     f"CSV row {row_num}: {len(row)} cells != {width} headers; "
@@ -224,14 +208,7 @@ def _iter_tar(path: Path) -> Iterator[ParseEvent]:
 
 
 def detect_csv_encoding(path: str | Path, file_format: str) -> str:
-    """Select a lossless CSV decoder BEFORE yielding any parsed records.
-
-    Historical CSVs can use Windows-1252. Decode the complete byte stream
-    incrementally so an invalid UTF-8 byte late in the file cannot cause
-    partial record output followed by a restart/duplication. Do not use
-    errors='replace' or errors='ignore'. The immutable source is not changed.
-    For csv.gz this makes an extra sequential streaming pass over the gzip.
-    """
+    
     path = Path(path)
     if file_format not in ("csv", "csv.gz"):
         raise ParseError(f"Unsupported CSV format for encoding detection: {file_format!r}")

@@ -47,6 +47,9 @@ from scripts.tools.hf_manifest_v2 import detect_format, season_from_path, source
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+# Known non-Raw folders: listed in the manifest but never ingested.
+# who_scored_26_27/ (HTML + matchCentreData JSON) is deliberately out of Raw scope.
+EXCLUDED_PREFIXES = ("clean/", "who_scored_26_27/")
 ALLOWED_RAW_FORMATS = frozenset({"json", "csv", "csv.gz", "tar.gz"})
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
@@ -135,7 +138,7 @@ def normalized_row(info: Any, revision: str) -> dict:
     if path.startswith(RAW_PREFIXES):
         if fmt not in ALLOWED_RAW_FORMATS:
             raise RuntimeError("Unsupported Raw file format: " + path)
-    elif not (path.startswith("clean/") or path in ("README.md", ".gitattributes")):
+    elif not (path.startswith(EXCLUDED_PREFIXES) or path in ("README.md", ".gitattributes")):
         raise RuntimeError("Unexpected file outside Raw scope: " + path)
     return {
         "relative_path": path,

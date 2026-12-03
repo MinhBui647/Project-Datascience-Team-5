@@ -58,10 +58,9 @@ flowchart LR
     F --> P[raw.raw_records<br/>record_id / file_id / raw_data JSONB]
     A -.-> P
     R -.-> L[raw.ingestion_logs]
-    R -.-> H[handover.delivery_checkpoints / delivery_events]
 ```
 
-> Sơ đồ thể hiện **quan hệ logic**; các cạnh nét đứt không khẳng định ràng buộc FOREIGN KEY vật lý. Muốn xem khóa/index/constraint thật, xem DDL [`sql/schema/raw_schema_v2.sql`](sql/schema/raw_schema_v2.sql) và [`sql/m4_4_handover_schema_v2.sql`](sql/m4_4_handover_schema_v2.sql).
+> Sơ đồ thể hiện **quan hệ logic**; các cạnh nét đứt không khẳng định ràng buộc FOREIGN KEY vật lý. Muốn xem khóa/index/constraint thật, xem DDL [`sql/schema/raw_schema_v2.sql`](sql/schema/raw_schema_v2.sql).
 
 | Bảng | Vai trò |
 |---|---|
@@ -72,7 +71,6 @@ flowchart LR
 | `raw.archive_members` | Danh mục thành phần trong TAR.GZ (khi áp dụng) |
 | `raw.raw_records` | Dữ liệu gốc ở `raw_data JSONB` và metadata/lineage |
 | `raw.ingestion_logs` | Bằng chứng ghi nhận hoạt động ingestion |
-| `handover.delivery_checkpoints`, `handover.delivery_events` | Bảng hỗ trợ ghi nhận tiến trình bàn giao (không phải bản sao raw) |
 
 ### Grain và định danh
 
@@ -132,7 +130,7 @@ Chi tiết điều kiện chạy và recovery: [M4](docs/M4/README.md), [M5](doc
 ## 6. Cài đặt & chạy nhanh (Windows PowerShell)
 
 1. Cài **Python 3.11**, PostgreSQL phù hợp và Git. Tạo môi trường `venv/` tại thư mục gốc repository rồi cài dependency từ `requirements.txt`.
-2. Dựng database/schema theo DDL V2 (`sql/schema/raw_schema_v2.sql` và `sql/m4_4_handover_schema_v2.sql`) và theo [Operations Runbook](docs/OPERATIONS.md). Kiểm tra quyền DB, dependencies, archive và completed baseline trước khi chạy incremental. Các tên tài liệu V1 trong handover lịch sử không có trong release này và không dùng để dựng V2.
+2. Dựng database/schema theo DDL V2 (`sql/schema/raw_schema_v2.sql`) và theo [Operations Runbook](docs/OPERATIONS.md). Kiểm tra quyền DB, dependencies, archive và completed baseline trước khi chạy incremental. Các tên tài liệu V1 trong handover lịch sử không có trong release này và không dùng để dựng V2.
 3. Sao chép `.env.example` thành `.env` (điền thông tin PostgreSQL cục bộ), và `.env.v2.example` thành `.env.v2` (giữ `DB_NAME=epl_raw_storage_v2` để kiểm tra an toàn). **Không commit** hai file thực tế, token hoặc mật khẩu.
 4. Đứng tại thư mục gốc repository để chạy `python -m ...`. **Không đổi `.env.v2.example` thành `.env.example`** vì hai file mẫu khác nhiệm vụ, và các script hiện tại có thể bắt buộc dùng `.env.v2`.
 
@@ -219,12 +217,13 @@ Xem [Raw Data Handover](docs/raw_data_handover.md).
 ├── config/                       # discovery, source mapping, CSV format
 ├── sql/
 │   ├── schema/raw_schema_v2.sql
-│   └── m4_4_handover_schema_v2.sql
+│   └── access/create_raw_reader.sql
 ├── scripts/
 │   ├── discovery/                # metadata/manifests HF
 │   ├── incremental/              # M4 planner/audit/DB writers
 │   ├── orchestration/            # M5 monitoring/guards/runners
 │   ├── access/                   # Raw Data Access JSONB read-only
+│   ├── cloud/                    # Đồng bộ local → CockroachDB (docs/CLOUD_DEPLOYMENT.md)
 │   ├── scheduling/               # Windows Task Scheduler
 │   └── tools/                    # wrappers, helpers, verifiers
 ├── tests/                        # Regression suites local, Git bỏ qua

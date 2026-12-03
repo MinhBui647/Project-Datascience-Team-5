@@ -42,14 +42,15 @@ Các bước công nghệ: kiểm `relative_path`, sha256/fingerprint, phân bi�
 - `config/discovery_config.json` — tên đúng của file cấu hình Discovery.
 - `config/source_mapping.json`, `config/csv_format_config.json` — source pattern và CSV variant.
 - `scripts/raw_parser.py` — parser module nội bộ.
-- `scripts/raw_access/raw_reader.py` — lớp đọc định dạng raw trong pipeline nội bộ.
-- `scripts/tools/batch_ingestion.py`, `scripts/tools/chunked_batch.py`, `scripts/tools/ingestion_helper.py` — helpers ingestion.
-- `scripts/tools/archive_manager.py`, `scripts/tools/verify_archive.py` — file/archive helpers.
+- `scripts/tools/ingestion_helper.py` — helpers ingestion.
+- `scripts/tools/verify_archive.py` — kiểm tra byte/SHA256 của archive object (`verify_bytes`, được finalization dùng).
 - `scripts/tools/raw_sync_preflight.py`, `scripts/tools/raw_sync_write_plan.py` — preflight và write plan helpers.
 - `scripts/discovery/hf_manifest_v2.py` — HF manifest/discovery logic.
 - `scripts/incremental/check_raw_updates.py` — kiểm tra thay đổi raw.
 
 Lịch sử phát triển cũng bao gồm các module `discover_files.py`, `source_resolver.py`, `raw_validator.py`, `raw_reader.py`, `check_file_duplicate.py`, `ingestion_logger.py`, `archive_raw_file.py`, `ingest_one_file.py`, `run_preflight.py`; **đường dẫn/trạng thái chính xác của chúng chưa được xác minh bởi release inventory hiện tại**, do đó không đưa thành lệnh chính thức trong README.
+
+Các CLI nạp dữ liệu lần đầu của M3 (`batch_ingestion`, `chunked_batch`, `window_orchestrator`, `chunked_csv_gz_runner`, `tar_preflight`, `tar_member_ingestion`, `archive_manager`, `register_manifest`, `reconcile_db`, `finalize_snapshot`, `hf_batch_profiler_v2` và các tool `csv_*` chuẩn bị snapshot thủ công) đã được gỡ khỏi source: chúng được ghim vào revision ban đầu và không còn nằm trong đường ingest tự động. Có thể xem lại trong Git history nếu cần đối chiếu. Tương tự, bộ công cụ bàn giao M4.3–M4.4 (`export_jsonl`, `export_full_file`, `handover_service`, `incremental_handover`, `install_handover_schema`, `raw_reader` trong `scripts/raw_access/`) và `sql/m4_4_handover_schema_v2.sql` đã được gỡ vì đã được thay bằng `scripts.access.raw_data_access` và bản sao chỉ đọc trên cloud ([CLOUD_DEPLOYMENT.md](../CLOUD_DEPLOYMENT.md)); chúng chỉ từng chạy một lượt kiểm thử và có thể xem lại trong Git history.
 
 ## 5. Quy tắc validation quan trọng
 

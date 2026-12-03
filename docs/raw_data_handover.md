@@ -4,31 +4,34 @@
 
 This is a **read-only, bounded access interface** for Team Member #2 (Cleaning). It does not clean, relabel, aggregate, or rewrite raw data. It does **not** automatically run the existing Cleaning pipeline. The team's already-cleaned data in the Hugging Face `clean` folder remains maintained by the Cleaning owner.
 
-## Verified source data (2026-10-25)
+## Verified source data (2026-12-03)
 
-- PostgreSQL database: `epl_raw_storage_v2`.
-- Completed snapshot: `368`, HF revision `57d166f42099a561483f5d96aa0b4e93207fac6d`.
-- Full manifest: 316 files; Raw scope: 298 unique file observations.
-- Logical record references: 8,502,616 (includes reuse; **not** the number newly inserted by this update).
-- Format breakdown: 86 CSV, 9 CSV.GZ, 201 JSON, 2 TAR.GZ.
+- Database: `epl_raw_storage_v2` (PostgreSQL local; read-only replica on CockroachDB Cloud, see [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)).
+- Latest completed snapshot: `401`, HF revision `84d5e40f75f554580ed06710b1a500df3efc960a`. The snapshot ID grows with every ingest; get the newest with
+  `SELECT max(snapshot_id) FROM raw.snapshot_runs WHERE status = 'completed';`
+- Full manifest: 621 files; Raw scope: 358 unique file observations.
+- Logical record references: 8,502,726 (includes reuse; **not** the number newly inserted by an update). Physical rows in `raw.raw_records`: 8,511,290.
+- Format breakdown (snapshot 401): 86 CSV, 9 CSV.GZ, 261 JSON, 2 TAR.GZ.
 - JSONB source column: `raw.raw_records.raw_data`.
 
 ## Prerequisites
 
 Run from the repository root with Python venv, PostgreSQL connection config and existing `scripts.tools.incremental_completed_snapshot_audit.db_parameters(readonly=True)` from M4.
 
+To read from the shared cloud replica instead of a local PostgreSQL, follow [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md) (connection settings, CA certificate, `PGSSLMODE=verify-full`); the commands below are identical.
+
 ## Commands (Windows PowerShell)
 
 Inspect up to five raw files, without reading record bodies:
 
 ```powershell
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 368 --limit 5
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 401 --limit 5
 ```
 
 Use the exact `relative_path` returned by that command to sample one or two records:
 
 ```powershell
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 368 --path 'COPY_RELATIVE_PATH_HERE' --limit 2
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 401 --path 'COPY_RELATIVE_PATH_HERE' --limit 2
 ```
 
 Results include `raw_data` (original JSONB), record/file IDs, record locator, optional archive member ID, league/season, temporal and metadata evidence. Timestamps are formatted in ISO 8601. `next_after_path` and `next_after_record_id` are continuation cursors, not record counts. Reuse them in the next command (`--after-path`, `--after-record-id`). A `null` continuation cursor means no more rows on that query.
@@ -43,7 +46,7 @@ with connect_readonly() as conn:
         verify_readonly(cur)
         cursor = 0
         while True:
-            page = records_page(cur, snapshot_id=368,
+            page = records_page(cur, snapshot_id=401,
                 relative_path='REPLACE_WITH_OBSERVED_PATH', limit=20,
                 after_record_id=cursor)
             for record in page['records']:
@@ -63,8 +66,8 @@ The sample `process_original_jsonb` is a placeholder owned by the Cleaning team,
 - Keyset pagination: maximum 50 rows per query and maximum 8 MiB JSON response; reduce `--limit` for unusually large JSON documents.
 - No guarantee that per-file `record_id` values are contiguous or start at 1; use the returned continuation cursor.
 - Large 8.5M reference count is metadata, not a full export. This is a bounded handover adapter and smoke-testable read interface.
-- A shared PostgreSQL database or a provisioned read-only DB account is needed; a GitHub clone does not contain the database data.
-- The M5 Windows scheduler (19:00 daily) is read-only revision monitoring, **not** scheduled ingestion or Cleaning.
+- A shared database or a provisioned read-only DB account is needed; a GitHub clone does not contain the database data. The shared read-only account lives on CockroachDB Cloud ([CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)); it lasts only until the trial cluster is deleted (credit expires 2027-01-01).
+- The Windows scheduler task `EPL Raw Storage - Safe Revision Check` (19:00 daily) runs `auto_ingest --run` (see [OPERATIONS.md](OPERATIONS.md)); it ingests into the **local** PostgreSQL, and the `EPL Raw Storage - Cloud Sync` task copies the result to the cloud replica. Neither runs Cleaning.
 
 ## Team acceptance
 
@@ -77,129 +80,27 @@ The sample `process_original_jsonb` is a placeholder owned by the Cleaning team,
 
 ---
 
-## PostgreSQL Remote Connection — Team Member #2
+## Kết nối từ xa — Cloud (CockroachDB)
 
-### 1. Connection Overview
+Raw Storage không còn truy cập qua Tailscale tới máy Team Member #3. Bản sao **chỉ đọc** của `epl_raw_storage_v2` được đặt trên CockroachDB Cloud và đồng bộ tự động từ PostgreSQL local sau mỗi lần ingest (thường trong 19:10–19:40).
 
-Raw Storage được lưu trữ trong PostgreSQL trên máy của Team Member #3.
+Toàn bộ hướng dẫn kết nối nằm ở **[CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)**:
 
-Team Member #2 truy cập từ xa thông qua **Tailscale VPN** và tài khoản PostgreSQL chỉ có quyền đọc (read-only).
+- Thông tin kết nối (host, cổng `26257`, user chỉ đọc `epl_cleaner`) và cách tải chứng chỉ CA.
+- Cấu hình `.env`, biến `PGSSLMODE=verify-full`, lệnh kiểm tra `--list-files` / `--records`.
+- Quy tắc dùng (chỉ đọc, luôn lọc theo `file_id`/`snapshot_id` và phân trang) và các lỗi thường gặp.
 
-| Parameter | Value |
-|---|---|
-| Database | `epl_raw_storage_v2` |
-| Schema | `raw` |
-| Host | Tailscale IP của Team Member #3 |
-| Port | `5432` |
-| Username | `epl_cleaner` |
-| Password | 1234 |
-| Permission | Read-only (SELECT) |
+### Phương án dự phòng khi cloud đã bị xóa
 
-**Prerequisites:**
-- Team Member #3 đã tạo tài khoản và cấp quyền truy cập.
-- PostgreSQL và Windows Firewall đã cho phép kết nối qua Tailscale.
-- Máy Team Member #3 đang bật và PostgreSQL đang hoạt động.
-- Hai thành viên đã kết nối qua Tailscale.
+Khi cluster cloud hết hạn hoặc bị xóa (sau 01/01/2027), vẫn đọc được trực tiếp PostgreSQL local của Team Member #3 qua Tailscale (**chỉ hoạt động khi máy Team Member #3 bật**; luật `pg_hba` cho user chỉ đọc `epl_cleaner` từ dải Tailscale đã được cấu hình sẵn):
 
-### 2. Establish Network Connection
+1. Cài Tailscale (https://tailscale.com/download), đăng nhập và chấp nhận lời mời chia sẻ thiết bị từ Team Member #3.
+2. Kiểm tra mạng: `Test-NetConnection <TAILSCALE_IP_TEAM_MEMBER_3> -Port 5432` phải ra `TcpTestSucceeded : True`.
+3. Sửa `.env`: `DB_HOST=<TAILSCALE_IP_TEAM_MEMBER_3>`, `DB_PORT=5432`, `DB_NAME=epl_raw_storage_v2`, `DB_USER=epl_cleaner`, `DB_PASSWORD=<do Team Member #3 gửi riêng>`. Kết nối này không dùng TLS nên **không** đặt `PGSSLMODE` và không cần chứng chỉ.
+4. Chạy lại các lệnh `--list-files` / `--records` ở trên.
 
-**Step 1 — Install Tailscale**
+Lưu ý:
 
-Tải Tailscale tại: https://tailscale.com/download
-
-Đăng nhập bằng tài khoản riêng và chấp nhận lời mời chia sẻ thiết bị từ Team Member #3.
-
-**Step 2 — Verify Connection**
-
-Mở PowerShell và chạy:
-
-```powershell
-Test-NetConnection <MEMBER_3_TAILSCALE_IP> -Port 5432
-```
-
-Kết quả mong muốn:
-
-```text
-TcpTestSucceeded : True
-```
-
-Nếu kết nối thất bại, liên hệ Team Member #3 để kiểm tra PostgreSQL, Tailscale và Firewall.
-
-### 3. Configure Database Connection
-
-Tại thư mục gốc dự án, tạo môi trường Python:
-
-```powershell
-py -3.11 -m venv venv
-.\venv\Scripts\Activate.ps1
-python -m pip install -r requirements.txt
-```
-
-Tạo các file cấu hình nếu chưa tồn tại:
-
-```powershell
-Copy-Item .env.example .env
-Copy-Item .env.v2.example .env.v2
-```
-
-Cập nhật file `.env`:
-
-```dotenv
-DB_HOST=<MEMBER_3_TAILSCALE_IP>
-DB_PORT=5432
-DB_NAME=epl_raw_storage_v2
-DB_USER=epl_cleaner
-DB_PASSWORD=<PASSWORD_PROVIDED_PRIVATELY>
-```
-
-Đảm bảo file `.env.v2` có cấu hình:
-
-```dotenv
-DB_NAME=epl_raw_storage_v2
-```
-
-**Security:** Không commit `.env`, `.env.v2`, mật khẩu hoặc thông tin xác thực lên GitHub.
-
-### 4. Verify Raw Data Access
-
-Sau khi cấu hình thành công, thực hiện kiểm tra truy xuất dữ liệu.
-
-**List raw files:**
-
-```powershell
-python -B -m scripts.access.raw_data_access `
-    --list-files `
-    --snapshot-id 368 `
-    --limit 5
-```
-
-**Read sample records:**
-
-```powershell
-python -B -m scripts.access.raw_data_access `
-    --records `
-    --snapshot-id 368 `
-    --path "RELATIVE_PATH" `
-    --limit 2
-```
-
-Trong đó:
-- `snapshot-id`: ID của snapshot đã hoàn thành (`completed`).
-- `RELATIVE_PATH`: Đường dẫn file lấy từ kết quả `--list-files`.
-- `limit`: Số bản ghi đọc trong một lần.
-
-Snapshot `367` chỉ là ví dụ. Sử dụng snapshot mới nhất đã được Team Member #3 xác nhận.
-
-Kết quả thành công cần có trạng thái `VERIFIED_READONLY` và trả về dữ liệu thô cùng metadata.
-
-### 5. Data Access Rules
-
-- Chỉ sử dụng tài khoản `epl_cleaner` để truy xuất dữ liệu.
-- Không chỉnh sửa hoặc xóa dữ liệu trong schema `raw`.
-- Dữ liệu truy xuất được sử dụng cho Cleaning & Integration.
-- Ghi nhận `snapshot_id`, `file_id` và phiên bản nguồn đã xử lý để hỗ trợ incremental cleaning.
-- Liên hệ Team Member #3 khi cần quyền truy cập hoặc gặp lỗi kết nối.
-
-**Important:** PostgreSQL hiện được lưu trên máy cá nhân của Team Member #3. Khi máy chủ tắt, Sleep hoặc PostgreSQL ngừng hoạt động, Team Member #2 không thể truy xuất dữ liệu từ xa.
-
----
+- Cloud chạy bằng gói dùng thử, **hết hạn 01/01/2027** và sẽ bị xóa sau buổi trình bày; sau đó mọi kết nối sẽ thất bại.
+- Cloud chỉ cập nhật khi máy Team Member #3 bật; dữ liệu có thể chậm hơn PostgreSQL local đến lần đồng bộ gần nhất.
+- Không ghi mật khẩu vào file đã được git theo dõi (ngoại lệ có chủ đích: tài khoản chỉ đọc trong `CLOUD_DEPLOYMENT.md`).
