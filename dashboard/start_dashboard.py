@@ -46,19 +46,31 @@ def _ensure_data_ready() -> None:
 
 
 def _ensure_backend_deps() -> None:
-    missing: list[str] = []
-    for mod in ("fastapi", "uvicorn", "pydantic", "pandas", "joblib", "sklearn"):
-        try:
-            __import__(mod)
-        except ImportError:
-            missing.append(mod)
-    if missing:
-        print(f"[launcher] Thiếu thư viện Python ({', '.join(missing)}) — đang cài dashboard/backend/requirements.txt...")
-        subprocess.run(
-            [sys.executable, "-m", "pip", "install", "-r", str(DASHBOARD_DIR / "backend" / "requirements.txt")],
-            cwd=str(REPO_ROOT),
-            check=True,
-        )
+    dep_groups = (
+        (
+            ("pandas", "numpy", "scipy", "sklearn", "joblib", "networkx", "matplotlib"),
+            REPO_ROOT / "requirements.txt",
+        ),
+        (
+            ("fastapi", "uvicorn", "pydantic"),
+            DASHBOARD_DIR / "backend" / "requirements.txt",
+        ),
+    )
+    for modules, req_file in dep_groups:
+        missing: list[str] = []
+        for mod in modules:
+            try:
+                __import__(mod)
+            except ImportError:
+                missing.append(mod)
+        if missing:
+            rel_req = req_file.relative_to(REPO_ROOT).as_posix()
+            print(f"[launcher] Thiếu thư viện Python ({', '.join(missing)}) — đang cài {rel_req}...")
+            subprocess.run(
+                [sys.executable, "-m", "pip", "install", "-r", str(req_file)],
+                cwd=str(REPO_ROOT),
+                check=True,
+            )
 
 
 def _ensure_frontend_deps() -> None:
@@ -88,8 +100,8 @@ def main() -> int:
     parser.add_argument("--no-browser", action="store_true", help="Do not auto-open browser")
     args = parser.parse_args()
 
-    _ensure_data_ready()
     _ensure_backend_deps()
+    _ensure_data_ready()
     _ensure_frontend_deps()
 
     next_bin = FRONTEND_DIR / "node_modules" / "next" / "dist" / "bin" / "next"
