@@ -1,9 +1,9 @@
 import type * as echarts from "echarts";
 
 export const CHART_FONT_SANS =
-  'var(--font-inter), "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+  '"Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
 export const CHART_FONT_MONO =
-  'var(--font-jetbrains-mono), "JetBrains Mono", "IBM Plex Mono", Consolas, monospace';
+  '"JetBrains Mono", "IBM Plex Mono", Consolas, monospace';
 
 export const SERIES_PALETTE = [
   "#10B981",
@@ -72,7 +72,9 @@ export function getHeatmapLabelColor(
   normalizedRatio: number,
   mode: "dark" | "light",
 ): string {
-  if (mode === "dark") return "#F0F6FC";
+  if (mode === "dark") {
+    return normalizedRatio >= 0.55 ? "#0B1118" : "#F0F6FC";
+  }
   return normalizedRatio >= 0.42 ? "#FFFFFF" : "#0F172A";
 }
 

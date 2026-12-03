@@ -42,9 +42,9 @@ export function StandingsTable({
       ? rows.filter((r) => r.team_name.toLowerCase().includes(q))
       : [...rows];
     if (sortBy === "elo") {
-      list.sort((a, b) => (b.elo ?? 0) - (a.elo ?? 0));
+      list.sort((a, b) => (b.elo ?? -1) - (a.elo ?? -1));
     } else if (sortBy === "xg5") {
-      list.sort((a, b) => (b.xg5 ?? 0) - (a.xg5 ?? 0));
+      list.sort((a, b) => (b.xg5 ?? -1) - (a.xg5 ?? -1));
     } else {
       list.sort((a, b) => a.rank - b.rank);
     }
@@ -173,7 +173,11 @@ export function StandingsTable({
                       active ? "bg-positive-bg/35" : "hover:bg-subtle/60"
                     }`}
                   >
-                    <td className="sticky left-0 z-10 bg-surface py-2.5 pl-3 pr-2 font-mono font-semibold text-ink-secondary">
+                    <td
+                      className={`sticky left-0 z-10 py-2.5 pl-3 pr-2 font-mono font-semibold text-ink-secondary ${
+                        active ? "bg-subtle" : "bg-surface"
+                      }`}
+                    >
                       <span className="inline-flex items-center gap-2">
                         <span
                           className={`w-1 h-4 rounded-full ${ZONE_BAR[r.zone] ?? "bg-transparent"}`}
@@ -181,7 +185,11 @@ export function StandingsTable({
                         {r.rank}
                       </span>
                     </td>
-                    <td className="sticky left-10 z-10 bg-surface py-2.5 px-2">
+                    <td
+                      className={`sticky left-10 z-10 py-2.5 px-2 ${
+                        active ? "bg-subtle" : "bg-surface"
+                      }`}
+                    >
                       <span className="inline-flex items-center gap-2 font-semibold text-ink whitespace-nowrap">
                         <ClubCrest
                           teamName={r.team_name}

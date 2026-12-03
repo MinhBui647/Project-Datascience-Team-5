@@ -264,7 +264,7 @@ export function MatchupFeatureRadar({
               h2h.lopsidedness !== null &&
               h2h.lopsidedness !== undefined ? (
                 <Badge tone="neutral" size="sm">
-                  Độ lệch kèo: {h2h.lopsidedness.toFixed(2)}
+                  Độ chênh lệch đối đầu: {h2h.lopsidedness.toFixed(2)}
                 </Badge>
               ) : null}
             </div>
@@ -325,7 +325,7 @@ export function MatchupFeatureRadar({
             </div>
           ) : (
             <p className="text-xs text-ink-muted">
-              Hai đội chưa từng gặp nhau trong dữ liệu EPL 2000/01 – 2026/27.
+              Hai đội chưa từng gặp nhau trong dữ liệu lịch sử EPL.
             </p>
           )}
         </div>

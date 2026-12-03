@@ -11,41 +11,50 @@ import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
+import type { MetaResponse } from "@/types/forecast";
 
-const PIPELINE_STAGES = [
-  {
-    stage: "Bước 0 · Đồng bộ đám mây",
-    owner: "TV9 · Đỗ Lê Hoàng",
-    desc: "Tải và đồng bộ 18 tập tin dữ liệu sạch từ Hugging Face Hub.",
-  },
-  {
-    stage: "Bước 1 · Làm sạch & Chống rò rỉ",
-    owner: "TV2 · Bùi Anh Minh",
-    desc: "Kiểm tra hợp lệ toàn diện, chuẩn hóa 46 CLB & 88 trọng tài, khóa chặt rò rỉ dữ liệu tương lai.",
-  },
-  {
-    stage: "Bước 2 · Khám phá 27 mùa (EDA)",
-    owner: "TV4 · Vũ Hoàng Dương",
-    desc: "254 kiểm toán độc lập (0 lỗi), phát hiện bất thường mùa COVID và đề xuất 9 giả thuyết.",
-  },
-  {
-    stage: "Bước 3 · Phân tích Mạng lưới CLB",
-    owner: "TV5 · Đoàn Quốc Khánh",
-    desc: "Dựng đồ thị đối đầu 46 CLB suy giảm theo thời gian và kiểm chứng giả thuyết H4 / H10.",
-  },
-  {
-    stage: "Bước 4 · Bảng đặc trưng chuẩn",
-    owner: "TV9 · Đỗ Lê Hoàng",
-    desc: "Hợp nhất toàn bộ 9.870 trận đấu và 107 đặc trưng trước giờ bóng lăn.",
-  },
-  {
-    stage: "Bước 5 · Huấn luyện Mô hình AI",
-    owner: "TV7 · Mỵ Duy Hải Anh",
-    desc: "Huấn luyện Poisson + Dixon–Coles & Logistic Regression, kiểm thử trên 840 trận thực tế.",
-  },
-];
+function buildPipelineStages(meta?: MetaResponse) {
+  const seasonsLabel = meta ? `${meta.total_seasons} mùa` : "toàn bộ các mùa";
+  const clubsLabel = meta ? `${meta.total_clubs} CLB` : "các CLB";
+  const matchesLabel = meta ? meta.total_matches.toLocaleString() : "toàn bộ";
+  const testLabel = meta?.n_test_matches ? meta.n_test_matches.toLocaleString() : "tập";
 
-export function DataQualityView() {
+  return [
+    {
+      stage: "Bước 0 · Đồng bộ đám mây",
+      owner: "TV9 · Đỗ Lê Hoàng",
+      desc: "Tải và đồng bộ tập tin dữ liệu sạch từ Hugging Face Hub.",
+    },
+    {
+      stage: "Bước 1 · Làm sạch & Chống rò rỉ",
+      owner: "TV2 · Bùi Anh Minh",
+      desc: `Kiểm tra hợp lệ toàn diện, chuẩn hóa ${clubsLabel} & trọng tài, khóa chặt rò rỉ dữ liệu tương lai.`,
+    },
+    {
+      stage: `Bước 2 · Khám phá ${seasonsLabel} (EDA)`,
+      owner: "TV4 · Vũ Hoàng Dương",
+      desc: "Kiểm toán độc lập dữ liệu (0 lỗi), phát hiện bất thường mùa COVID và đề xuất các giả thuyết.",
+    },
+    {
+      stage: "Bước 3 · Phân tích Mạng lưới CLB",
+      owner: "TV5 · Đoàn Quốc Khánh",
+      desc: `Dựng đồ thị đối đầu ${clubsLabel} suy giảm theo thời gian và kiểm chứng giả thuyết H4 / H10.`,
+    },
+    {
+      stage: "Bước 4 · Bảng đặc trưng chuẩn",
+      owner: "TV9 · Đỗ Lê Hoàng",
+      desc: `Hợp nhất toàn bộ ${matchesLabel} trận đấu và 107 đặc trưng trước giờ bóng lăn.`,
+    },
+    {
+      stage: "Bước 5 · Huấn luyện Mô hình AI",
+      owner: "TV7 · Mỵ Duy Hải Anh",
+      desc: `Huấn luyện Poisson + Dixon–Coles & Logistic Regression, kiểm thử trên ${testLabel} trận thực tế.`,
+    },
+  ];
+}
+
+export function DataQualityView({ meta }: { meta?: MetaResponse }) {
+  const pipelineStages = useMemo(() => buildPipelineStages(meta), [meta]);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const isExpert = audienceMode === "expert";
   const [search, setSearch] = useState("");
@@ -131,7 +140,7 @@ export function DataQualityView() {
             </div>
           </div>
           <div className="dash-card-body space-y-2.5">
-            {PIPELINE_STAGES.map((st) => (
+            {pipelineStages.map((st) => (
               <div
                 key={st.stage}
                 className="rounded-lg border border-hairline bg-subtle/60 px-3.5 py-2.5 text-xs"

@@ -13,6 +13,7 @@ import {
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
 import { ClubCrest } from "@/components/ui/ClubCrest";
+import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { AudienceMode } from "@/stores/useDashboardStore";
@@ -35,8 +36,8 @@ export function ClubComparisonPanel({
   const isExpert = audienceMode === "expert";
 
   const ascSeasons = useMemo(() => [...seasons].sort(), [seasons]);
-  const defaultFrom = ascSeasons[Math.max(0, ascSeasons.length - 6)] ?? "2021/22";
-  const defaultTo = ascSeasons[ascSeasons.length - 1] ?? "2026/27";
+  const defaultFrom = ascSeasons[Math.max(0, ascSeasons.length - 6)] ?? "";
+  const defaultTo = ascSeasons[ascSeasons.length - 1] ?? "";
 
   const [selectedTeams, setSelectedTeams] = useState<string[]>([
     "Arsenal",
@@ -47,6 +48,9 @@ export function ClubComparisonPanel({
   const [seasonTo, setSeasonTo] = useState<string>(defaultTo);
   const [metric, setMetric] = useState<CompareMetric>("form5");
 
+  const effectiveFrom = ascSeasons.includes(seasonFrom) ? seasonFrom : defaultFrom;
+  const effectiveTo = ascSeasons.includes(seasonTo) ? seasonTo : defaultTo;
+
   const availableToAdd = useMemo(
     () =>
       clubs
@@ -56,24 +60,24 @@ export function ClubComparisonPanel({
   );
 
   const compareQuery = useQuery({
-    queryKey: ["clubs-compare", selectedTeams, seasonFrom, seasonTo],
+    queryKey: ["clubs-compare", selectedTeams, effectiveFrom, effectiveTo],
     queryFn: () =>
-      forecastApi.getClubsCompare(selectedTeams, seasonFrom, seasonTo),
+      forecastApi.getClubsCompare(selectedTeams, effectiveFrom, effectiveTo),
     placeholderData: keepPreviousData,
-    enabled: selectedTeams.length > 0,
+    enabled:
+      selectedTeams.length > 0 && Boolean(effectiveFrom && effectiveTo),
   });
 
   const chartOption = useMemo<EChartsOption | null>(() => {
     const data = compareQuery.data;
     if (!data?.teams.length) return null;
+    const hasAnyPoint = data.teams.some(
+      (t) => (metric === "form5" ? t.form5 : t.elo).length > 0,
+    );
+    if (!hasAnyPoint) return null;
 
-    const allDates = Array.from(
-      new Set(
-        data.teams.flatMap((t) =>
-          (metric === "form5" ? t.form5 : t.elo).map((p) => p.date),
-        ),
-      ),
-    ).sort();
+    // Insert null breaks across off-seasons / relegations (> 60 days gap) so ECharts does not bridge missing years
+    const GAP_MS = 60 * 86_400_000;
 
     return {
       tooltip: {
@@ -87,15 +91,13 @@ export function ClubComparisonPanel({
       },
       grid: { top: 44, left: 48, right: 16, bottom: 38 },
       xAxis: {
-        type: "category",
-        data: allDates,
+        type: "time",
         axisLabel: {
-          interval: Math.max(0, Math.floor(allDates.length / 8) - 1),
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
           fontSize: 10,
-          formatter: (val: string) => val.slice(0, 7),
         },
+        splitLine: { show: false },
       },
       yAxis: {
         type: "value",
@@ -118,21 +120,36 @@ export function ClubComparisonPanel({
       },
       series: data.teams.map((t, idx) => {
         const pts = metric === "form5" ? t.form5 : t.elo;
-        const map = new Map(pts.map((p) => [p.date, p.value]));
-        const color = SERIES_PALETTE[idx % SERIES_PALETTE.length];
+        const selectedIdx = selectedTeams.indexOf(t.team_name);
+        const colorIdx = selectedIdx >= 0 ? selectedIdx : idx;
+        const color = SERIES_PALETTE[colorIdx % SERIES_PALETTE.length];
+
+        const seriesData: Array<[string | number, number | null]> = [];
+        for (let i = 0; i < pts.length; i++) {
+          const p = pts[i]!;
+          if (i > 0) {
+            const prevMs = Date.parse(pts[i - 1]!.date);
+            const currMs = Date.parse(p.date);
+            if (!Number.isNaN(prevMs) && !Number.isNaN(currMs) && currMs - prevMs > GAP_MS) {
+              seriesData.push([prevMs + 86_400_000, null]);
+            }
+          }
+          seriesData.push([p.date, p.value]);
+        }
+
         return {
           name: t.team_name,
           type: "line",
-          connectNulls: true,
+          connectNulls: false,
           symbol: "none",
-          smooth: metric === "form5" ? 0.15 : false,
+          smooth: false,
           lineStyle: { width: 2.2, color },
           itemStyle: { color },
-          data: allDates.map((d) => map.get(d) ?? null),
+          data: seriesData,
         };
       }),
     };
-  }, [compareQuery.data, metric, theme, palette, isExpert]);
+  }, [compareQuery.data, metric, theme, palette, isExpert, selectedTeams]);
 
   const handleAddTeam = (team: string) => {
     if (!team || selectedTeams.includes(team) || selectedTeams.length >= 4) {
@@ -225,11 +242,11 @@ export function ClubComparisonPanel({
               <span className="text-ink-muted">Giai đoạn:</span>
               <select
                 aria-label="Từ mùa"
-                value={seasonFrom}
+                value={effectiveFrom}
                 onChange={(e) => {
                   const next = e.target.value;
                   setSeasonFrom(next);
-                  if (next > seasonTo) setSeasonTo(next);
+                  if (next > effectiveTo) setSeasonTo(next);
                 }}
                 className="rounded-lg border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink"
               >
@@ -242,11 +259,11 @@ export function ClubComparisonPanel({
               <span className="text-ink-muted">→</span>
               <select
                 aria-label="Đến mùa"
-                value={seasonTo}
+                value={effectiveTo}
                 onChange={(e) => {
                   const next = e.target.value;
                   setSeasonTo(next);
-                  if (next < seasonFrom) setSeasonFrom(next);
+                  if (next < effectiveFrom) setSeasonFrom(next);
                 }}
                 className="rounded-lg border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink"
               >
@@ -265,6 +282,8 @@ export function ClubComparisonPanel({
             message={(compareQuery.error as Error).message}
             onRetry={() => compareQuery.refetch()}
           />
+        ) : !chartOption && !compareQuery.isLoading ? (
+          <EmptyState title="Không có dữ liệu thi đấu cho các CLB trong giai đoạn đã chọn" />
         ) : (
           <EChartBase
             option={chartOption}

@@ -2,18 +2,26 @@ import type { NextRequest } from "next/server";
 
 export const dynamic = "force-dynamic";
 
-const ALLOWED_API_PATHS = new Set<string>([
+const ALLOWED_GET_PATHS = new Set<string>([
   "v1/healthz",
   "v1/meta",
-  "v1/predict",
+  "v1/data/version",
   "v1/league/overview",
   "v1/league/eda",
   "v1/club/detail",
   "v1/clubs/compare",
   "v1/evaluation/summary",
+  "v1/evaluation/deep",
   "v1/evaluation/predictions",
+  "v1/tactical/matchup",
+  "v1/tactical/league-map",
   "v1/network/graph",
   "v1/qa/report",
+]);
+
+const ALLOWED_POST_PATHS = new Set<string>([
+  "v1/predict",
+  "v1/data/refresh",
 ]);
 
 function resolveBackendBaseUrl(): string {
@@ -29,7 +37,13 @@ async function proxyRequest(
 ): Promise<Response> {
   const { path } = await context.params;
   const normalizedPath = path.join("/");
-  if (!ALLOWED_API_PATHS.has(normalizedPath)) {
+  const isAllowed =
+    request.method === "GET"
+      ? ALLOWED_GET_PATHS.has(normalizedPath)
+      : request.method === "POST"
+        ? ALLOWED_POST_PATHS.has(normalizedPath)
+        : false;
+  if (!isAllowed) {
     return Response.json(
       { detail: "Yêu cầu API không hợp lệ." },
       { status: 404 },
@@ -44,17 +58,25 @@ async function proxyRequest(
   if (accept) headers.set("accept", accept);
   const contentType = request.headers.get("content-type");
   if (contentType) headers.set("content-type", contentType);
+  const refreshToken = request.headers.get("x-refresh-token");
+  if (refreshToken) headers.set("x-refresh-token", refreshToken);
 
   try {
     const body =
       request.method === "POST" ? await request.text() : undefined;
+    const timeoutMs = normalizedPath === "v1/data/refresh" ? 90_000 : 45_000;
+    const timeoutSignal = AbortSignal.timeout(timeoutMs);
+    const signal =
+      typeof AbortSignal.any === "function"
+        ? AbortSignal.any([request.signal, timeoutSignal])
+        : request.signal;
 
     const upstream = await fetch(targetUrl, {
       method: request.method,
       headers,
       body,
       cache: "no-store",
-      signal: request.signal,
+      signal,
     });
 
     const responseHeaders = new Headers();
@@ -69,9 +91,15 @@ async function proxyRequest(
       headers: responseHeaders,
     });
   } catch (err) {
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      return Response.json(
+        { detail: "Yêu cầu bị hủy hoặc vượt quá thời gian chờ." },
+        { status: err.name === "TimeoutError" ? 504 : 499 },
+      );
+    }
     console.error("[api-proxy] Upstream request failed:", err);
     return Response.json(
-      { detail: "Không thể kết nối Backend FastAPI (:8005). Hãy khởi động backend trước." },
+      { detail: "Không thể kết nối Backend FastAPI. Hãy khởi động backend trước." },
       { status: 502 },
     );
   }

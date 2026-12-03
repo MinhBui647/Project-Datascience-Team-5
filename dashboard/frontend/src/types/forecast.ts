@@ -9,11 +9,14 @@ export interface ClubInfo {
 export interface MetaResponse {
   project_name: string;
   seasons: string[];
+  first_season?: string;
   latest_season: string;
   latest_match_date: string;
   total_matches: number;
+  latest_season_matches?: number;
   total_seasons: number;
   total_clubs: number;
+  n_test_matches?: number;
   test_seasons: string[];
   clubs: ClubInfo[];
   season_teams: Record<string, string[]>;
@@ -21,6 +24,41 @@ export interface MetaResponse {
   qa_checks: number;
   qa_warnings: number;
   model_name: string;
+  data_mtime?: string;
+  loaded_at?: string;
+  data_version?: string;
+  last_sync_at?: string;
+  sync_source?: string;
+}
+
+export interface DataVersionResponse {
+  data_version: string;
+  latest_season: string;
+  latest_match_date: string;
+  total_matches: number;
+  latest_season_matches: number;
+  n_test_matches: number;
+  data_mtime: string;
+  loaded_at: string;
+  is_syncing: boolean;
+  last_sync_at?: string;
+  sync_source?: string;
+}
+
+export interface DataRefreshResponse {
+  status: string;
+  synced_from_hf: boolean;
+  latest_season: string;
+  latest_match_date: string;
+  total_matches: number;
+  latest_season_matches: number;
+  n_test_matches: number;
+  data_mtime: string;
+  loaded_at: string;
+  data_version?: string;
+  last_sync_at?: string;
+  sync_source?: string;
+  message: string;
 }
 
 export interface PredictRequest {
@@ -224,7 +262,7 @@ export interface ClubMatchLogRow {
 
 export interface ClubSeasonElo {
   season: string;
-  end_elo: number;
+  end_elo: number | null;
   final_pts: number;
   played: number;
 }
@@ -496,4 +534,162 @@ export interface QaReportResponse {
   warnings: string[];
   run_info: Record<string, unknown>;
   items: QaCheckItem[];
+}
+
+export interface TacticalSideMetrics {
+  team_name: string;
+  short_code: string;
+  dominance_score_100: number;
+  dominance_pct: number;
+  second_half_score_100: number;
+  second_half_net_goals: number;
+  second_half_goal_share_pct: number;
+  resilience_score_100: number;
+  lead_hold_pct: number;
+  comeback_pct: number;
+  chance_quality_score_100: number;
+  xg_per_shot: number | null;
+  finishing_score_100: number;
+  finishing_conv_pct: number;
+  finishing_over_xg: number | null;
+  h2h_edge_score_100: number;
+  venue_score_100: number;
+  venue_raw: number;
+  badges: string[];
+}
+
+export interface TacticalMatchupResponse {
+  season: string;
+  prediction_mode: string;
+  snapshot_date: string | null;
+  home: TacticalSideMetrics;
+  away: TacticalSideMetrics;
+  h2h_avg_total_goals: number;
+  h2h_over25_pct: number;
+  h2h_goal_tempo_score_100: number;
+  match_badges: string[];
+  auto_insights: string[];
+}
+
+export interface ClubTacticalPoint {
+  club_id: string;
+  team_name: string;
+  short_code: string;
+  logo_slug: string | null;
+  rank: number;
+  zone: string;
+  dominance_score_100: number;
+  dominance_pct: number;
+  finishing_score_100: number;
+  finishing_conv_pct: number;
+  chance_quality_score_100: number;
+  second_half_score_100: number;
+  resilience_score_100: number;
+  xg_per_shot: number | null;
+  badges: string[];
+}
+
+export interface LeagueTacticalMapResponse {
+  season: string;
+  as_of_date: string | null;
+  clubs: ClubTacticalPoint[];
+}
+
+export interface SlicedEvalRow {
+  group: string;
+  label: string;
+  n: number;
+  log_loss: number;
+  rps: number;
+  accuracy: number;
+  note: string;
+}
+
+export interface UncertaintyRow {
+  mode: string;
+  target_coverage: number;
+  tau: number | null;
+  actual_coverage_pct: number;
+  n_predicted: number;
+  n_abstained: number;
+  accuracy: number;
+  acc_ci_low: number | null;
+  acc_ci_high: number | null;
+  log_loss: number;
+  ll_ci_low: number | null;
+  ll_ci_high: number | null;
+  rps: number;
+}
+
+export interface DrawTuningRow {
+  w_draw: number;
+  n_draw_pred: number;
+  accuracy: number;
+  macro_f1: number;
+  draw_precision: number;
+  draw_recall: number;
+  draw_f1: number;
+}
+
+export interface PostProcessingRow {
+  protocol: string;
+  dataset: string;
+  config: string;
+  log_loss: number;
+  accuracy: number;
+  macro_f1: number;
+  draw_recall: number;
+  draw_precision: number;
+  n_draw_pred: number;
+  verdict: string;
+}
+
+export interface SignificanceTestRow {
+  test_name: string;
+  comparison: string;
+  metric: string;
+  base_score: number;
+  new_score: number;
+  delta: number;
+  ci_low: number;
+  ci_high: number;
+  p_value: number;
+  significant: boolean;
+  conclusion: string;
+}
+
+export interface TemporalDriftPoint {
+  match_index: number;
+  date: string;
+  season: string;
+  rolling_ll: number;
+  rolling_acc: number;
+}
+
+export interface SeasonBoundary {
+  season: string;
+  start_index: intOrNumber;
+  end_index: intOrNumber;
+  n_matches: number;
+}
+
+type intOrNumber = number;
+
+export interface DeepEvaluationResponse {
+  val_season: string;
+  holdout_seasons: string[];
+  n_val: number;
+  n_holdout: number;
+  n_total: number;
+  best_w_draw: number;
+  opt_temperature: number;
+  sliced_by_phase: SlicedEvalRow[];
+  sliced_by_tier: SlicedEvalRow[];
+  uncertainty_oos: UncertaintyRow[];
+  uncertainty_insample: UncertaintyRow[];
+  draw_tuning: DrawTuningRow[];
+  post_processing: PostProcessingRow[];
+  significance_tests: SignificanceTestRow[];
+  temporal_drift: TemporalDriftPoint[];
+  season_boundaries: SeasonBoundary[];
 }

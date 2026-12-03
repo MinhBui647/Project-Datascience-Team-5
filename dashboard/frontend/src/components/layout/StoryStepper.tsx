@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useMemo } from "react";
 import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import {
   useDashboardStore,
@@ -11,6 +11,7 @@ import {
   type WhatIfState,
 } from "@/stores/useDashboardStore";
 import { Badge } from "@/components/ui/Badge";
+import type { MetaResponse } from "@/types/forecast";
 
 interface StoryStepSpec {
   title: string;
@@ -33,192 +34,194 @@ interface StoryDefinition {
   steps: StoryStepSpec[];
 }
 
-const STORIES: StoryDefinition[] = [
-  {
-    id: "title_clash",
-    name: "1. Đại chiến ngôi đầu",
-    steps: [
-      {
-        title: "Phân tích Arsenal vs Man City",
-        narration:
-          "AI tổng hợp sức mạnh tích lũy, phong độ 5 trận và lợi thế sân nhà để đưa ra tỷ lệ Thắng/Hòa/Thua cùng kịch bản tỷ số khả dĩ nhất.",
-        tab: "predict",
-        season: "2026/27",
-        homeTeam: "Arsenal",
-        awayTeam: "Manchester City",
-        whatIfOpen: false,
-        whatIf: ZERO_WHAT_IF,
-      },
-      {
-        title: "Thử kịch bản What-If: Chủ nhà thăng hoa",
-        narration:
-          "Khi giả định Arsenal tăng phong độ (+100 sức mạnh, +0.4 xG, +0.5 nhịp ghi bàn), xác suất thắng nhảy vọt — thanh Trước → Sau cho thấy ngay độ nhạy của mô hình.",
-        tab: "predict",
-        season: "2026/27",
-        homeTeam: "Arsenal",
-        awayTeam: "Manchester City",
-        whatIfOpen: true,
-        whatIf: {
-          eloHome: 100,
-          eloAway: 0,
-          xgHome: 0.4,
-          xgAway: 0,
-          goalsHome: 0.5,
-          goalsAway: 0,
-        },
-      },
-      {
-        title: "Đối chiếu trên đường đua mùa 2026/27",
-        narration:
-          "Chuyển sang Tab Giải đấu để xem vị trí thực tế của hai đội trên BXH và chuỗi điểm tích lũy qua từng vòng đấu.",
-        tab: "overview",
-        season: "2026/27",
-        selectedClub: "Arsenal",
-      },
-      {
-        title: "Vì sao lịch sử H2H không đủ để đoán thắng thua?",
-        narration:
-          "Kiểm định khoa học (H4 & H10) chứng minh dữ liệu đối đầu & đồ thị mạng lưới trùng lặp với chỉ số sức mạnh Elo, nên không cần nhồi thêm vào mô hình.",
-        tab: "lab",
-        subTab: "network",
-      },
-    ],
-  },
-  {
-    id: "big_upset",
-    name: "2. Địa chấn Big Upset",
-    steps: [
-      {
-        title: "Lọc các trận AI tự tin nhưng đoán sai",
-        narration:
-          "Trên 840 trận kiểm định thực tế (2024–2027), bộ lọc 'Big Upset' gom các trận đội được đánh giá thắng ≥ 50% nhưng lại sẩy chân.",
-        tab: "lab",
-        subTab: "performance",
-        testOutcomeFilter: "upset",
-      },
-      {
-        title: "Mổ xẻ trận đấu bất ngờ trên màn hình Dự đoán",
-        narration:
-          "Ví dụ cặp Manchester City vs Tottenham (2024/25): trước giờ bóng lăn AI đánh giá chủ nhà thắng 66.6%, nhưng bóng đá luôn có biến số như thẻ đỏ hay dứt điểm đột biến.",
-        tab: "predict",
-        season: "2024/25",
-        homeTeam: "Manchester City",
-        awayTeam: "Tottenham",
-        inspectMatchId: "EPL_2024_2025_MCI_TOT",
-        whatIfOpen: false,
-        whatIf: ZERO_WHAT_IF,
-      },
-      {
-        title: "Kiểm tra độ trung thực của xác suất AI",
-        narration:
-          "Đường thực tế bám sát đường chéo lý tưởng trên biểu đồ Calibration cho thấy khi AI báo 60% thắng, thực tế đội đó vẫn thắng đúng ~6/10 trận.",
-        tab: "lab",
-        subTab: "performance",
-        testOutcomeFilter: "all",
-      },
-      {
-        title: "Chỉ giữ các yếu tố thật sự có ích",
-        narration:
-          "Kiểm định 9 giả thuyết bóng đá chứng minh Elo, phong độ 5 trận và xG mới thực sự giúp giảm sai số, còn các yếu tố trùng lặp bị loại bỏ để mô hình gọn và không nhìn trộm dữ liệu tương lai.",
-        tab: "lab",
-        subTab: "network",
-      },
-    ],
-  },
-  {
-    id: "covid_shock",
-    name: "3. Mùa COVID 2020/21",
-    steps: [
-      {
-        title: "Bối cảnh mùa giải không khán giả (2020/21)",
-        narration:
-          "Khi sân vận động đóng cửa vì đại dịch, đội chủ nhà mất đi áp lực khán đài — nhiều CLB lớn sa sút bất thường ngay trên sân nhà.",
-        tab: "overview",
-        season: "2020/21",
-        selectedClub: "Liverpool",
-      },
-      {
-        title: "Dấu ấn -2.4% trên biểu đồ 27 mùa giải",
-        narration:
-          "Nhìn xuống biểu đồ EDA 27 mùa: 2020/21 là mùa duy nhất trong lịch sử EPL cột lợi thế sân nhà (Chủ thắng % – Khách thắng %) rơi xuống mức âm.",
-        tab: "overview",
-        season: "2020/21",
-        selectedClub: "Manchester City",
-      },
-      {
-        title: "Từ phát hiện EDA thành giả thuyết mô hình",
-        narration:
-          "Phát hiện này thúc đẩy nhóm kiểm định 9 giả thuyết đặc trưng bóng đá: giả thuyết biến động lợi thế sân nhà (H5) không đạt ý nghĩa thống kê, trong khi Elo (H1), Phong độ 5 trận (H2) và xG (H3) mới là 3 động lực giá trị nhất.",
-        tab: "lab",
-        subTab: "network",
-      },
-      {
-        title: "Quay lại mùa hiện tại 2026/27",
-        narration:
-          "Khi khán giả trở lại, lợi thế sân nhà phục hồi ổn định và bạn có thể trực tiếp dự đoán bất kỳ cặp đấu nào cho vòng đấu cuối tuần.",
-        tab: "predict",
-        season: "2026/27",
-        homeTeam: "Liverpool",
-        awayTeam: "Chelsea",
-        whatIfOpen: false,
-        whatIf: ZERO_WHAT_IF,
-      },
-    ],
-  },
-];
+function buildStories(meta?: MetaResponse): StoryDefinition[] {
+  const latestSeason = meta?.latest_season || "2026/27";
+  const totalSeasons = meta?.total_seasons;
+  const nTest = meta?.n_test_matches;
+  const testRange =
+    meta?.test_seasons && meta.test_seasons.length > 0
+      ? `${meta.test_seasons[0]}–${meta.test_seasons[meta.test_seasons.length - 1]}`
+      : "tập Test";
+  const seasonsTxt = totalSeasons ? `${totalSeasons} mùa giải` : "nhiều mùa giải";
+  const testTxt = nTest ? `${nTest.toLocaleString()} trận kiểm định thực tế (${testRange})` : `tập kiểm định (${testRange})`;
 
-export function StoryStepper() {
+  return [
+    {
+      id: "title_clash",
+      name: "1. Đại chiến ngôi đầu",
+      steps: [
+        {
+          title: "Phân tích Arsenal vs Man City",
+          narration:
+            "AI tổng hợp sức mạnh tích lũy, phong độ 5 trận và lợi thế sân nhà để đưa ra tỷ lệ Thắng/Hòa/Thua cùng kịch bản tỷ số khả dĩ nhất.",
+          tab: "predict",
+          season: latestSeason,
+          homeTeam: "Arsenal",
+          awayTeam: "Manchester City",
+          whatIfOpen: false,
+          whatIf: ZERO_WHAT_IF,
+        },
+        {
+          title: "Thử kịch bản What-If: Chủ nhà thăng hoa",
+          narration:
+            "Khi giả định Arsenal tăng phong độ (+100 sức mạnh, +0.4 xG, +0.5 nhịp ghi bàn), xác suất thắng nhảy vọt — thanh Trước → Sau cho thấy ngay độ nhạy của mô hình.",
+          tab: "predict",
+          season: latestSeason,
+          homeTeam: "Arsenal",
+          awayTeam: "Manchester City",
+          whatIfOpen: true,
+          whatIf: {
+            eloHome: 100,
+            eloAway: 0,
+            xgHome: 0.4,
+            xgAway: 0,
+            goalsHome: 0.5,
+            goalsAway: 0,
+          },
+        },
+        {
+          title: `Đối chiếu trên đường đua mùa ${latestSeason}`,
+          narration:
+            "Chuyển sang Tab Giải đấu để xem vị trí thực tế của hai đội trên BXH và chuỗi điểm tích lũy qua từng vòng đấu.",
+          tab: "overview",
+          season: latestSeason,
+          selectedClub: "Arsenal",
+        },
+        {
+          title: "Vì sao lịch sử H2H không đủ để đoán thắng thua?",
+          narration:
+            "Kiểm định khoa học (H4 & H10) chứng minh dữ liệu đối đầu & đồ thị mạng lưới trùng lặp với chỉ số sức mạnh Elo, nên không cần nhồi thêm vào mô hình.",
+          tab: "lab",
+          subTab: "network",
+        },
+      ],
+    },
+    {
+      id: "big_upset",
+      name: "2. Địa chấn Big Upset",
+      steps: [
+        {
+          title: "Lọc các trận AI tự tin nhưng đoán sai",
+          narration:
+            `Trên ${testTxt}, bộ lọc 'Big Upset' gom các trận đội được đánh giá thắng ≥ 50% nhưng lại sẩy chân.`,
+          tab: "lab",
+          subTab: "performance",
+          testOutcomeFilter: "upset",
+        },
+        {
+          title: "Mổ xẻ trận đấu bất ngờ trên màn hình Dự đoán",
+          narration:
+            "Ví dụ cặp Manchester City vs Tottenham (2024/25): trước giờ bóng lăn AI đánh giá chủ nhà thắng 66.6%, nhưng bóng đá luôn có biến số như thẻ đỏ hay dứt điểm đột biến.",
+          tab: "predict",
+          season: "2024/25",
+          homeTeam: "Manchester City",
+          awayTeam: "Tottenham",
+          inspectMatchId: "EPL_2024_2025_MCI_TOT",
+          whatIfOpen: false,
+          whatIf: ZERO_WHAT_IF,
+        },
+        {
+          title: "Kiểm tra độ trung thực của xác suất AI",
+          narration:
+            "Đường thực tế bám sát đường chéo lý tưởng trên biểu đồ Calibration cho thấy khi AI báo 60% thắng, thực tế đội đó vẫn thắng đúng ~6/10 trận.",
+          tab: "lab",
+          subTab: "performance",
+          testOutcomeFilter: "all",
+        },
+        {
+          title: "Chỉ giữ các yếu tố thật sự có ích",
+          narration:
+            "Kiểm định 9 giả thuyết bóng đá chứng minh Elo, phong độ 5 trận và xG mới thực sự giúp giảm sai số, còn các yếu tố trùng lặp bị loại bỏ để mô hình gọn và không nhìn trộm dữ liệu tương lai.",
+          tab: "lab",
+          subTab: "network",
+        },
+      ],
+    },
+    {
+      id: "covid_shock",
+      name: "3. Mùa COVID 2020/21",
+      steps: [
+        {
+          title: "Bối cảnh mùa giải không khán giả (2020/21)",
+          narration:
+            "Khi sân vận động đóng cửa vì đại dịch, đội chủ nhà mất đi áp lực khán đài — nhiều CLB lớn sa sút bất thường ngay trên sân nhà.",
+          tab: "overview",
+          season: "2020/21",
+          selectedClub: "Liverpool",
+        },
+        {
+          title: `Dấu ấn -2.4% trên biểu đồ ${seasonsTxt}`,
+          narration:
+            `Nhìn xuống biểu đồ EDA ${seasonsTxt}: 2020/21 là mùa duy nhất trong lịch sử EPL cột lợi thế sân nhà (Chủ thắng % – Khách thắng %) rơi xuống mức âm.`,
+          tab: "overview",
+          season: "2020/21",
+          selectedClub: "Manchester City",
+        },
+        {
+          title: "Từ phát hiện EDA thành giả thuyết mô hình",
+          narration:
+            "Phát hiện này thúc đẩy nhóm kiểm định 9 giả thuyết đặc trưng bóng đá: giả thuyết biến động lợi thế sân nhà (H5) không đạt ý nghĩa thống kê, trong khi Elo (H1), Phong độ 5 trận (H2) và xG (H3) mới là 3 động lực giá trị nhất.",
+          tab: "lab",
+          subTab: "network",
+        },
+        {
+          title: `Quay lại mùa hiện tại ${latestSeason}`,
+          narration:
+            "Khi khán giả trở lại, lợi thế sân nhà phục hồi ổn định và bạn có thể trực tiếp dự đoán bất kỳ cặp đấu nào cho vòng đấu cuối tuần.",
+          tab: "predict",
+          season: latestSeason,
+          homeTeam: "Liverpool",
+          awayTeam: "Chelsea",
+          whatIfOpen: false,
+          whatIf: ZERO_WHAT_IF,
+        },
+      ],
+    },
+  ];
+}
+
+export function StoryStepper({ meta }: { meta?: MetaResponse }) {
   const storyOpen = useDashboardStore((s) => s.storyOpen);
   const storyId = useDashboardStore((s) => s.storyId);
   const storyStep = useDashboardStore((s) => s.storyStep);
   const setStoryContext = useDashboardStore((s) => s.setStoryContext);
   const closeStory = useDashboardStore((s) => s.closeStory);
 
-  const activeStory = STORIES.find((s) => s.id === storyId) ?? STORIES[0]!;
+  const stories = useMemo(() => buildStories(meta), [meta]);
+  const activeStory = stories.find((s) => s.id === storyId) ?? stories[0]!;
   const safeStep = Math.max(0, Math.min(storyStep, activeStory.steps.length - 1));
   const stepData = activeStory.steps[safeStep]!;
 
   const applyStep = (nextStoryId: StoryId, nextIndex: number) => {
-    const story = STORIES.find((s) => s.id === nextStoryId) ?? STORIES[0]!;
+    const story = stories.find((s) => s.id === nextStoryId) ?? stories[0]!;
     const idx = Math.max(0, Math.min(nextIndex, story.steps.length - 1));
-    const st = story.steps[idx]!;
     setStoryContext({
       storyId: story.id,
       storyStep: idx,
-      activeTab: st.tab,
-      inspectMatchId: st.inspectMatchId ?? null,
-      returnContext: null,
-      ...(st.subTab ? { labSubTab: st.subTab } : {}),
-      ...(st.season ? { season: st.season } : {}),
-      ...(st.homeTeam ? { homeTeam: st.homeTeam } : {}),
-      ...(st.awayTeam ? { awayTeam: st.awayTeam } : {}),
-      ...(st.selectedClub ? { selectedClub: st.selectedClub } : {}),
-      ...(st.whatIfOpen !== undefined ? { whatIfOpen: st.whatIfOpen } : {}),
-      ...(st.whatIf ? { whatIf: st.whatIf } : {}),
-      ...(st.testOutcomeFilter ? { testOutcomeFilter: st.testOutcomeFilter } : {}),
     });
   };
 
-  // Apply initial step when opening story mode
+  // Sync dashboard context whenever story opens, step changes, or meta refreshes
   useEffect(() => {
     if (!storyOpen) return;
-    const st = activeStory.steps[safeStep];
+    const story = stories.find((s) => s.id === storyId) ?? stories[0]!;
+    const idx = Math.max(0, Math.min(storyStep, story.steps.length - 1));
+    const st = story.steps[idx];
     if (!st) return;
     setStoryContext({
       activeTab: st.tab,
       inspectMatchId: st.inspectMatchId ?? null,
       returnContext: null,
+      whatIfOpen: st.whatIfOpen ?? false,
+      whatIf: st.whatIf ?? ZERO_WHAT_IF,
       ...(st.subTab ? { labSubTab: st.subTab } : {}),
       ...(st.season ? { season: st.season } : {}),
       ...(st.homeTeam ? { homeTeam: st.homeTeam } : {}),
       ...(st.awayTeam ? { awayTeam: st.awayTeam } : {}),
       ...(st.selectedClub ? { selectedClub: st.selectedClub } : {}),
-      ...(st.whatIfOpen !== undefined ? { whatIfOpen: st.whatIfOpen } : {}),
-      ...(st.whatIf ? { whatIf: st.whatIf } : {}),
       ...(st.testOutcomeFilter ? { testOutcomeFilter: st.testOutcomeFilter } : {}),
     });
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [storyOpen]);
+  }, [storyOpen, storyId, storyStep, stories, setStoryContext]);
 
   if (!storyOpen) return null;
 
@@ -230,7 +233,7 @@ export function StoryStepper() {
             <span className="inline-flex items-center gap-1.5 text-xs font-semibold text-positive-ink mr-1">
               <Sparkles size={13} /> Kể chuyện dữ liệu:
             </span>
-            {STORIES.map((s) => (
+            {stories.map((s) => (
               <button
                 key={s.id}
                 type="button"

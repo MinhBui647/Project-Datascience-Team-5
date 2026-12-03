@@ -12,15 +12,20 @@ from fastapi.responses import JSONResponse
 from .core.config import get_cors_origins
 from .core.store import get_store
 from .api.routes import router as v1_router
+from .services.live_sync_service import start_background_sync_loop
 
 logger = logging.getLogger(__name__)
 
 
 @asynccontextmanager
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
-    """Warm up DataStore & joblib models once at startup."""
+    """Warm up DataStore & joblib models once at startup and run background live sync."""
     get_store()
-    yield
+    stop_sync = start_background_sync_loop()
+    try:
+        yield
+    finally:
+        stop_sync.set()
 
 
 def create_app() -> FastAPI:
@@ -35,7 +40,7 @@ def create_app() -> FastAPI:
     application.add_middleware(
         CORSMiddleware,
         allow_origins=cors_origins,
-        allow_credentials=True,
+        allow_credentials=False,
         allow_methods=["GET", "POST", "OPTIONS"],
         allow_headers=["*"],
     )

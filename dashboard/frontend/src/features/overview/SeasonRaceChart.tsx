@@ -77,14 +77,6 @@ export function SeasonRaceChart({
     return opts;
   }, [maxRound]);
 
-  const [prevMaxRound, setPrevMaxRound] = useState(maxRound);
-  if (prevMaxRound !== maxRound) {
-    setPrevMaxRound(maxRound);
-    if (!timeframeOptions.some((o) => o.value === timeframe)) {
-      setTimeframe("all");
-    }
-  }
-
   const effectiveTimeframe: Timeframe = timeframeOptions.some(
     (o) => o.value === timeframe,
   )
@@ -357,7 +349,7 @@ export function SeasonRaceChart({
             })}
           </div>
           <div className="mt-3 pt-2.5 border-t border-hairline px-2 text-[11px] text-ink-muted">
-            Bấm vào CLB để xem hồ sơ chi tiết và lịch sử 27 mùa bên dưới.
+            Bấm vào CLB để xem hồ sơ chi tiết và lịch sử nhiều mùa bên dưới.
           </div>
         </div>
       </div>

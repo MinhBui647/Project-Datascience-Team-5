@@ -25,10 +25,12 @@ const MODEL_VI: Record<string, string> = {
 
 export function ModelComparisonChart({
   rows,
+  nTest,
   theme,
   audienceMode,
 }: {
   rows: TestMetricRow[];
+  nTest: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
@@ -118,15 +120,15 @@ export function ModelComparisonChart({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? "So sánh hiệu năng mô hình M0–M7 (840 trận Test)"
-                : "So sánh các mô hình AI trên 840 trận thực tế"}
+                ? `So sánh hiệu năng mô hình M0–M7 (${nTest.toLocaleString()} trận Test)`
+                : `So sánh các mô hình AI trên ${nTest.toLocaleString()} trận thực tế`}
             </span>
             <TermHelp term="log_loss" />
           </h3>
           <p className="dash-card-subtitle">
             {metric === "accuracy"
               ? "Tỷ lệ đoán đúng kết quả cuối cùng (cao hơn tốt hơn)"
-              : "Đo sai số xác suất trên 840 trận thực tế (thấp hơn = chính xác hơn)"}
+              : `Đo sai số xác suất trên ${nTest.toLocaleString()} trận thực tế (thấp hơn = chính xác hơn)`}
           </p>
         </div>
 

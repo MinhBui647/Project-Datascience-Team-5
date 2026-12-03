@@ -34,6 +34,7 @@ export interface EChartBaseProps {
   height?: number;
   className?: string;
   notMerge?: boolean;
+  renderer?: "svg" | "canvas";
   onReady?: (instance: ECharts) => void;
   onEvents?: Record<string, ((params: unknown) => void) | undefined>;
   ariaLabel?: string;
@@ -44,6 +45,7 @@ export function EChartBase({
   height = 340,
   className,
   notMerge = true,
+  renderer = "svg",
   onReady,
   onEvents,
   ariaLabel,
@@ -66,7 +68,11 @@ export function EChartBase({
     if (!el) return;
 
     ensureLabChartTheme(echarts);
-    const instance = echarts.init(el, LAB_THEME_NAME, { renderer: "canvas" });
+    const dpr = typeof window !== "undefined" ? Math.max(window.devicePixelRatio || 1, 2) : 2;
+    const instance = echarts.init(el, LAB_THEME_NAME, {
+      renderer,
+      ...(renderer === "canvas" ? { devicePixelRatio: dpr } : {}),
+    });
     chartRef.current = instance;
     onReadyRef.current?.(instance);
 
@@ -87,7 +93,7 @@ export function EChartBase({
       if (!instance.isDisposed()) instance.dispose();
       if (chartRef.current === instance) chartRef.current = null;
     };
-  }, []);
+  }, [renderer]);
 
   useEffect(() => {
     const instance = chartRef.current;

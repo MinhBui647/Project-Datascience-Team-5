@@ -9,8 +9,9 @@ import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
 import { ClubNetworkGraph } from "./ClubNetworkGraph";
 import { PageRankComparisonChart } from "./PageRankComparisonChart";
+import type { MetaResponse } from "@/types/forecast";
 
-export function NetworkView() {
+export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
@@ -38,6 +39,8 @@ export function NetworkView() {
   const data = query.data;
   if (!data) return null;
 
+  const totalSeasons = meta?.total_seasons ?? data.available_seasons.length;
+
   return (
     <div className="space-y-5">
       <RuledKpiStrip
@@ -53,12 +56,12 @@ export function NetworkView() {
             value: isExpert
               ? data.summary.density.toFixed(4)
               : `${(data.summary.density * 100).toFixed(1)}%`,
-            sublabel: "Đồ thị đối đầu dày đặc qua 27 mùa",
+            sublabel: `Đồ thị đối đầu dày đặc qua ${totalSeasons} mùa`,
             tone: "violet",
           },
           {
             label: isExpert ? "Louvain Modularity" : "Phân nhóm CLB",
-            value: isExpert ? data.summary.modularity.toFixed(4) : "3 nhóm",
+            value: isExpert ? data.summary.modularity.toFixed(4) : `${data.summary.communities.length} nhóm`,
             sublabel: "Chia theo thâm niên trụ lại Ngoại Hạng Anh",
             tone: "amber",
           },
@@ -79,6 +82,7 @@ export function NetworkView() {
           edges={data.edges}
           minMeetings={minMeetings}
           onChangeMinMeetings={setMinMeetings}
+          totalSeasons={totalSeasons}
           theme={theme}
           audienceMode={audienceMode}
           onInspectClubHistory={inspectClubHistory}

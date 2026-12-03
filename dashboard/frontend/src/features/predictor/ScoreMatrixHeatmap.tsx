@@ -6,6 +6,7 @@ import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   CHART_FONT_SANS,
+  escapeHtml,
   getHeatmapLabelColor,
   getLabPalette,
   getLabTooltipStyle,
@@ -19,6 +20,7 @@ interface ScoreMatrixHeatmapProps {
   topScores: ScorelineProb[];
   homeTeam: string;
   awayTeam: string;
+  rho?: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }
@@ -28,6 +30,7 @@ export function ScoreMatrixHeatmap({
   topScores,
   homeTeam,
   awayTeam,
+  rho,
   theme,
   audienceMode,
 }: ScoreMatrixHeatmapProps) {
@@ -62,7 +65,7 @@ export function ScoreMatrixHeatmap({
           const p = params as { value?: [number, number, number] };
           if (!p.value) return "";
           const [awayG, homeG, pct] = p.value;
-          return `<div style="font-weight:600;margin-bottom:3px">${homeTeam} ${homeG} – ${awayG} ${awayTeam}</div>
+          return `<div style="font-weight:600;margin-bottom:3px">${escapeHtml(homeTeam)} ${homeG} – ${awayG} ${escapeHtml(awayTeam)}</div>
                   <div>Khả năng xảy ra: <strong style="font-family:${CHART_FONT_MONO}">${pct.toFixed(2)}%</strong></div>`;
         },
       },
@@ -94,7 +97,7 @@ export function ScoreMatrixHeatmap({
       },
       visualMap: {
         min: 0,
-        max: Number(maxProb.toFixed(1)),
+        max: Math.max(0.1, Math.ceil(maxProb * 10) / 10),
         show: true,
         orient: "horizontal",
         left: "center",
@@ -197,7 +200,7 @@ export function ScoreMatrixHeatmap({
           </h3>
           <p className="dash-card-subtitle">
             {isExpert
-              ? "Phân phối Poisson kép hiệu chỉnh tỷ số thấp (ρ = -0.0351)"
+              ? `Phân phối Poisson kép hiệu chỉnh tỷ số thấp (ρ = ${(rho ?? -0.0351).toFixed(4)})`
               : "Ô màu càng đậm, kịch bản tỷ số đó càng dễ xảy ra trong thực tế"}
           </p>
         </div>

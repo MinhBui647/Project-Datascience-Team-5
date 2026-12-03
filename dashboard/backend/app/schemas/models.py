@@ -16,11 +16,14 @@ class ClubInfo(BaseModel):
 class MetaResponse(BaseModel):
     project_name: str
     seasons: list[str]
+    first_season: str = "2000/01"
     latest_season: str
     latest_match_date: str
     total_matches: int
+    latest_season_matches: int = 0
     total_seasons: int
     total_clubs: int
+    n_test_matches: int = 0
     test_seasons: list[str]
     clubs: list[ClubInfo]
     season_teams: dict[str, list[str]]
@@ -28,6 +31,41 @@ class MetaResponse(BaseModel):
     qa_checks: int
     qa_warnings: int
     model_name: str
+    data_mtime: str = ""
+    loaded_at: str = ""
+    data_version: str = ""
+    last_sync_at: str = ""
+    sync_source: str = ""
+
+
+class DataVersionResponse(BaseModel):
+    data_version: str
+    latest_season: str
+    latest_match_date: str
+    total_matches: int
+    latest_season_matches: int
+    n_test_matches: int
+    data_mtime: str
+    loaded_at: str
+    is_syncing: bool = False
+    last_sync_at: str = ""
+    sync_source: str = ""
+
+
+class DataRefreshResponse(BaseModel):
+    status: str
+    synced_from_hf: bool = False
+    latest_season: str
+    latest_match_date: str
+    total_matches: int
+    latest_season_matches: int
+    n_test_matches: int
+    data_mtime: str
+    loaded_at: str
+    data_version: str = ""
+    last_sync_at: str = ""
+    sync_source: str = ""
+    message: str
 
 
 class PredictRequest(BaseModel):
@@ -225,7 +263,7 @@ class ClubMatchLogRow(BaseModel):
 
 class ClubSeasonElo(BaseModel):
     season: str
-    end_elo: float
+    end_elo: float | None = None
     final_pts: int
     played: int
 
@@ -483,3 +521,159 @@ class QaReportResponse(BaseModel):
     warnings: list[str]
     run_info: dict[str, Any]
     items: list[QaCheckItem]
+
+
+class TacticalSideMetrics(BaseModel):
+    team_name: str
+    short_code: str
+    dominance_score_100: float
+    dominance_pct: float
+    second_half_score_100: float
+    second_half_net_goals: float
+    second_half_goal_share_pct: float
+    resilience_score_100: float
+    lead_hold_pct: float
+    comeback_pct: float
+    chance_quality_score_100: float
+    xg_per_shot: float | None = None
+    finishing_score_100: float
+    finishing_conv_pct: float
+    finishing_over_xg: float | None = None
+    h2h_edge_score_100: float
+    venue_score_100: float
+    venue_raw: float
+    badges: list[str]
+
+
+class TacticalMatchupResponse(BaseModel):
+    season: str
+    prediction_mode: str
+    snapshot_date: str | None = None
+    home: TacticalSideMetrics
+    away: TacticalSideMetrics
+    h2h_avg_total_goals: float
+    h2h_over25_pct: float
+    h2h_goal_tempo_score_100: float
+    match_badges: list[str]
+    auto_insights: list[str]
+
+
+class ClubTacticalPoint(BaseModel):
+    club_id: str
+    team_name: str
+    short_code: str
+    logo_slug: str | None = None
+    rank: int
+    zone: str
+    dominance_score_100: float
+    dominance_pct: float
+    finishing_score_100: float
+    finishing_conv_pct: float
+    chance_quality_score_100: float
+    second_half_score_100: float
+    resilience_score_100: float
+    xg_per_shot: float | None = None
+    badges: list[str]
+
+
+class LeagueTacticalMapResponse(BaseModel):
+    season: str
+    as_of_date: str | None = None
+    clubs: list[ClubTacticalPoint]
+
+
+class SlicedEvalRow(BaseModel):
+    group: str
+    label: str
+    n: int
+    log_loss: float
+    rps: float
+    accuracy: float
+    note: str
+
+
+class UncertaintyRow(BaseModel):
+    mode: str
+    target_coverage: int
+    tau: float | None = None
+    actual_coverage_pct: float
+    n_predicted: int
+    n_abstained: int
+    accuracy: float
+    acc_ci_low: float | None = None
+    acc_ci_high: float | None = None
+    log_loss: float
+    ll_ci_low: float | None = None
+    ll_ci_high: float | None = None
+    rps: float
+
+
+class DrawTuningRow(BaseModel):
+    w_draw: float
+    n_draw_pred: int
+    accuracy: float
+    macro_f1: float
+    draw_precision: float
+    draw_recall: float
+    draw_f1: float
+
+
+class PostProcessingRow(BaseModel):
+    protocol: str
+    dataset: str
+    config: str
+    log_loss: float
+    accuracy: float
+    macro_f1: float
+    draw_recall: float
+    draw_precision: float
+    n_draw_pred: int
+    verdict: str
+
+
+class SignificanceTestRow(BaseModel):
+    test_name: str
+    comparison: str
+    metric: str
+    base_score: float
+    new_score: float
+    delta: float
+    ci_low: float
+    ci_high: float
+    p_value: float
+    significant: bool
+    conclusion: str
+
+
+class TemporalDriftPoint(BaseModel):
+    match_index: int
+    date: str
+    season: str
+    rolling_ll: float
+    rolling_acc: float
+
+
+class SeasonBoundary(BaseModel):
+    season: str
+    start_index: int
+    end_index: int
+    n_matches: int
+
+
+class DeepEvaluationResponse(BaseModel):
+    val_season: str
+    holdout_seasons: list[str]
+    n_val: int
+    n_holdout: int
+    n_total: int
+    best_w_draw: float
+    opt_temperature: float
+    sliced_by_phase: list[SlicedEvalRow]
+    sliced_by_tier: list[SlicedEvalRow]
+    uncertainty_oos: list[UncertaintyRow]
+    uncertainty_insample: list[UncertaintyRow]
+    draw_tuning: list[DrawTuningRow]
+    post_processing: list[PostProcessingRow]
+    significance_tests: list[SignificanceTestRow]
+    temporal_drift: list[TemporalDriftPoint]
+    season_boundaries: list[SeasonBoundary]

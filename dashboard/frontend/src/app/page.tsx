@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import {
@@ -15,7 +15,7 @@ import { LeagueOverviewView } from "@/features/overview/LeagueOverviewView";
 import { AnalyticsLabView } from "@/features/lab/AnalyticsLabView";
 
 const VALID_TABS = new Set<LabTab>(["predict", "overview", "lab"]);
-const VALID_SUBS = new Set<LabSubTab>(["performance", "network"]);
+const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network"]);
 
 function isLabTab(val: string | null): val is LabTab {
   return val !== null && VALID_TABS.has(val as LabTab);
@@ -34,9 +34,10 @@ export default function HomePage() {
   const homeTeam = useDashboardStore((s) => s.homeTeam);
   const awayTeam = useDashboardStore((s) => s.awayTeam);
   const inspectMatchId = useDashboardStore((s) => s.inspectMatchId);
-  const setSeason = useDashboardStore((s) => s.setSeason);
 
-  const urlReadyRef = useRef(false);
+  const [urlReady, setUrlReady] = useState(false);
+  const [liveNotice, setLiveNotice] = useState<string | null>(null);
+  const lastVersionRef = useRef<string | null>(null);
   const isPopStateRef = useRef(false);
   const prevNavRef = useRef<{ tab: LabTab; sub: LabSubTab } | null>(null);
 
@@ -87,7 +88,7 @@ export default function HomePage() {
     applySearch(window.location.search, false);
     const snap = useDashboardStore.getState();
     prevNavRef.current = { tab: snap.activeTab, sub: snap.labSubTab };
-    urlReadyRef.current = true;
+    setUrlReady(true);
 
     const handlePopState = () => {
       isPopStateRef.current = true;
@@ -100,13 +101,15 @@ export default function HomePage() {
 
   // Keep URL query params synchronized with store state
   useEffect(() => {
-    if (!urlReadyRef.current) return;
+    if (!urlReady) return;
     const params = new URLSearchParams();
     params.set("tab", activeTab);
     if (activeTab === "lab") {
       params.set("sub", labSubTab);
     }
-    params.set("season", season);
+    if (season) {
+      params.set("season", season);
+    }
     params.set("home", homeTeam);
     params.set("away", awayTeam);
     if (inspectMatchId) {
@@ -140,6 +143,7 @@ export default function HomePage() {
       window.history.replaceState(null, "", nextUrl);
     }
   }, [
+    urlReady,
     activeTab,
     labSubTab,
     season,
@@ -153,14 +157,49 @@ export default function HomePage() {
     queryFn: () => forecastApi.getMeta(),
   });
 
-  useEffect(() => {
-    if (!urlReadyRef.current) return;
-    if (metaQuery.data && !metaQuery.data.seasons.includes(season)) {
-      setSeason(metaQuery.data.latest_season);
-    }
-  }, [metaQuery.data, season, setSeason]);
+  // Real-time smart polling: check lightweight data_version every 30s and on window focus
+  const versionQuery = useQuery({
+    queryKey: ["data-version"],
+    queryFn: () => forecastApi.getDataVersion(),
+    refetchInterval: 30_000,
+    refetchOnWindowFocus: true,
+    refetchIntervalInBackground: false,
+    staleTime: 0,
+  });
 
-  // Background prefetch Tab 2 & Tab 3 data so tab switching is instantaneous
+  useEffect(() => {
+    const ver = versionQuery.data?.data_version;
+    if (!ver) return;
+    if (lastVersionRef.current === null) {
+      lastVersionRef.current = ver;
+      return;
+    }
+    if (ver !== lastVersionRef.current) {
+      lastVersionRef.current = ver;
+      void queryClient.invalidateQueries({
+        predicate: (q) => q.queryKey[0] !== "data-version",
+      });
+      setLiveNotice(
+        `Đã tự động đồng bộ dữ liệu mới (tới ngày ${versionQuery.data?.latest_match_date ?? ""}).`,
+      );
+    }
+  }, [versionQuery.data?.data_version, versionQuery.data?.latest_match_date, queryClient]);
+
+  useEffect(() => {
+    if (!liveNotice) return;
+    const t = window.setTimeout(() => setLiveNotice(null), 6000);
+    return () => window.clearTimeout(t);
+  }, [liveNotice]);
+
+  useEffect(() => {
+    if (!urlReady) return;
+    if (metaQuery.data && (!season || !metaQuery.data.seasons.includes(season))) {
+      // Preserve inspectMatchId when falling back missing/invalid season on deep links
+      useDashboardStore.setState({ season: metaQuery.data.latest_season });
+    }
+  }, [urlReady, metaQuery.data, season]);
+
+  // Background prefetch Tab 2 overview for active season
   useEffect(() => {
     if (!metaQuery.data) return;
     const activeSeason = metaQuery.data.seasons.includes(season)
@@ -171,6 +210,11 @@ export default function HomePage() {
       queryKey: ["league-overview", activeSeason],
       queryFn: () => forecastApi.getLeagueOverview(activeSeason),
     });
+  }, [metaQuery.data, season, queryClient]);
+
+  // Background prefetch static Tab 2 & Tab 3 datasets once per data version
+  useEffect(() => {
+    if (!metaQuery.data) return;
     void queryClient.prefetchQuery({
       queryKey: ["league-eda"],
       queryFn: () => forecastApi.getEda(),
@@ -180,15 +224,28 @@ export default function HomePage() {
       queryFn: () => forecastApi.getEvaluationSummary(),
     });
     void queryClient.prefetchQuery({
+      queryKey: ["evaluation-deep"],
+      queryFn: () => forecastApi.getDeepEvaluation(),
+    });
+    void queryClient.prefetchQuery({
       queryKey: ["network-graph", "all", 14],
       queryFn: () => forecastApi.getNetworkGraph("all", 14),
     });
-  }, [metaQuery.data, season, queryClient]);
+  }, [metaQuery.data, queryClient]);
+
+  const effectiveLastSyncAt = versionQuery.data?.last_sync_at || metaQuery.data?.last_sync_at;
+  const effectiveSyncSource = versionQuery.data?.sync_source || metaQuery.data?.sync_source;
 
   return (
     <div className="lab-shell">
-      <AppHeader meta={metaQuery.data} />
-      <StoryStepper />
+      <AppHeader
+        meta={metaQuery.data}
+        liveNotice={liveNotice}
+        onDismissLiveNotice={() => setLiveNotice(null)}
+        isSyncing={versionQuery.data?.is_syncing ?? false}
+        lastSyncAt={effectiveLastSyncAt}
+      />
+      <StoryStepper meta={metaQuery.data} />
       <main className="lab-main">
         <div
           key={activeTab}
@@ -196,7 +253,13 @@ export default function HomePage() {
           aria-labelledby={`tab-${activeTab}`}
           className="lab-fade-in"
         >
-          {activeTab === "predict" ? <PredictorView meta={metaQuery.data} /> : null}
+          {activeTab === "predict" ? (
+            <PredictorView
+              meta={metaQuery.data}
+              lastSyncAt={effectiveLastSyncAt}
+              syncSource={effectiveSyncSource}
+            />
+          ) : null}
           {activeTab === "overview" ? <LeagueOverviewView meta={metaQuery.data} /> : null}
           {activeTab === "lab" ? <AnalyticsLabView meta={metaQuery.data} /> : null}
         </div>

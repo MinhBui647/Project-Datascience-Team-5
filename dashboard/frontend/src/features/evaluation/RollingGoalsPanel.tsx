@@ -18,11 +18,13 @@ import type {
 export function RollingGoalsPanel({
   rollingAccuracy,
   goalAverages,
+  nTest,
   theme,
   audienceMode,
 }: {
   rollingAccuracy?: RollingAccuracyPoint[];
   goalAverages?: GoalAverageComparison | null;
+  nTest?: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
@@ -133,7 +135,10 @@ export function RollingGoalsPanel({
             fontFamily: CHART_FONT_MONO,
             fontSize: 11,
             color: palette.textPrimary,
-            formatter: "{c}",
+            formatter: (p: unknown) => {
+              const v = (p as { value?: number }).value;
+              return typeof v === "number" ? v.toFixed(2) : "";
+            },
           },
           data: [goalAverages.actual_home_avg, goalAverages.actual_away_avg],
         },
@@ -148,7 +153,10 @@ export function RollingGoalsPanel({
             fontFamily: CHART_FONT_MONO,
             fontSize: 11,
             color: palette.textPrimary,
-            formatter: "{c}",
+            formatter: (p: unknown) => {
+              const v = (p as { value?: number }).value;
+              return typeof v === "number" ? v.toFixed(2) : "";
+            },
           },
           data: [goalAverages.pred_home_avg, goalAverages.pred_away_avg],
         },
@@ -157,6 +165,14 @@ export function RollingGoalsPanel({
   }, [goalAverages, theme, palette, isExpert]);
 
   if (!rollingOption && !goalsOption) return null;
+
+  const homeGoalDiff = goalAverages
+    ? goalAverages.pred_home_avg - goalAverages.actual_home_avg
+    : 0;
+  const awayGoalDiff = goalAverages
+    ? goalAverages.pred_away_avg - goalAverages.actual_away_avg
+    : 0;
+  const maxGoalAbsDiff = Math.max(Math.abs(homeGoalDiff), Math.abs(awayGoalDiff));
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
@@ -168,7 +184,7 @@ export function RollingGoalsPanel({
                 Độ chính xác trượt 38 trận trên tập Test
               </h3>
               <p className="dash-card-subtitle">
-                Theo dõi độ ổn định H/D/A theo cửa sổ 1 mùa (38 trận liên tiếp) so với mốc ngẫu nhiên 33.3%
+                Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%
               </p>
             </div>
             <Badge tone="neutral">Window = 38</Badge>
@@ -191,11 +207,13 @@ export function RollingGoalsPanel({
                 Bàn thắng trung bình: Dự đoán vs Thực tế
               </h3>
               <p className="dash-card-subtitle">
-                Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế (840 trận Test)
+                Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế ({nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test"})
               </p>
             </div>
-            <Badge tone="positive">
-              Chênh Nhà {(goalAverages.pred_home_avg - goalAverages.actual_home_avg).toFixed(3)}
+            <Badge tone={maxGoalAbsDiff <= 0.08 ? "positive" : "warning"}>
+              Nhà {homeGoalDiff >= 0 ? "+" : ""}
+              {homeGoalDiff.toFixed(3)} · Khách {awayGoalDiff >= 0 ? "+" : ""}
+              {awayGoalDiff.toFixed(3)}
             </Badge>
           </div>
           <div className="dash-card-body">

@@ -113,7 +113,7 @@ export function HistoricalEdaCharts({
                   label: {
                     fontSize: 9.5,
                     color: "#FFFFFF",
-                    formatter: "COVID\n-2.4%",
+                    formatter: `COVID\n${covidVal > 0 ? "+" : ""}${covidVal.toFixed(1)}%`,
                   },
                   itemStyle: { color: palette.rose },
                   data: [{ name: "COVID 2020/21", coord: [covidIdx, covidVal] }],
@@ -158,6 +158,7 @@ export function HistoricalEdaCharts({
         {
           name: isExpert ? "Elo cuối mùa" : "Chỉ số sức mạnh",
           type: "line",
+          connectNulls: false,
           data: clubDetail.elo_history.map((h) => h.end_elo),
           smooth: true,
           symbol: "circle",
@@ -301,13 +302,34 @@ export function HistoricalEdaCharts({
       : clubDetail.match_log.slice(0, 5)
     : [];
 
+  const edaSeasons = eda?.seasons ?? [];
+  const firstEdaSeason = edaSeasons[0]?.season ?? "";
+  const lastEdaSeasonRow = edaSeasons[edaSeasons.length - 1];
+  const edaTitleRange =
+    firstEdaSeason && lastEdaSeasonRow
+      ? ` (${firstEdaSeason} – ${lastEdaSeasonRow.season})`
+      : "";
+  const edaFooterNote = lastEdaSeasonRow
+    ? lastEdaSeasonRow.n_matches < 380
+      ? `* Mùa ${lastEdaSeasonRow.season} mới đá ${lastEdaSeasonRow.n_matches} trận (đang diễn ra)`
+      : `* Mùa ${lastEdaSeasonRow.season} đã hoàn tất (${lastEdaSeasonRow.n_matches} trận)`
+    : "";
+  const clubSeasonsCount =
+    clubDetail?.venue_by_season?.length ??
+    clubDetail?.elo_history.length ??
+    eda?.total_seasons;
+  const clubSeasonsLabel = clubSeasonsCount ? `${clubSeasonsCount} mùa` : "các mùa";
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-      {/* 27-Season EDA */}
+      {/* Multi-Season EDA */}
       <div className="dash-card">
         <div className="dash-card-header">
           <div>
-            <h3 className="dash-card-title">Xu hướng 27 mùa giải (2000/01 – 2026/27)</h3>
+            <h3 className="dash-card-title">
+              Xu hướng {eda?.total_seasons ? `${eda.total_seasons} mùa giải` : "nhiều mùa giải"}
+              {edaTitleRange}
+            </h3>
             <p className="dash-card-subtitle">
               Điểm nhấn: Mùa COVID 2020/21 không khán giả khiến lợi thế sân nhà tụt xuống -2.4%
             </p>
@@ -319,10 +341,14 @@ export function HistoricalEdaCharts({
           ) : null}
         </div>
         <div className="dash-card-body">
-          <EChartBase option={edaOption} height={310} ariaLabel="Xu hướng 27 mùa giải EPL" />
+          <EChartBase
+            option={edaOption}
+            height={310}
+            ariaLabel={`Xu hướng ${eda?.total_seasons ?? "nhiều"} mùa giải EPL`}
+          />
         </div>
         <div className="dash-card-footer">
-          <span>* Mùa 2026/27 mới đá 80 trận (đang diễn ra)</span>
+          <span>{edaFooterNote}</span>
           {eda ? (
             <span className="font-mono">
               H {eda.overall_home_pct}% · D {eda.overall_draw_pct}% · A {eda.overall_away_pct}%
@@ -382,7 +408,7 @@ export function HistoricalEdaCharts({
                 value={clubChartTab}
                 onChange={setClubChartTab}
                 options={[
-                  { value: "elo", label: isExpert ? "Elo 27 mùa" : "Sức mạnh 27 mùa" },
+                  { value: "elo", label: isExpert ? `Elo ${clubSeasonsLabel}` : `Sức mạnh ${clubSeasonsLabel}` },
                   { value: "venue", label: "Sân nhà / Khách" },
                   { value: "seasons", label: "So sánh các mùa" },
                 ]}

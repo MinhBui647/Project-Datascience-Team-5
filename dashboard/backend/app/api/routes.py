@@ -1,16 +1,30 @@
 """API v1 endpoints for KHDL Team 5 EPL Forecast Lab."""
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+import os
 
-from ..core.store import DataStore, get_club_meta, get_store
+from fastapi import APIRouter, Depends, HTTPException, Query, Request
+
+from ..core.store import (
+    _REFRESH_LOCK,
+    DataStore,
+    get_club_meta,
+    get_store,
+    is_syncing,
+    reload_store,
+    set_syncing,
+)
 from ..schemas.models import (
     ClubCompareResponse,
     ClubDetailResponse,
     ClubInfo,
+    DataRefreshResponse,
+    DataVersionResponse,
+    DeepEvaluationResponse,
     EdaResponse,
     EvaluationSummaryResponse,
     LeagueOverviewResponse,
+    LeagueTacticalMapResponse,
     MetaResponse,
     NetworkGraphResponse,
     PredictRequest,
@@ -18,7 +32,9 @@ from ..schemas.models import (
     PredictionsPageResponse,
     QaCheckItem,
     QaReportResponse,
+    TacticalMatchupResponse,
 )
+from ..services.deep_evaluation_service import get_deep_evaluation
 from ..services.evaluation_service import get_evaluation_summary, get_predictions
 from ..services.league_service import (
     get_club_detail,
@@ -26,8 +42,10 @@ from ..services.league_service import (
     get_eda_summary,
     get_league_overview,
 )
+from ..services.live_sync_service import get_sync_status, sync_live_matches
 from ..services.network_service import get_network_graph
 from ..services.predictor_service import predict_matchup
+from ..services.tactical_service import get_league_tactical_map, get_tactical_matchup
 
 router = APIRouter()
 
@@ -56,14 +74,6 @@ def healthz() -> dict[str, str]:
 
 @router.get("/meta", response_model=MetaResponse)
 def get_meta(store: DataStore = Depends(get_store)) -> MetaResponse:
-    latest_teams = set(
-        store.matches[store.matches["season"] == store.latest_season]["home_team"].unique()
-    )
-    season_teams: dict[str, list[str]] = {}
-    for s in store.seasons:
-        ts = sorted(store.matches[store.matches["season"] == s]["home_team"].unique().tolist())
-        season_teams[s] = ts
-
     clubs: list[ClubInfo] = []
     for team in store.all_teams:
         meta = get_club_meta(team)
@@ -73,27 +83,138 @@ def get_meta(store: DataStore = Depends(get_store)) -> MetaResponse:
                 team_name=team,
                 short_code=str(meta["short"]),
                 logo_slug=meta["logo_slug"],
-                in_latest_season=team in latest_teams,
+                in_latest_season=team in store.latest_teams,
             )
         )
 
     qa = store.qa_report
     qa_checks, qa_passed, _ = _clean_qa_items(qa)
+    latest_date = str(store.matches["date"].max()) if not store.matches.empty else ""
+    test_seasons = (
+        sorted(store.predictions_test["season"].dropna().unique().tolist())
+        if not store.predictions_test.empty and "season" in store.predictions_test.columns
+        else []
+    )
+    sync_info = get_sync_status()
     return MetaResponse(
         project_name="EPL Forecast Lab · KHDL Nhóm 5",
         seasons=store.seasons,
+        first_season=store.first_season,
         latest_season=store.latest_season,
-        latest_match_date=str(store.matches["date"].max()),
+        latest_match_date=latest_date,
         total_matches=len(store.matches),
+        latest_season_matches=store.latest_season_matches,
         total_seasons=len(store.seasons),
         total_clubs=len(store.all_teams),
-        test_seasons=sorted(store.predictions_test["season"].unique().tolist()),
+        n_test_matches=store.n_test_matches,
+        test_seasons=test_seasons,
         clubs=clubs,
-        season_teams=season_teams,
+        season_teams=store.season_teams,
         qa_passed=qa_passed,
         qa_checks=qa_checks,
         qa_warnings=len(qa.get("warnings", [])),
         model_name=str(store.run_info.get("final_model", "M3 LR 6 + lam_diff")),
+        data_mtime=store.data_mtime,
+        loaded_at=store.loaded_at,
+        data_version=store.version,
+        last_sync_at=str(sync_info.get("last_sync_at", "")),
+        sync_source=str(sync_info.get("sync_source", "")),
+    )
+
+
+@router.get("/data/version", response_model=DataVersionResponse)
+def get_data_version(store: DataStore = Depends(get_store)) -> DataVersionResponse:
+    latest_date = str(store.matches["date"].max()) if not store.matches.empty else ""
+    sync_info = get_sync_status()
+    return DataVersionResponse(
+        data_version=store.version,
+        latest_season=store.latest_season,
+        latest_match_date=latest_date,
+        total_matches=len(store.matches),
+        latest_season_matches=store.latest_season_matches,
+        n_test_matches=store.n_test_matches,
+        data_mtime=store.data_mtime,
+        loaded_at=store.loaded_at,
+        is_syncing=is_syncing(),
+        last_sync_at=str(sync_info.get("last_sync_at", "")),
+        sync_source=str(sync_info.get("sync_source", "")),
+    )
+
+
+@router.post("/data/refresh", response_model=DataRefreshResponse)
+def refresh_data(
+    request: Request,
+    sync_hf: bool = Query(False),
+    live: bool = Query(True),
+) -> DataRefreshResponse:
+    expected_key = os.getenv("REFRESH_API_KEY", "").strip()
+    if sync_hf and expected_key:
+        provided = request.headers.get("X-Refresh-Token", "").strip()
+        if provided != expected_key:
+            raise HTTPException(status_code=403, detail="Thiếu hoặc sai X-Refresh-Token.")
+
+    if not _REFRESH_LOCK.acquire(blocking=False):
+        raise HTTPException(status_code=409, detail="Đang có tiến trình làm mới dữ liệu khác, vui lòng thử lại sau.")
+
+    synced = False
+    sync_failed = False
+    live_res: dict | None = None
+    msg = "Đã nạp lại dữ liệu mới nhất từ thư mục clean/."
+    try:
+        if sync_hf:
+            set_syncing(True)
+            try:
+                from run_pipeline import stage0_sync_clean_from_hf
+
+                stage0_sync_clean_from_hf(force=True)
+                synced = True
+                msg = "Đã đồng bộ clean/ mới nhất từ Hugging Face và nạp lại dữ liệu."
+            except Exception as exc:
+                sync_failed = True
+                msg = f"Không đồng bộ được từ Hugging Face ({type(exc).__name__}); đã nạp lại dữ liệu cục bộ."
+            finally:
+                set_syncing(False)
+
+        if live:
+            set_syncing(True)
+            try:
+                live_res = sync_live_matches(force_rebuild=False)
+                synced = synced or (live_res.get("added_matches", 0) > 0 or live_res.get("updated_matches", 0) > 0)
+            except Exception as exc:
+                sync_failed = True
+                msg = f"Không kéo được dữ liệu trực tuyến ({type(exc).__name__}); đã nạp lại bản cục bộ."
+            finally:
+                set_syncing(False)
+
+        store = reload_store()
+    finally:
+        _REFRESH_LOCK.release()
+
+    latest_date = str(store.matches["date"].max()) if not store.matches.empty else ""
+    sync_info = get_sync_status()
+    if live_res is not None and not sync_failed:
+        added_n = int(live_res.get("added_matches", 0))
+        updated_n = int(live_res.get("updated_matches", 0))
+        if added_n > 0 or updated_n > 0:
+            msg = f"Đã đồng bộ {added_n} trận mới (cập nhật {updated_n} trận) tới ngày {latest_date}."
+        else:
+            msg = f"Dữ liệu đã ở trạng thái mới nhất tới {latest_date} ({store.latest_season_matches} trận mùa {store.latest_season})."
+
+    status = "synced_and_reloaded" if synced else ("sync_failed_local_reloaded" if sync_failed else "reloaded")
+    return DataRefreshResponse(
+        status=status,
+        synced_from_hf=synced,
+        latest_season=store.latest_season,
+        latest_match_date=latest_date,
+        total_matches=len(store.matches),
+        latest_season_matches=store.latest_season_matches,
+        n_test_matches=store.n_test_matches,
+        data_mtime=store.data_mtime,
+        loaded_at=store.loaded_at,
+        data_version=store.version,
+        last_sync_at=str(sync_info.get("last_sync_at", "")),
+        sync_source=str(sync_info.get("sync_source", "")),
+        message=msg,
     )
 
 
@@ -172,6 +293,36 @@ def evaluation_summary(store: DataStore = Depends(get_store)) -> EvaluationSumma
     return get_evaluation_summary(store)
 
 
+@router.get("/evaluation/deep", response_model=DeepEvaluationResponse)
+def evaluation_deep(store: DataStore = Depends(get_store)) -> DeepEvaluationResponse:
+    return get_deep_evaluation(store)
+
+
+@router.get("/tactical/matchup", response_model=TacticalMatchupResponse)
+def tactical_matchup(
+    home_team: str = Query(..., min_length=1),
+    away_team: str = Query(..., min_length=1),
+    season: str | None = Query(None),
+    match_id: str | None = Query(None),
+    store: DataStore = Depends(get_store),
+) -> TacticalMatchupResponse:
+    return get_tactical_matchup(
+        store,
+        home_team=home_team,
+        away_team=away_team,
+        season=season,
+        match_id=match_id,
+    )
+
+
+@router.get("/tactical/league-map", response_model=LeagueTacticalMapResponse)
+def tactical_league_map(
+    season: str | None = Query(None),
+    store: DataStore = Depends(get_store),
+) -> LeagueTacticalMapResponse:
+    return get_league_tactical_map(store, season=season)
+
+
 @router.get("/evaluation/predictions", response_model=PredictionsPageResponse)
 def evaluation_predictions(
     season: str = Query("all"),
@@ -196,7 +347,7 @@ def evaluation_predictions(
 @router.get("/network/graph", response_model=NetworkGraphResponse)
 def network_graph(
     season: str = Query("all"),
-    min_meetings: int = Query(10, ge=1, le=53),
+    min_meetings: int = Query(10, ge=1, le=200),
     store: DataStore = Depends(get_store),
 ) -> NetworkGraphResponse:
     return get_network_graph(store, season=season, min_meetings=min_meetings)

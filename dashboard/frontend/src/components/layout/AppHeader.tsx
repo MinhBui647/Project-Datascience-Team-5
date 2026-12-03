@@ -1,15 +1,18 @@
 "use client";
 
-import type { KeyboardEvent } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   BookOpen,
   Moon,
+  RefreshCw,
   ShieldCheck,
   Sparkles,
   Sun,
   Trophy,
 } from "lucide-react";
+import { forecastApi } from "@/lib/api";
 import { useDashboardStore, type LabTab } from "@/stores/useDashboardStore";
 import type { MetaResponse } from "@/types/forecast";
 
@@ -24,7 +27,26 @@ const TABS: ReadonlyArray<{
   { id: "lab", label: "Độ tin cậy AI & Góc KHDL", shortLabel: "Độ tin cậy AI", icon: ShieldCheck },
 ];
 
-export function AppHeader({ meta }: { meta?: MetaResponse }) {
+export function AppHeader({
+  meta,
+  liveNotice,
+  onDismissLiveNotice,
+  isSyncing = false,
+  lastSyncAt,
+}: {
+  meta?: MetaResponse;
+  liveNotice?: string | null;
+  onDismissLiveNotice?: () => void;
+  isSyncing?: boolean;
+  lastSyncAt?: string;
+}) {
+  const queryClient = useQueryClient();
+  const [refreshing, setRefreshing] = useState(false);
+  const [refreshFeedback, setRefreshFeedback] = useState<{
+    tone: "ok" | "warn" | "err";
+    text: string;
+  } | null>(null);
+  const tabRefs = useRef<Partial<Record<LabTab, HTMLButtonElement | null>>>({});
   const theme = useDashboardStore((s) => s.theme);
   const toggleTheme = useDashboardStore((s) => s.toggleTheme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
@@ -37,8 +59,44 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
   const openStory = useDashboardStore((s) => s.openStory);
   const closeStory = useDashboardStore((s) => s.closeStory);
 
-  const seasons = meta?.seasons ?? ["2026/27", "2025/26", "2024/25"];
+  const seasons = meta?.seasons ?? (season ? [season] : []);
   const showSeasonSelect = activeTab === "predict" || activeTab === "overview";
+
+  useEffect(() => {
+    if (!refreshFeedback) return;
+    const t = window.setTimeout(() => setRefreshFeedback(null), 5000);
+    return () => window.clearTimeout(t);
+  }, [refreshFeedback]);
+
+  const handleRefreshData = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    setRefreshFeedback(null);
+    try {
+      const res = await forecastApi.refreshData(false, true);
+      await queryClient.invalidateQueries();
+      if (res.status === "sync_failed_local_reloaded") {
+        setRefreshFeedback({
+          tone: "warn",
+          text: res.message || `Không kéo được dữ liệu trực tuyến, đã nạp bản cục bộ (${res.latest_match_date}).`,
+        });
+      } else {
+        setRefreshFeedback({
+          tone: "ok",
+          text:
+            res.message ||
+            `Đã nạp dữ liệu tới ${res.latest_match_date} (${res.latest_season_matches} trận mùa mới nhất).`,
+        });
+      }
+    } catch (err) {
+      setRefreshFeedback({
+        tone: "err",
+        text: err instanceof Error ? err.message : "Làm mới dữ liệu thất bại.",
+      });
+    } finally {
+      setRefreshing(false);
+    }
+  };
 
   const handleTabKeyDown = (e: KeyboardEvent<HTMLButtonElement>, idx: number) => {
     let nextIdx: number | null = null;
@@ -49,7 +107,10 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
     if (nextIdx !== null) {
       e.preventDefault();
       const target = TABS[nextIdx];
-      if (target) setActiveTab(target.id);
+      if (target) {
+        setActiveTab(target.id);
+        tabRefs.current[target.id]?.focus();
+      }
     }
   };
 
@@ -79,6 +140,9 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
             return (
               <button
                 key={tab.id}
+                ref={(el) => {
+                  tabRefs.current[tab.id] = el;
+                }}
                 id={`tab-${tab.id}`}
                 type="button"
                 role="tab"
@@ -102,7 +166,7 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
               <span className="text-ink-muted hidden md:inline leading-none">Mùa</span>
               <select
                 aria-label="Chọn mùa giải"
-                value={seasons.includes(season) ? season : seasons[0]}
+                value={seasons.includes(season) ? season : (seasons[0] ?? "")}
                 onChange={(e) => setSeason(e.target.value)}
                 className="h-full bg-transparent font-mono font-semibold text-ink outline-none cursor-pointer leading-none"
               >
@@ -115,9 +179,30 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
             </label>
           ) : (
             <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-[11.5px] font-mono text-ink-muted leading-none">
-              27 mùa · 840 Test
+              {meta
+                ? `${meta.total_seasons} mùa · ${(meta.n_test_matches ?? 0).toLocaleString()} Test`
+                : "Đang tải..."}
             </span>
           )}
+
+          {/* Refresh Data Button */}
+          <button
+            type="button"
+            onClick={() => void handleRefreshData()}
+            disabled={refreshing || isSyncing}
+            title={
+              meta
+                ? `Tự động đồng bộ trực tuyến & kiểm tra mỗi 30s · Trận mới nhất: ${meta.latest_match_date}${lastSyncAt ? ` · Kiểm tra lúc: ${lastSyncAt}` : meta.data_mtime ? ` · cập nhật: ${meta.data_mtime}` : ""}`
+                : "Nạp lại dữ liệu mới nhất"
+            }
+            aria-label="Làm mới dữ liệu"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium leading-none text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer transition-colors"
+          >
+            <RefreshCw size={13} className={refreshing || isSyncing ? "animate-spin text-positive-ink" : ""} />
+            <span className="hidden xl:inline">
+              {refreshing || isSyncing ? "Đang nạp" : "Làm mới"}
+            </span>
+          </button>
 
           {/* Dual Audience Toggle */}
           <button
@@ -167,6 +252,31 @@ export function AppHeader({ meta }: { meta?: MetaResponse }) {
           </button>
         </div>
       </div>
+      {refreshFeedback || liveNotice ? (
+        <div
+          role="status"
+          aria-live="polite"
+          className={`border-t px-4 sm:px-8 py-1.5 text-xs flex items-center justify-between gap-3 ${
+            refreshFeedback?.tone === "err"
+              ? "border-negative-border bg-negative-bg/80 text-negative-ink"
+              : refreshFeedback?.tone === "warn"
+                ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                : "border-positive-border bg-positive-bg/70 text-positive-ink"
+          }`}
+        >
+          <span>{refreshFeedback?.text ?? liveNotice}</span>
+          <button
+            type="button"
+            onClick={() => {
+              setRefreshFeedback(null);
+              onDismissLiveNotice?.();
+            }}
+            className="underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
+          >
+            Đóng
+          </button>
+        </div>
+      ) : null}
     </header>
   );
 }

@@ -290,6 +290,7 @@ export function ClubNetworkGraph({
   edges,
   minMeetings,
   onChangeMinMeetings,
+  totalSeasons,
   theme,
   audienceMode,
   onInspectClubHistory,
@@ -298,6 +299,7 @@ export function ClubNetworkGraph({
   edges: NetworkEdge[];
   minMeetings: number;
   onChangeMinMeetings: (v: number) => void;
+  totalSeasons?: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
   onInspectClubHistory: (team: string) => void;
@@ -393,7 +395,7 @@ export function ClubNetworkGraph({
     const h = stageSize.height;
     if (w <= 0 || h <= 0) return;
 
-    const dpr = typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1;
+    const dpr = Math.max(typeof window !== "undefined" ? window.devicePixelRatio || 1 : 1, 2);
     const targetW = Math.round(w * dpr);
     const targetH = Math.round(h * dpr);
     if (canvas.width !== targetW || canvas.height !== targetH) {
@@ -402,6 +404,8 @@ export function ClubNetworkGraph({
     }
 
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = "high";
     ctx.clearRect(0, 0, w, h);
 
     const posMap = animMapRef.current;
@@ -819,6 +823,12 @@ export function ClubNetworkGraph({
     return bestId;
   }, []);
 
+  const observedMaxMeetings = useMemo(
+    () => (edges.length > 0 ? Math.max(...edges.map((e) => e.meetings)) : 52),
+    [edges],
+  );
+  const maxMeetingsBound = Math.max(46, Math.min(200, Math.ceil(observedMaxMeetings / 2) * 2));
+
   const hiddenCount = nodes.length - activeNodes.length;
   const shownEdgesCount =
     layout === "focus"
@@ -840,8 +850,8 @@ export function ClubNetworkGraph({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? "Đồ thị đối đầu 46 CLB (Louvain & PageRank)"
-                : "Mạng lưới đối đầu 46 CLB (27 mùa)"}
+                ? `Đồ thị đối đầu ${nodes.length} CLB (Louvain & PageRank)`
+                : `Mạng lưới đối đầu ${nodes.length} CLB (${totalSeasons ? `${totalSeasons} mùa` : "nhiều mùa"})`}
             </span>
             <TermHelp term="network" />
           </h3>
@@ -871,9 +881,9 @@ export function ClubNetworkGraph({
             <input
               type="range"
               min={2}
-              max={46}
+              max={maxMeetingsBound}
               step={2}
-              value={minMeetings}
+              value={Math.min(minMeetings, maxMeetingsBound)}
               onChange={(e) => onChangeMinMeetings(Number(e.target.value))}
               className="lab-range w-20"
             />
@@ -994,7 +1004,7 @@ export function ClubNetworkGraph({
                 onClick={() => onInspectClubHistory(selectedNode.team)}
                 className="inline-flex items-center gap-1 rounded-md border border-positive-border bg-positive-bg px-2.5 py-1 text-[11px] font-sans font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
               >
-                Xem lịch sử 27 mùa <ArrowUpRight size={11} />
+                Xem lịch sử {totalSeasons ? `${totalSeasons} mùa` : "nhiều mùa"} <ArrowUpRight size={11} />
               </button>
             </div>
           </div>

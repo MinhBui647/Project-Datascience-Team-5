@@ -85,7 +85,7 @@ def stage0_sync_clean_from_hf(force: bool = False) -> None:
     if force or missing:
         print(f"[*] Đang tải thư mục clean/ từ Hugging Face ({HF_REPO})...")
         api_url = f"https://huggingface.co/api/datasets/{HF_REPO}/tree/main/clean"
-        with urllib.request.urlopen(api_url) as req:
+        with urllib.request.urlopen(api_url, timeout=20) as req:
             files = json.loads(req.read().decode("utf-8"))
         for f in files:
             if f.get("type") == "file":
@@ -93,8 +93,16 @@ def stage0_sync_clean_from_hf(force: bool = False) -> None:
                 dl_url = f"https://huggingface.co/datasets/{HF_REPO}/resolve/main/{rel_path}"
                 dest = ROOT / rel_path
                 dest.parent.mkdir(parents=True, exist_ok=True)
+                tmp_dest = dest.with_name(dest.name + ".tmp")
                 print(f"    -> Tải {rel_path} ({f.get('size', 0):,} bytes)")
-                urllib.request.urlretrieve(dl_url, dest)
+                try:
+                    with urllib.request.urlopen(dl_url, timeout=30) as resp, open(tmp_dest, "wb") as out_f:
+                        shutil.copyfileobj(resp, out_f)
+                    os.replace(tmp_dest, dest)
+                except Exception:
+                    if tmp_dest.exists():
+                        tmp_dest.unlink(missing_ok=True)
+                    raise
     else:
         print("[+] Dữ liệu trong clean/ đã đầy đủ.")
 
@@ -102,7 +110,10 @@ def stage0_sync_clean_from_hf(force: bool = False) -> None:
     count = 0
     for item in CLEAN_DIR.glob("*"):
         if item.is_file():
-            shutil.copy2(item, DATA_CLEAN_DIR / item.name)
+            target = DATA_CLEAN_DIR / item.name
+            tmp_target = target.with_name(target.name + ".tmp")
+            shutil.copy2(item, tmp_target)
+            os.replace(tmp_target, target)
             count += 1
     print(f"[+] Đã đồng bộ 1-1 giữa clean/ và data/clean/ ({count} files).")
 

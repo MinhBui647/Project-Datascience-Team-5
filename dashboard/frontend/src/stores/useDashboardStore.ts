@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type LabTab = "predict" | "overview" | "lab";
-export type LabSubTab = "performance" | "network";
+export type LabSubTab = "performance" | "diagnostics" | "network";
 export type AudienceMode = "general" | "expert";
 export type ThemeMode = "dark" | "light";
 export type StoryId = "title_clash" | "big_upset" | "covid_shock";
@@ -109,7 +109,7 @@ export const useDashboardStore = create<DashboardState>()(
       audienceMode: "general",
       activeTab: "predict",
       labSubTab: "performance",
-      season: "2026/27",
+      season: "",
       selectedClub: "Arsenal",
       homeTeam: "Arsenal",
       awayTeam: "Manchester City",
@@ -162,7 +162,12 @@ export const useDashboardStore = create<DashboardState>()(
           storyId: id ?? s.storyId,
           storyStep: 0,
         })),
-      closeStory: () => set({ storyOpen: false }),
+      closeStory: () =>
+        set({
+          storyOpen: false,
+          whatIfOpen: false,
+          whatIf: ZERO_WHAT_IF,
+        }),
       setStoryContext: (patch) => set((s) => ({ ...s, ...patch })),
 
       predictWithClub: (team, opponent, season) =>

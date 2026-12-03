@@ -35,41 +35,74 @@ def _club_info(team_name: str, latest_teams: set[str]) -> ClubInfo:
     )
 
 
+def _elo_multiplier(goal_diff: int) -> float:
+    gd = abs(goal_diff)
+    return 1.0 if gd <= 1 else (1.5 if gd == 2 else (11.0 + gd) / 8.0)
+
+
+def _post_match_elo(last_mf: pd.Series, team: str, target_season: str) -> float | None:
+    """Update pre-match Elo from last_mf by one played match (matches features.py:165-167)."""
+    is_home_mf = str(last_mf["home_team"]) == team
+    rh = clean_float(last_mf.get("home_elo"))
+    ra = clean_float(last_mf.get("away_elo"))
+    own_pre = rh if is_home_mf else ra
+    if own_pre is None:
+        return None
+    hg = clean_float(last_mf.get("home_goals"))
+    ag = clean_float(last_mf.get("away_goals"))
+    elo_val = own_pre
+    if rh is not None and ra is not None and hg is not None and ag is not None:
+        surprise = (1.0 if hg > ag else (0.5 if hg == ag else 0.0)) - 1.0 / (
+            1.0 + 10.0 ** ((ra - rh - 65.0) / 400.0)
+        )
+        delta = 20.0 * _elo_multiplier(int(hg - ag)) * surprise
+        elo_val = (rh + delta) if is_home_mf else (ra - delta)
+    if str(last_mf.get("season", "")) != target_season:
+        elo_val = 1500.0 + 0.8 * (elo_val - 1500.0)
+    return elo_val
+
+
 def _season_standings_map(matches_season: pd.DataFrame) -> dict[str, dict[str, float]]:
     """Compute current season table stats (played, pts, gd, gf, ppg, position)."""
-    table: dict[str, dict[str, float]] = {}
+    table: dict[str, dict[str, float | str]] = {}
     for row in matches_season.itertuples():
         ht, at = str(row.home_team), str(row.away_team)
+        hid = str(getattr(row, "home_club_id", ht))
+        aid = str(getattr(row, "away_club_id", at))
         hg, ag = int(row.home_goals), int(row.away_goals)
-        for t in (ht, at):
+        for t, cid in ((ht, hid), (at, aid)):
             if t not in table:
-                table[t] = {"played": 0.0, "pts": 0.0, "gd": 0.0, "gf": 0.0}
-        table[ht]["played"] += 1
-        table[at]["played"] += 1
-        table[ht]["gf"] += hg
-        table[at]["gf"] += ag
-        table[ht]["gd"] += hg - ag
-        table[at]["gd"] += ag - hg
+                table[t] = {"club_id": cid, "played": 0.0, "pts": 0.0, "gd": 0.0, "gf": 0.0}
+        table[ht]["played"] = float(table[ht]["played"]) + 1
+        table[at]["played"] = float(table[at]["played"]) + 1
+        table[ht]["gf"] = float(table[ht]["gf"]) + hg
+        table[at]["gf"] = float(table[at]["gf"]) + ag
+        table[ht]["gd"] = float(table[ht]["gd"]) + (hg - ag)
+        table[at]["gd"] = float(table[at]["gd"]) + (ag - hg)
         if hg > ag:
-            table[ht]["pts"] += 3
+            table[ht]["pts"] = float(table[ht]["pts"]) + 3
         elif hg == ag:
-            table[ht]["pts"] += 1
-            table[at]["pts"] += 1
+            table[ht]["pts"] = float(table[ht]["pts"]) + 1
+            table[at]["pts"] = float(table[at]["pts"]) + 1
         else:
-            table[at]["pts"] += 3
+            table[at]["pts"] = float(table[at]["pts"]) + 3
 
     ranked = sorted(
         table.items(),
-        key=lambda kv: (kv[1]["pts"], kv[1]["gd"], kv[1]["gf"]),
-        reverse=True,
+        key=lambda kv: (
+            -float(kv[1]["pts"]),
+            -float(kv[1]["gd"]),
+            -float(kv[1]["gf"]),
+            str(kv[1]["club_id"]),
+        ),
     )
     out: dict[str, dict[str, float]] = {}
     for idx, (team, st) in enumerate(ranked, start=1):
-        played = max(st["played"], 1.0)
+        played = max(float(st["played"]), 1.0)
         out[team] = {
             "position": float(idx),
-            "played": st["played"],
-            "ppg": st["pts"] / played,
+            "played": float(st["played"]),
+            "ppg": float(st["pts"]) / played,
         }
     return out
 
@@ -79,18 +112,21 @@ def _team_snapshot(
     team: str,
     season: str,
     standings_map: dict[str, dict[str, float]],
+    cutoff_date: str,
 ) -> dict[str, float | None]:
-    """Build current snapshot of a team at end of `season` (fallback to all-time latest)."""
-    m_season = store.matches[store.matches["season"] == season]
-    m_team = m_season[(m_season["home_team"] == team) | (m_season["away_team"] == team)]
-    if m_team.empty:
-        m_team = store.matches[(store.matches["home_team"] == team) | (store.matches["away_team"] == team)]
+    """Build post-match snapshot of a team strictly at `date <= cutoff_date` (cross-season rolling 5)."""
+    m_upto = store.matches[store.matches["date"] <= cutoff_date]
+    m_team = m_upto[(m_upto["home_team"] == team) | (m_upto["away_team"] == team)]
 
-    # Overall rolling last 5 matches (mean per match, matching master_features.csv scale)
+    # Overall rolling last 5 matches across seasons (matches features.py:48-57)
     last5 = m_team.tail(5)
     pts_list: list[float] = []
     gf_list: list[float] = []
     ga_list: list[float] = []
+    xg_list: list[float] = []
+    xga_list: list[float] = []
+    has_xg_cols = {"home_xg", "away_xg"}.issubset(last5.columns)
+
     for row in last5.itertuples():
         is_home = str(row.home_team) == team
         gf = float(row.home_goals if is_home else row.away_goals)
@@ -98,36 +134,38 @@ def _team_snapshot(
         gf_list.append(gf)
         ga_list.append(ga)
         pts_list.append(3.0 if gf > ga else (1.0 if gf == ga else 0.0))
+        if has_xg_cols:
+            xg_v = clean_float(row.home_xg if is_home else row.away_xg)
+            xga_v = clean_float(row.away_xg if is_home else row.home_xg)
+            if xg_v is not None:
+                xg_list.append(xg_v)
+            if xga_v is not None:
+                xga_list.append(xga_v)
 
-    # Venue-specific last 5 matches
+    # Venue-specific last 5 matches across seasons
     home_last5 = m_team[m_team["home_team"] == team].tail(5)
     home_gf_list = [float(r.home_goals) for r in home_last5.itertuples()]
     away_last5 = m_team[m_team["away_team"] == team].tail(5)
     away_ga_list = [float(r.home_goals) for r in away_last5.itertuples()]
 
-    # Latest pre-match Elo & xG5/xGA5 from master_features.csv
-    mf_season = store.master_features[store.master_features["season"] == season]
-    mf_team = mf_season[(mf_season["home_team"] == team) | (mf_season["away_team"] == team)]
-    if mf_team.empty:
-        mf_team = store.master_features[
-            (store.master_features["home_team"] == team) | (store.master_features["away_team"] == team)
-        ]
+    # Latest post-match Elo up to cutoff_date
+    mf_upto = store.master_features[store.master_features["date"] <= cutoff_date]
+    mf_team = mf_upto[(mf_upto["home_team"] == team) | (mf_upto["away_team"] == team)]
 
     elo = 1500.0
-    xg5: float | None = None
-    xga5: float | None = None
+    xg5: float | None = float(np.mean(xg_list)) if xg_list else None
+    xga5: float | None = float(np.mean(xga_list)) if xga_list else None
     if not mf_team.empty:
         last_mf = mf_team.iloc[-1]
-        is_home_mf = str(last_mf["home_team"]) == team
-        elo_val = clean_float(last_mf["home_elo"] if is_home_mf else last_mf["away_elo"])
-        if elo_val is not None:
-            elo = elo_val
-        xg_val = clean_float(last_mf["home_xg5"] if is_home_mf else last_mf["away_xg5"])
-        xga_val = clean_float(last_mf["home_xga5"] if is_home_mf else last_mf["away_xga5"])
-        if xg_val is not None:
-            xg5 = xg_val
-        if xga_val is not None:
-            xga5 = xga_val
+        post_elo = _post_match_elo(last_mf, team, season)
+        if post_elo is not None:
+            elo = post_elo
+        if xg5 is None:
+            is_home_mf = str(last_mf["home_team"]) == team
+            xg5 = clean_float(last_mf["home_xg5"] if is_home_mf else last_mf["away_xg5"])
+        if xga5 is None:
+            is_home_mf = str(last_mf["home_team"]) == team
+            xga5 = clean_float(last_mf["home_xga5"] if is_home_mf else last_mf["away_xga5"])
 
     st = standings_map.get(team, {"position": 10.0, "played": float(len(m_team)), "ppg": 1.3})
 
@@ -175,20 +213,20 @@ def _find_pre_match_row(
     return None, requested_season
 
 
-def _resolve_val(
-    mf_row: pd.Series | None,
-    mf_col: str,
-    snap: dict[str, float | None],
-    snap_key: str,
-    default: float,
-) -> float:
-    """Resolve feature value from pre-match row if valid, else fall back to team snapshot."""
-    if mf_row is not None:
-        v = clean_float(mf_row.get(mf_col))
-        if v is not None:
-            return v
-    sv = snap.get(snap_key)
-    return float(sv) if sv is not None else default
+def _mf_float(mf_row: pd.Series, col: str) -> float | None:
+    return clean_float(mf_row.get(col))
+
+
+def _apply_delta(base_val: float | None, delta: float, min_val: float | None = None, neutral: float = 1.3) -> float | None:
+    if abs(delta) <= 1e-9:
+        return base_val
+    start = base_val if base_val is not None else neutral
+    out = start + delta
+    return max(min_val, out) if min_val is not None else out
+
+
+def _diff_opt(a: float | None, b: float | None) -> float | None:
+    return (a - b) if (a is not None and b is not None) else None
 
 
 def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
@@ -202,23 +240,19 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
     requested_season = req.season if req.season and req.season in store.seasons else store.latest_season
     mf_row, season = _find_pre_match_row(store, req, requested_season)
 
+    # Check upcoming official fixtures when evaluating latest_season without match_id
+    is_upcoming_fixture = False
+    if mf_row is None and season == store.latest_season and not store.upcoming_features.empty:
+        up = store.upcoming_features[
+            (store.upcoming_features["season"] == season)
+            & (store.upcoming_features["home_team"] == req.home_team)
+            & (store.upcoming_features["away_team"] == req.away_team)
+        ]
+        if not up.empty:
+            mf_row = up.iloc[0]
+            is_upcoming_fixture = True
+
     m_season = store.matches[store.matches["season"] == season]
-    standings_map = _season_standings_map(m_season)
-
-    h_snap = _team_snapshot(store, req.home_team, season, standings_map)
-    a_snap = _team_snapshot(store, req.away_team, season, standings_map)
-
-    if mf_row is not None:
-        prediction_mode = "pre_match_replay"
-        snapshot_date: str | None = str(mf_row["date"])
-    else:
-        prediction_mode = "season_latest"
-        snapshot_date = (
-            str(m_season["date"].max())
-            if not m_season.empty
-            else str(store.matches["date"].max())
-        )
-
     what_if_active = any(
         abs(v) > 1e-9
         for v in (
@@ -231,68 +265,187 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         )
     )
 
-    home_elo = _resolve_val(mf_row, "home_elo", h_snap, "elo", 1500.0) + req.elo_delta_home
-    away_elo = _resolve_val(mf_row, "away_elo", a_snap, "elo", 1500.0) + req.elo_delta_away
-    home_xg5 = max(0.1, _resolve_val(mf_row, "home_xg5", h_snap, "xg5", 1.3) + req.xg_delta_home)
-    away_xg5 = max(0.1, _resolve_val(mf_row, "away_xg5", a_snap, "xg5", 1.3) + req.xg_delta_away)
-    home_xga5 = _resolve_val(mf_row, "home_xga5", h_snap, "xga5", 1.3)
-    away_xga5 = _resolve_val(mf_row, "away_xga5", a_snap, "xga5", 1.3)
+    if mf_row is not None:
+        prediction_mode = "season_latest" if is_upcoming_fixture else "pre_match_replay"
+        snapshot_date: str | None = (
+            str(mf_row["date"]) if pd.notna(mf_row.get("date")) else None
+        )
 
-    home_pos = _resolve_val(mf_row, "home_position", h_snap, "position", 10.0)
-    away_pos = _resolve_val(mf_row, "away_position", a_snap, "position", 10.0)
-    home_ppg = _resolve_val(mf_row, "home_ppg", h_snap, "ppg", 1.3)
-    away_ppg = _resolve_val(mf_row, "away_ppg", a_snap, "ppg", 1.3)
-    home_pts5 = _resolve_val(mf_row, "home_points5", h_snap, "points5", 1.2)
-    away_pts5 = _resolve_val(mf_row, "away_points5", a_snap, "points5", 1.2)
+        # Strict pre-match values from mf_row (keep NaN for missing GW1/pre-2014 features -> imputer handles identically)
+        home_elo = _apply_delta(_mf_float(mf_row, "home_elo"), req.elo_delta_home, neutral=1500.0)
+        away_elo = _apply_delta(_mf_float(mf_row, "away_elo"), req.elo_delta_away, neutral=1500.0)
+        elo_diff_base = _mf_float(mf_row, "elo_diff")
+        elo_diff = (
+            (elo_diff_base + (req.elo_delta_home - req.elo_delta_away))
+            if elo_diff_base is not None
+            else _diff_opt(home_elo, away_elo)
+        )
 
-    home_gf5_base = _resolve_val(mf_row, "home_goals_for5", h_snap, "goals_for5", 1.3)
-    away_gf5_base = _resolve_val(mf_row, "away_goals_for5", a_snap, "goals_for5", 1.3)
-    home_home_gf5_base = _resolve_val(
-        mf_row, "home_home_goals_for5", h_snap, "home_goals_for5", home_gf5_base
-    )
+        home_xg5 = _apply_delta(_mf_float(mf_row, "home_xg5"), req.xg_delta_home, min_val=0.0, neutral=1.3)
+        away_xg5 = _apply_delta(_mf_float(mf_row, "away_xg5"), req.xg_delta_away, min_val=0.0, neutral=1.3)
+        diff_xg5_base = _mf_float(mf_row, "diff_xg5")
+        diff_xg5 = (
+            (diff_xg5_base + (req.xg_delta_home - req.xg_delta_away))
+            if diff_xg5_base is not None
+            else _diff_opt(home_xg5, away_xg5)
+        )
+        diff_xga5 = _mf_float(mf_row, "diff_xga5")
 
-    home_gf5 = max(0.1, home_gf5_base + req.goals_delta_home)
-    away_gf5 = max(0.1, away_gf5_base + req.goals_delta_away)
-    home_home_gf5 = max(0.1, home_home_gf5_base + req.goals_delta_home)
+        home_pos = _mf_float(mf_row, "home_position")
+        away_pos = _mf_float(mf_row, "away_position")
+        position_diff = _mf_float(mf_row, "position_diff")
+        if position_diff is None:
+            position_diff = _diff_opt(home_pos, away_pos)
 
-    home_ga5 = _resolve_val(mf_row, "home_goals_against5", h_snap, "goals_against5", 1.3)
-    away_ga5 = _resolve_val(mf_row, "away_goals_against5", a_snap, "goals_against5", 1.3)
-    away_away_ga5 = _resolve_val(
-        mf_row, "away_away_goals_against5", a_snap, "away_goals_against5", away_ga5
-    )
+        home_ppg = _mf_float(mf_row, "home_ppg")
+        away_ppg = _mf_float(mf_row, "away_ppg")
+        diff_ppg = _mf_float(mf_row, "diff_ppg")
+        if diff_ppg is None:
+            diff_ppg = _diff_opt(home_ppg, away_ppg)
 
-    row_dict = {
-        "elo_diff": home_elo - away_elo,
-        "position_diff": home_pos - away_pos,
-        "diff_points5": home_pts5 - away_pts5,
-        "diff_goals_for5": home_gf5 - away_gf5,
-        "diff_goals_against5": home_ga5 - away_ga5,
-        "diff_ppg": home_ppg - away_ppg,
-        "home_goals_for5": home_gf5,
-        "home_goals_against5": home_ga5,
-        "away_goals_for5": away_gf5,
-        "away_goals_against5": away_ga5,
-        "home_home_goals_for5": home_home_gf5,
-        "away_away_goals_against5": away_away_ga5,
-        "diff_xg5": home_xg5 - away_xg5,
-        "diff_xga5": home_xga5 - away_xga5,
-    }
+        home_pts5 = _mf_float(mf_row, "home_points5")
+        away_pts5 = _mf_float(mf_row, "away_points5")
+        diff_points5 = _mf_float(mf_row, "diff_points5")
+        if diff_points5 is None:
+            diff_points5 = _diff_opt(home_pts5, away_pts5)
+
+        home_gf5 = _apply_delta(_mf_float(mf_row, "home_goals_for5"), req.goals_delta_home, min_val=0.0, neutral=1.3)
+        away_gf5 = _apply_delta(_mf_float(mf_row, "away_goals_for5"), req.goals_delta_away, min_val=0.0, neutral=1.3)
+        diff_gf5_base = _mf_float(mf_row, "diff_goals_for5")
+        diff_goals_for5 = (
+            (diff_gf5_base + (req.goals_delta_home - req.goals_delta_away))
+            if diff_gf5_base is not None
+            else _diff_opt(home_gf5, away_gf5)
+        )
+        home_home_gf5 = _apply_delta(
+            _mf_float(mf_row, "home_home_goals_for5"), req.goals_delta_home, min_val=0.0, neutral=1.4
+        )
+
+        home_ga5 = _mf_float(mf_row, "home_goals_against5")
+        away_ga5 = _mf_float(mf_row, "away_goals_against5")
+        diff_ga5 = _mf_float(mf_row, "diff_goals_against5")
+        if diff_ga5 is None:
+            diff_ga5 = _diff_opt(home_ga5, away_ga5)
+        away_away_ga5 = _mf_float(mf_row, "away_away_goals_against5")
+
+        row_dict: dict[str, Any] = {}
+        for col in mf_row.index:
+            val = mf_row[col]
+            if isinstance(val, (int, float, np.integer, np.floating)) or pd.isna(val):
+                row_dict[str(col)] = np.nan if pd.isna(val) else float(val)
+        row_dict.update(
+            {
+                "elo_diff": np.nan if elo_diff is None else float(elo_diff),
+                "position_diff": np.nan if position_diff is None else float(position_diff),
+                "diff_points5": np.nan if diff_points5 is None else float(diff_points5),
+                "diff_goals_for5": np.nan if diff_goals_for5 is None else float(diff_goals_for5),
+                "diff_goals_against5": np.nan if diff_ga5 is None else float(diff_ga5),
+                "diff_ppg": np.nan if diff_ppg is None else float(diff_ppg),
+                "home_goals_for5": np.nan if home_gf5 is None else float(home_gf5),
+                "home_goals_against5": np.nan if home_ga5 is None else float(home_ga5),
+                "away_goals_for5": np.nan if away_gf5 is None else float(away_gf5),
+                "away_goals_against5": np.nan if away_ga5 is None else float(away_ga5),
+                "home_home_goals_for5": np.nan if home_home_gf5 is None else float(home_home_gf5),
+                "away_away_goals_against5": np.nan if away_away_ga5 is None else float(away_away_ga5),
+                "diff_xg5": np.nan if diff_xg5 is None else float(diff_xg5),
+                "diff_xga5": np.nan if diff_xga5 is None else float(diff_xga5),
+            }
+        )
+    else:
+        prediction_mode = "season_latest"
+        snapshot_date = (
+            str(m_season["date"].max())
+            if not m_season.empty
+            else str(store.matches["date"].max())
+        )
+        m_season_upto = m_season[m_season["date"] <= snapshot_date]
+        standings_map = _season_standings_map(m_season_upto)
+        h_snap = _team_snapshot(store, req.home_team, season, standings_map, snapshot_date)
+        a_snap = _team_snapshot(store, req.away_team, season, standings_map, snapshot_date)
+
+        home_elo = (h_snap["elo"] or 1500.0) + req.elo_delta_home
+        away_elo = (a_snap["elo"] or 1500.0) + req.elo_delta_away
+        elo_diff = home_elo - away_elo
+
+        home_xg5 = max(0.0, (h_snap["xg5"] or 1.3) + req.xg_delta_home)
+        away_xg5 = max(0.0, (a_snap["xg5"] or 1.3) + req.xg_delta_away)
+        diff_xg5 = home_xg5 - away_xg5
+        diff_xga5 = (h_snap["xga5"] or 1.3) - (a_snap["xga5"] or 1.3)
+
+        home_pos = h_snap["position"] or 10.0
+        away_pos = a_snap["position"] or 10.0
+        position_diff = home_pos - away_pos
+
+        home_ppg = h_snap["ppg"] or 1.3
+        away_ppg = a_snap["ppg"] or 1.3
+        diff_ppg = home_ppg - away_ppg
+
+        home_pts5 = h_snap["points5"] or 1.2
+        away_pts5 = a_snap["points5"] or 1.2
+        diff_points5 = home_pts5 - away_pts5
+
+        home_gf5 = max(0.0, (h_snap["goals_for5"] or 1.3) + req.goals_delta_home)
+        away_gf5 = max(0.0, (a_snap["goals_for5"] or 1.3) + req.goals_delta_away)
+        diff_goals_for5 = home_gf5 - away_gf5
+        home_home_gf5 = max(0.0, (h_snap["home_goals_for5"] or 1.4) + req.goals_delta_home)
+
+        home_ga5 = h_snap["goals_against5"] or 1.3
+        away_ga5 = a_snap["goals_against5"] or 1.3
+        diff_ga5 = home_ga5 - away_ga5
+        away_away_ga5 = a_snap["away_goals_against5"] or 1.4
+
+        row_dict = {
+            "elo_diff": elo_diff,
+            "position_diff": position_diff,
+            "diff_points5": diff_points5,
+            "diff_goals_for5": diff_goals_for5,
+            "diff_goals_against5": diff_ga5,
+            "diff_ppg": diff_ppg,
+            "home_goals_for5": home_gf5,
+            "home_goals_against5": home_ga5,
+            "away_goals_for5": away_gf5,
+            "away_goals_against5": away_ga5,
+            "home_home_goals_for5": home_home_gf5,
+            "away_away_goals_against5": away_away_ga5,
+            "diff_xg5": diff_xg5,
+            "diff_xga5": diff_xga5,
+        }
+
     row_df = pd.DataFrame([row_dict])
 
     bundle = store.model_bundle
     poi_feats = list(bundle["poi_feats"])
-    lr_feats = list(bundle["final_spec"]["feats"])
+    final_spec = bundle.get("final_spec", {})
+    final_kind = final_spec.get("kind", "lr")
     rho = float(bundle["rho"])
+    w_blend = float(bundle.get("blend_weight", 0.25))
 
     lam_h_arr, lam_a_arr = predict_lams(bundle["poisson_models"], row_df, poi_feats)
     lam_h = float(lam_h_arr[0])
     lam_a = float(lam_a_arr[0])
+    row_df["lam_h"] = lam_h
+    row_df["lam_a"] = lam_a
     row_df["lam_diff"] = lam_h - lam_a
 
-    p_lr = proba_HDA(bundle["final_model"], row_df[lr_feats])[0]
     mat = score_matrix(lam_h_arr, lam_a_arr, rho)[0]
     p_dc = matrix_to_hda(mat[None, ...])[0]
-    p_blend = 0.25 * p_lr + 0.75 * p_dc
+
+    if final_kind in ("lr", "hgb"):
+        feats = list(getattr(bundle["final_model"], "feature_names_in_", final_spec["feats"]))
+        p_primary = proba_HDA(bundle["final_model"], row_df[feats])[0]
+        p_lr = p_primary
+    elif final_kind == "dc":
+        p_primary = p_dc
+        p_lr = p_dc
+    elif final_kind == "blend":
+        a_feats = list(getattr(bundle["final_model"], "feature_names_in_", final_spec["a"]["feats"]))
+        p_lr = proba_HDA(bundle["final_model"], row_df[a_feats])[0]
+        p_primary = w_blend * p_lr + (1.0 - w_blend) * p_dc
+    else:
+        p_primary = p_dc
+        p_lr = p_dc
+
+    p_blend = w_blend * p_lr + (1.0 - w_blend) * p_dc
 
     def _to_row(code: str, label: str, probs: np.ndarray) -> ModelProbRow:
         ph, pd_, pa = float(probs[0]), float(probs[1]), float(probs[2])
@@ -306,9 +459,9 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
             predicted_result=RESULT_ORDER[best_idx],
         )
 
-    m3_row = _to_row("M3", "M3 · LR 6 + lam_diff (Mô hình chính)", p_lr)
+    m3_row = _to_row("M3", f"{bundle.get('final_name', 'M3 · LR 6 + lam_diff')} (Mô hình chính)", p_primary)
     m4_row = _to_row("M4", "M4 · Dixon–Coles (Ma trận tỷ số)", p_dc)
-    m7_row = _to_row("M7", "M7 · Blend (0.25 LR + 0.75 DC)", p_blend)
+    m7_row = _to_row("M7", f"M7 · Blend ({w_blend:.2f} LR + {1.0 - w_blend:.2f} DC)", p_blend)
 
     # 7x7 score matrix for heatmap (goals 0..6)
     mat_7 = [[round(float(mat[i, j]), 5) for j in range(7)] for i in range(7)]
@@ -335,68 +488,68 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
     home_cs = float(mat[:, 0].sum())
     away_cs = float(mat[0, :].sum())
 
-    # Feature comparison list
+    # Feature comparison list (handle None cleanly when pre-match features are missing)
     feature_comparison = [
         FeatureComparisonItem(
             key="elo",
             label="Điểm sức mạnh Elo",
-            home_value=round(home_elo, 1),
-            away_value=round(away_elo, 1),
-            diff=round(home_elo - away_elo, 1),
+            home_value=clean_float(home_elo, 1),
+            away_value=clean_float(away_elo, 1),
+            diff=clean_float(elo_diff, 1),
             unit="",
             higher_is_better=True,
         ),
         FeatureComparisonItem(
             key="position",
             label="Thứ hạng mùa giải",
-            home_value=round(home_pos, 0),
-            away_value=round(away_pos, 0),
-            diff=round(home_pos - away_pos, 0),
+            home_value=clean_float(home_pos, 0),
+            away_value=clean_float(away_pos, 0),
+            diff=clean_float(position_diff, 0),
             unit="#",
             higher_is_better=False,
         ),
         FeatureComparisonItem(
             key="ppg",
             label="Điểm TB / trận (mùa)",
-            home_value=round(home_ppg, 2),
-            away_value=round(away_ppg, 2),
-            diff=round(home_ppg - away_ppg, 2),
+            home_value=clean_float(home_ppg, 2),
+            away_value=clean_float(away_ppg, 2),
+            diff=clean_float(diff_ppg, 2),
             unit="đ",
             higher_is_better=True,
         ),
         FeatureComparisonItem(
             key="points5",
             label="Phong độ 5 trận (điểm/trận)",
-            home_value=round(home_pts5, 2),
-            away_value=round(away_pts5, 2),
-            diff=round(home_pts5 - away_pts5, 2),
+            home_value=clean_float(home_pts5, 2),
+            away_value=clean_float(away_pts5, 2),
+            diff=clean_float(diff_points5, 2),
             unit="đ",
             higher_is_better=True,
         ),
         FeatureComparisonItem(
             key="xg5",
             label="xG TB 5 trận",
-            home_value=round(home_xg5, 2),
-            away_value=round(away_xg5, 2),
-            diff=round(home_xg5 - away_xg5, 2),
+            home_value=clean_float(home_xg5, 2),
+            away_value=clean_float(away_xg5, 2),
+            diff=clean_float(diff_xg5, 2),
             unit="xG",
             higher_is_better=True,
         ),
         FeatureComparisonItem(
             key="goals_for5",
             label="Bàn thắng TB 5 trận",
-            home_value=round(home_gf5, 2),
-            away_value=round(away_gf5, 2),
-            diff=round(home_gf5 - away_gf5, 2),
+            home_value=clean_float(home_gf5, 2),
+            away_value=clean_float(away_gf5, 2),
+            diff=clean_float(diff_goals_for5, 2),
             unit="bàn",
             higher_is_better=True,
         ),
         FeatureComparisonItem(
             key="goals_against5",
             label="Bàn thua TB 5 trận",
-            home_value=round(home_ga5, 2),
-            away_value=round(away_ga5, 2),
-            diff=round(home_ga5 - away_ga5, 2),
+            home_value=clean_float(home_ga5, 2),
+            away_value=clean_float(away_ga5, 2),
+            diff=clean_float(diff_ga5, 2),
             unit="bàn",
             higher_is_better=False,
         ),
@@ -465,30 +618,29 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
     )
 
     actual_match = None
-    exact_df = (
-        m_season[m_season["match_id"] == req.match_id]
-        if req.match_id
-        else m_season[(m_season["home_team"] == req.home_team) & (m_season["away_team"] == req.away_team)]
-    )
-    if exact_df.empty and req.match_id:
-        exact_df = m_season[(m_season["home_team"] == req.home_team) & (m_season["away_team"] == req.away_team)]
-    if not exact_df.empty:
-        r = exact_df.iloc[-1]
-        actual_match = ActualMatchResult(
-            match_id=str(r["match_id"]),
-            date=str(r["date"]),
-            season=str(r["season"]),
-            home_goals=int(r["home_goals"]),
-            away_goals=int(r["away_goals"]),
-            result=str(r["result"]),
-            score=f"{int(r['home_goals'])}-{int(r['away_goals'])}",
+    if prediction_mode == "pre_match_replay":
+        exact_df = (
+            m_season[m_season["match_id"] == req.match_id]
+            if req.match_id
+            else m_season[(m_season["home_team"] == req.home_team) & (m_season["away_team"] == req.away_team)]
         )
-
-    latest_teams = set(store.matches[store.matches["season"] == store.latest_season]["home_team"].unique())
+        if exact_df.empty and req.match_id:
+            exact_df = m_season[(m_season["home_team"] == req.home_team) & (m_season["away_team"] == req.away_team)]
+        if not exact_df.empty:
+            r = exact_df.iloc[-1]
+            actual_match = ActualMatchResult(
+                match_id=str(r["match_id"]),
+                date=str(r["date"]),
+                season=str(r["season"]),
+                home_goals=int(r["home_goals"]),
+                away_goals=int(r["away_goals"]),
+                result=str(r["result"]),
+                score=f"{int(r['home_goals'])}-{int(r['away_goals'])}",
+            )
 
     return PredictResponse(
-        home_club=_club_info(req.home_team, latest_teams),
-        away_club=_club_info(req.away_team, latest_teams),
+        home_club=_club_info(req.home_team, store.latest_teams),
+        away_club=_club_info(req.away_team, store.latest_teams),
         season=season,
         prediction_mode=prediction_mode,
         snapshot_date=snapshot_date,
@@ -497,7 +649,7 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         lam_away=round(lam_a, 3),
         rho=round(rho, 5),
         models=[m3_row, m4_row, m7_row],
-        primary_probs=m3_row,
+        primary_probs=m3_row if final_kind == "lr" else _to_row(final_kind.upper(), bundle.get("final_name", final_kind), p_primary),
         score_matrix_7x7=mat_7,
         top_scores=top_scores,
         derived_markets={

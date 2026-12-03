@@ -33,8 +33,8 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
     body: "Kiểm tra xem khi AI dự đoán 60% thắng, thực tế có đúng khoảng 6 trên 10 trận đội đó thắng hay không. Đường thực tế càng bám sát đường chéo lý tưởng càng đáng tin.",
   },
   network: {
-    title: "Mạng lưới đối đầu 46 CLB",
-    body: "Kết nối các đội bóng dựa trên số lần chạm trán trong 27 mùa giải. Chấm tròn càng lớn thể hiện đội bóng trụ hạng lâu và có thành tích đối đầu mạnh (PageRank), tương quan sát với thứ hạng BXH.",
+    title: "Mạng lưới đối đầu các CLB",
+    body: "Kết nối các đội bóng dựa trên số lần chạm trán qua toàn bộ các mùa giải EPL. Chấm tròn càng lớn thể hiện đội bóng trụ hạng lâu và có thành tích đối đầu mạnh (PageRank), tương quan sát với thứ hạng BXH.",
   },
 };
 

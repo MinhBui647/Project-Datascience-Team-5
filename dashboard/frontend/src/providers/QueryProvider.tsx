@@ -10,7 +10,13 @@ export function QueryProvider({ children }: { children: ReactNode }) {
         defaultOptions: {
           queries: {
             staleTime: 60_000,
-            retry: 1,
+            retry: (failureCount, error) => {
+              const status = (error as { status?: number } | null)?.status;
+              if (typeof status === "number" && status >= 400 && status < 500) {
+                return false;
+              }
+              return failureCount < 1;
+            },
             refetchOnWindowFocus: false,
           },
         },

@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
@@ -9,11 +9,13 @@ import { Badge } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
+import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { MetaResponse } from "@/types/forecast";
 import { ClubComparisonPanel } from "./ClubComparisonPanel";
 import { SeasonRaceChart } from "./SeasonRaceChart";
 import { StandingsTable } from "./StandingsTable";
 import { HistoricalEdaCharts } from "./HistoricalEdaCharts";
+import { TacticalMapPanel } from "./TacticalMapPanel";
 
 export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
@@ -22,11 +24,19 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const selectedClub = useDashboardStore((s) => s.selectedClub);
   const setSelectedClub = useDashboardStore((s) => s.setSelectedClub);
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
+  const [bottomView, setBottomView] = useState<"tactical" | "compare">("tactical");
 
   const overviewQuery = useQuery({
     queryKey: ["league-overview", season],
     queryFn: () => forecastApi.getLeagueOverview(season),
     placeholderData: keepPreviousData,
+  });
+
+  const tacticalMapQuery = useQuery({
+    queryKey: ["tactical-league-map", season],
+    queryFn: () => forecastApi.getLeagueTacticalMap(season),
+    placeholderData: keepPreviousData,
+    enabled: Boolean(season || meta?.latest_season),
   });
 
   const edaQuery = useQuery({
@@ -64,11 +74,19 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const data = overviewQuery.data;
   if (!data) return null;
 
+  const totalSeasons = edaQuery.data?.total_seasons ?? meta?.total_seasons;
+  const seasonRange =
+    meta?.first_season && meta?.latest_season
+      ? `${meta.first_season} – ${meta.latest_season}`
+      : edaQuery.data?.seasons.length
+        ? `${edaQuery.data.seasons[0]!.season} – ${edaQuery.data.seasons[edaQuery.data.seasons.length - 1]!.season}`
+        : "";
+
   return (
     <div className="space-y-5">
       <PageHeader
         title={`Toàn cảnh Mùa giải ${data.season} & Hồ sơ CLB`}
-        description="Theo dõi đường đua điểm số theo từng vòng, Bảng xếp hạng tích hợp chỉ số sức mạnh và lịch sử 27 mùa Ngoại Hạng Anh."
+        description={`Theo dõi đường đua điểm số theo từng vòng, Bảng xếp hạng tích hợp chỉ số sức mạnh và lịch sử ${totalSeasons ? `${totalSeasons} mùa` : "nhiều mùa"} Ngoại Hạng Anh.`}
         badges={<Badge tone="positive">Mùa {data.season}</Badge>}
       />
 
@@ -93,13 +111,15 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             tone: "amber",
           },
           {
-            label: "Toàn mẫu 27 mùa",
+            label: totalSeasons ? `Toàn mẫu ${totalSeasons} mùa` : "Toàn mẫu lịch sử",
             value: edaQuery.data
               ? edaQuery.data.total_matches.toLocaleString()
-              : "9,870",
+              : meta
+                ? meta.total_matches.toLocaleString()
+                : "—",
             sublabel: edaQuery.data
               ? `H ${edaQuery.data.overall_home_pct}% · D ${edaQuery.data.overall_draw_pct}% · A ${edaQuery.data.overall_away_pct}%`
-              : "2000/01 – 2026/27",
+              : seasonRange,
             tone: "default",
           },
         ]}
@@ -133,12 +153,40 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
       />
 
       {meta ? (
-        <ClubComparisonPanel
-          seasons={meta.seasons}
-          clubs={meta.clubs}
-          theme={theme}
-          audienceMode={audienceMode}
-        />
+        <div className="space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              Phân tích nâng cao theo CLB
+            </span>
+            <SegmentedControl
+              ariaLabel="Chọn góc nhìn phân tích nâng cao CLB"
+              value={bottomView}
+              onChange={setBottomView}
+              options={[
+                { value: "tactical", label: "Bản đồ Chiến thuật 20 CLB" },
+                { value: "compare", label: "So sánh Phong độ & Elo đa mùa" },
+              ]}
+            />
+          </div>
+
+          {bottomView === "tactical" ? (
+            <TacticalMapPanel
+              data={tacticalMapQuery.data}
+              isLoading={tacticalMapQuery.isLoading && !tacticalMapQuery.data}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+              theme={theme}
+              audienceMode={audienceMode}
+            />
+          ) : (
+            <ClubComparisonPanel
+              seasons={meta.seasons}
+              clubs={meta.clubs}
+              theme={theme}
+              audienceMode={audienceMode}
+            />
+          )}
+        </div>
       ) : null}
     </div>
   );

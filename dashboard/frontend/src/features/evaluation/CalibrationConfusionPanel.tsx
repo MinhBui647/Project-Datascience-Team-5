@@ -5,6 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getHeatmapLabelColor,
   getLabPalette,
   getLabTooltipStyle,
@@ -130,7 +131,7 @@ export function CalibrationConfusionPanel({
           const p = params as { value?: [number, number, number] };
           if (!p.value) return "";
           const [col, row, val] = p.value;
-          return `Thực tế <strong>${confusionLabels[row]}</strong> · AI chọn <strong>${confusionLabels[col]}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
+          return `Thực tế <strong>${escapeHtml(confusionLabels[row] ?? "")}</strong> · AI chọn <strong>${escapeHtml(confusionLabels[col] ?? "")}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
         },
       },
       // Fixed: grid.left = 96 prevents clipping "Thực tế H/D/A"
@@ -203,7 +204,14 @@ export function CalibrationConfusionPanel({
           <EChartBase option={relOption} height={300} ariaLabel="Biểu đồ Reliability Diagram" />
           {!isExpert ? (
             <p className="mt-3 pt-3 border-t border-hairline text-xs text-ink-secondary">
-              <strong className="text-ink">Sai lệch hiệu chuẩn trung bình (~2–3%):</strong> Khi AI dự báo xác suất 60%, các đội thắng thực tế khoảng 6/10 trận.
+              <strong className="text-ink">
+                Sai lệch hiệu chuẩn TB (
+                {reliability.length > 0
+                  ? `${((reliability.reduce((s, r) => s + r.ece, 0) / reliability.length) * 100).toFixed(1)}%`
+                  : "—"}
+                ):
+              </strong>{" "}
+              Khi AI dự báo xác suất 60%, các đội thắng thực tế khoảng 6/10 trận.
             </p>
           ) : null}
         </div>

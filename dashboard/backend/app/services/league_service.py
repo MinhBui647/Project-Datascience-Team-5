@@ -1,6 +1,7 @@
 """League Standings, Round-by-Round Race, 27-Season EDA, and Club Detail service."""
 from __future__ import annotations
 
+import numpy as np
 import pandas as pd
 
 from ..core.store import DataStore, clean_float, get_club_meta
@@ -110,23 +111,30 @@ def get_league_overview(store: DataStore, season: str | None = None) -> LeagueOv
                     "date": dt,
                     "cum_pts": st["pts"],
                     "cum_gd": st["gf"] - st["ga"],
+                    "cum_gf": st["gf"],
                     "elo": elo_val,
                     "xg5": xg5_val,
                 }
             )
 
-    # Compute round_rank at each match_number across all teams in the season
+    # Compute round_rank at each match_number across ALL teams in the season
     max_n = max((len(v) for v in traj_raw.values()), default=0)
     for mn in range(1, max_n + 1):
         snapshot = []
+        active_teams: list[str] = []
         for t, pts_list in traj_raw.items():
+            if not pts_list:
+                continue
             if len(pts_list) >= mn:
                 pt = pts_list[mn - 1]
-                snapshot.append((t, pt["cum_pts"], pt["cum_gd"]))
-        snapshot.sort(key=lambda x: (x[1], x[2]), reverse=True)
-        rank_map = {t: idx for idx, (t, _, _) in enumerate(snapshot, start=1)}
-        for t, rnk in rank_map.items():
-            traj_raw[t][mn - 1]["round_rank"] = rnk
+                active_teams.append(t)
+            else:
+                pt = pts_list[-1]
+            snapshot.append((t, pt["cum_pts"], pt["cum_gd"], pt["cum_gf"]))
+        snapshot.sort(key=lambda x: (x[1], x[2], x[3]), reverse=True)
+        rank_map = {t: idx for idx, (t, _, _, _) in enumerate(snapshot, start=1)}
+        for t in active_teams:
+            traj_raw[t][mn - 1]["round_rank"] = rank_map[t]
 
     ordered_teams = sorted(
         stats.items(),
@@ -209,8 +217,10 @@ def get_eda_summary(store: DataStore) -> EdaResponse:
     g_all = float((df["home_goals"] + df["away_goals"]).mean())
 
     rows: list[SeasonEdaRow] = []
-    for season in sorted(df["season"].unique()):
+    for season in sorted(df["season"].dropna().unique()):
         sub = df[df["season"] == season]
+        if sub.empty:
+            continue
         n = len(sub)
         hp = float((sub["result"] == "H").mean() * 100.0)
         dp = float((sub["result"] == "D").mean() * 100.0)
@@ -327,12 +337,14 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
             ga = int(r.away_goals if is_h else r.home_goals)
             s_pts += 3 if gf > ga else (1 if gf == ga else 0)
         s_mf = mf_all[mf_all["season"] == s_name]
-        end_elo = 1500.0
+        end_elo: float | None = None
         if not s_mf.empty:
-            last_r = s_mf.iloc[-1]
-            v = clean_float(last_r["home_elo"] if str(last_r["home_team"]) == team else last_r["away_elo"], 1)
-            if v is not None:
-                end_elo = v
+            for last_r in s_mf.iloc[::-1].itertuples():
+                raw_v = last_r.home_elo if str(last_r.home_team) == team else last_r.away_elo
+                v = clean_float(raw_v, 1)
+                if v is not None:
+                    end_elo = v
+                    break
         elo_history.append(
             ClubSeasonElo(season=str(s_name), end_elo=end_elo, final_pts=s_pts, played=len(s_m))
         )
@@ -395,7 +407,6 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
         season_curves.append(ClubSeasonCurve(season=str(s_name), points=curve_pts))
 
     meta = get_club_meta(team)
-    latest_teams = set(store.matches[store.matches["season"] == store.latest_season]["home_team"].unique())
     played = len(match_log)
 
     return ClubDetailResponse(
@@ -404,7 +415,7 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
             team_name=team,
             short_code=str(meta["short"]),
             logo_slug=meta["logo_slug"],
-            in_latest_season=team in latest_teams,
+            in_latest_season=team in store.latest_teams,
         ),
         season=sel_season,
         played=played,
@@ -442,6 +453,8 @@ def get_clubs_compare(
             picked = store.all_teams[:3]
 
     all_seasons = sorted(store.seasons)
+    if not all_seasons:
+        return ClubCompareResponse(season_from="", season_to="", teams=[])
     s_from = season_from if season_from in all_seasons else all_seasons[max(0, len(all_seasons) - 6)]
     s_to = season_to if season_to in all_seasons else all_seasons[-1]
     if s_from > s_to:
@@ -450,15 +463,20 @@ def get_clubs_compare(
     series_list: list[ClubCompareSeries] = []
     for team in picked:
         meta = get_club_meta(team)
-        m_team = store.matches[
-            (store.matches["home_team"] == team) | (store.matches["away_team"] == team)
-        ].copy()
+        m_team = (
+            store.matches[
+                (store.matches["home_team"] == team) | (store.matches["away_team"] == team)
+            ]
+            .sort_values(["date", "match_id"])
+            .copy()
+        )
         is_h = m_team["home_team"] == team
         gf = m_team["home_goals"].where(is_h, m_team["away_goals"])
         ga = m_team["away_goals"].where(is_h, m_team["home_goals"])
-        pts = pd.Series(0, index=m_team.index, dtype=float)
-        pts = pts.where(gf <= ga, 3.0).where(gf != ga, 1.0)
-        m_team["roll5"] = pts.rolling(5, min_periods=1).mean()
+        m_team["pts"] = np.select([gf > ga, gf == ga], [3.0, 1.0], default=0.0)
+        m_team["roll5"] = m_team.groupby("season", sort=False)["pts"].transform(
+            lambda s: s.rolling(5, min_periods=1).mean()
+        )
         m_sub = m_team[(m_team["season"] >= s_from) & (m_team["season"] <= s_to)]
         form5_pts = [
             ClubTimeSeriesPoint(

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { forecastApi } from "@/lib/api";
@@ -8,8 +8,15 @@ import { useDashboardStore } from "@/stores/useDashboardStore";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
-export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] }) {
+export function TestPredictionsTable({
+  testSeasons,
+  nTest,
+}: {
+  testSeasons: string[];
+  nTest?: number;
+}) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const outcome = useDashboardStore((s) => s.testOutcomeFilter);
   const setOutcome = useDashboardStore((s) => s.setTestOutcomeFilter);
@@ -18,16 +25,30 @@ export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] })
   const isExpert = audienceMode === "expert";
   const [season, setSeason] = useState("all");
   const [team, setTeam] = useState("");
+  const [debouncedTeam, setDebouncedTeam] = useState("");
   const [sort, setSort] = useState("log_loss_desc");
   const [page, setPage] = useState(0);
   const limit = 15;
 
+  useEffect(() => {
+    if (!team) {
+      setDebouncedTeam("");
+      return;
+    }
+    const t = window.setTimeout(() => setDebouncedTeam(team), 250);
+    return () => window.clearTimeout(t);
+  }, [team]);
+
+  useEffect(() => {
+    setPage(0);
+  }, [outcome]);
+
   const query = useQuery({
-    queryKey: ["test-predictions", season, team, outcome, sort, page],
+    queryKey: ["test-predictions", season, debouncedTeam, outcome, sort, page],
     queryFn: () =>
       forecastApi.getPredictions({
         season,
-        team,
+        team: debouncedTeam,
         outcome,
         sort,
         limit,
@@ -39,10 +60,16 @@ export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] })
   const data = query.data;
   const items = data?.items ?? [];
   const totalPages = data ? Math.max(1, Math.ceil(data.total / limit)) : 1;
+  const safePage = Math.min(page, Math.max(0, totalPages - 1));
+
+  useEffect(() => {
+    if (page !== safePage) setPage(safePage);
+  }, [page, safePage]);
 
   const resetFilters = () => {
     setSeason("all");
     setTeam("");
+    setDebouncedTeam("");
     setOutcome("all");
     setSort("log_loss_desc");
     setPage(0);
@@ -53,7 +80,11 @@ export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] })
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title">
-            Khám phá 840 trận thực tế (2024/25 – 2026/27) &amp; Địa chấn Big Upset
+            Khám phá {nTest ? `${nTest.toLocaleString()} ` : ""}trận thực tế
+            {testSeasons.length > 0
+              ? ` (${testSeasons[0]} – ${testSeasons[testSeasons.length - 1]})`
+              : ""}{" "}
+            &amp; Địa chấn Big Upset
           </h3>
           <p className="dash-card-subtitle">
             Bấm &ldquo;Mổ xẻ →&rdquo; ở bất kỳ trận nào để xem phân tích chi tiết tại màn hình Dự đoán
@@ -138,7 +169,14 @@ export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] })
         </div>
       </div>
 
-      {items.length === 0 && !query.isLoading ? (
+      {query.isError ? (
+        <div className="p-4">
+          <ErrorBanner
+            message={(query.error as Error).message}
+            onRetry={() => query.refetch()}
+          />
+        </div>
+      ) : items.length === 0 && !query.isLoading ? (
         <EmptyState
           title="Không có trận nào khớp bộ lọc hiện tại"
           onReset={resetFilters}
@@ -220,7 +258,7 @@ export function TestPredictionsTable({ testSeasons }: { testSeasons: string[] })
                         inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
                           tab: "lab",
                           subTab: "performance",
-                          label: "840 trận Test",
+                          label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
                         })
                       }
                       className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"

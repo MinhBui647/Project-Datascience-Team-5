@@ -28,6 +28,7 @@ import { TermHelp } from "@/components/ui/TermHelp";
 import type { MetaResponse } from "@/types/forecast";
 import { ScoreMatrixHeatmap } from "./ScoreMatrixHeatmap";
 import { MatchupFeatureRadar } from "./MatchupFeatureRadar";
+import { TacticalMatchupPanel } from "./TacticalMatchupPanel";
 
 const FEATURED_PAIRS: ReadonlyArray<{ home: string; away: string }> = [
   { home: "Arsenal", away: "Manchester City" },
@@ -66,7 +67,15 @@ const QUICK_SCENARIOS = [
   },
 ] as const;
 
-export function PredictorView({ meta }: { meta?: MetaResponse }) {
+export function PredictorView({
+  meta,
+  lastSyncAt,
+  syncSource,
+}: {
+  meta?: MetaResponse;
+  lastSyncAt?: string;
+  syncSource?: string;
+}) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const season = useDashboardStore((s) => s.season);
@@ -86,16 +95,18 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
   const isExpert = audienceMode === "expert";
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
 
+  const effectiveSeason = season || meta?.latest_season || "";
+
   const availableTeams = useMemo(
     () =>
-      meta?.season_teams[season] ??
+      meta?.season_teams[effectiveSeason] ??
       meta?.clubs.map((c) => c.team_name) ?? [
         "Arsenal",
         "Manchester City",
         "Liverpool",
         "Chelsea",
       ],
-    [meta, season],
+    [meta, effectiveSeason],
   );
 
   const homeTeam = availableTeams.includes(rawHomeTeam)
@@ -107,6 +118,14 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
       : (availableTeams.find((t) => t !== homeTeam) ??
         availableTeams[1] ??
         "Manchester City");
+
+  // Keep store/URL synchronized if switching seasons invalidates stored home/away teams
+  useEffect(() => {
+    if (!meta || availableTeams.length < 2) return;
+    if (rawHomeTeam !== homeTeam || rawAwayTeam !== awayTeam) {
+      setMatchup(homeTeam, awayTeam);
+    }
+  }, [meta, availableTeams.length, rawHomeTeam, rawAwayTeam, homeTeam, awayTeam, setMatchup]);
 
   const featuredCards = useMemo(() => {
     const valid = FEATURED_PAIRS.filter(
@@ -120,13 +139,6 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
     return fallback;
   }, [availableTeams]);
 
-  // Debounce slider values by 120ms for buttery-smooth dragging without hammering API
-  const [debouncedWhatIf, setDebouncedWhatIf] = useState(whatIf);
-  useEffect(() => {
-    const timer = setTimeout(() => setDebouncedWhatIf(whatIf), 120);
-    return () => clearTimeout(timer);
-  }, [whatIf]);
-
   const whatIfDirty =
     whatIf.eloHome !== 0 ||
     whatIf.eloAway !== 0 ||
@@ -135,13 +147,30 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
     whatIf.goalsHome !== 0 ||
     whatIf.goalsAway !== 0;
 
+  // Debounce slider values by 120ms, but flush immediately when reset to zero
+  const [debouncedWhatIf, setDebouncedWhatIf] = useState(whatIf);
+  useEffect(() => {
+    if (!whatIfDirty) {
+      setDebouncedWhatIf(whatIf);
+      return;
+    }
+    const timer = setTimeout(() => setDebouncedWhatIf(whatIf), 120);
+    return () => clearTimeout(timer);
+  }, [whatIf, whatIfDirty]);
+
+  const canQuery =
+    Boolean(meta) &&
+    Boolean(effectiveSeason) &&
+    homeTeam !== awayTeam &&
+    Boolean(homeTeam && awayTeam);
+
   // Main prediction query (zero-jank keepPreviousData)
   const query = useQuery({
     queryKey: [
       "predict",
       homeTeam,
       awayTeam,
-      season,
+      effectiveSeason,
       inspectMatchId ?? null,
       debouncedWhatIf.eloHome,
       debouncedWhatIf.eloAway,
@@ -154,7 +183,7 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
       forecastApi.predict({
         home_team: homeTeam,
         away_team: awayTeam,
-        season,
+        season: effectiveSeason || undefined,
         match_id: inspectMatchId ?? undefined,
         elo_delta_home: debouncedWhatIf.eloHome,
         elo_delta_away: debouncedWhatIf.eloAway,
@@ -164,17 +193,17 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
         goals_delta_away: debouncedWhatIf.goalsAway,
       }),
     placeholderData: keepPreviousData,
-    enabled: homeTeam !== awayTeam && Boolean(homeTeam && awayTeam),
+    enabled: canQuery,
   });
 
   // Baseline query (no deltas) to power Before -> After comparison bar when What-If is active
   const baseQuery = useQuery({
-    queryKey: ["predict", homeTeam, awayTeam, season, inspectMatchId ?? null, 0, 0, 0, 0, 0, 0],
+    queryKey: ["predict", homeTeam, awayTeam, effectiveSeason, inspectMatchId ?? null, 0, 0, 0, 0, 0, 0],
     queryFn: () =>
       forecastApi.predict({
         home_team: homeTeam,
         away_team: awayTeam,
-        season,
+        season: effectiveSeason || undefined,
         match_id: inspectMatchId ?? undefined,
         elo_delta_home: 0,
         elo_delta_away: 0,
@@ -184,7 +213,27 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
         goals_delta_away: 0,
       }),
     placeholderData: keepPreviousData,
-    enabled: homeTeam !== awayTeam && Boolean(homeTeam && awayTeam),
+    enabled: canQuery,
+  });
+
+  // Pre-match 7-axis tactical profile query
+  const tacticalQuery = useQuery({
+    queryKey: [
+      "tactical-matchup",
+      homeTeam,
+      awayTeam,
+      effectiveSeason,
+      inspectMatchId ?? null,
+    ],
+    queryFn: () =>
+      forecastApi.getTacticalMatchup({
+        home_team: homeTeam,
+        away_team: awayTeam,
+        season: effectiveSeason || undefined,
+        match_id: inspectMatchId ?? undefined,
+      }),
+    placeholderData: keepPreviousData,
+    enabled: canQuery,
   });
 
   const data = query.data;
@@ -223,15 +272,29 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
     }
   };
 
+  const syncTimeShort = lastSyncAt && lastSyncAt.length >= 16 ? lastSyncAt.slice(11, 16) : null;
+  const syncTitle = [
+    lastSyncAt ? `Kiểm tra trực tuyến lúc ${lastSyncAt}` : null,
+    syncSource ? `Nguồn: ${syncSource}` : null,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
   const temporalBadge =
     data?.prediction_mode === "pre_match_replay" ? (
       <Badge tone="warning">
         Replay trước trận ({data.snapshot_date ?? "trước giờ bóng lăn"})
       </Badge>
     ) : (
-      <Badge tone="neutral">
-        Cập nhật đến {data?.snapshot_date ?? meta?.latest_match_date ?? "2026-10-25"}
-      </Badge>
+      <span title={syncTitle || undefined}>
+        <Badge tone="positive">
+          <span className="h-1.5 w-1.5 rounded-full bg-positive-mark animate-pulse" aria-hidden />
+          <span>
+            Trực tuyến · Dữ liệu đến {data?.snapshot_date ?? meta?.latest_match_date ?? "—"}
+            {syncTimeShort ? ` · Kiểm tra ${syncTimeShort}` : ""}
+          </span>
+        </Badge>
+      </span>
     );
 
   return (
@@ -253,13 +316,15 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
         title="Phân tích & Dự đoán Trận đấu"
         description={
           isExpert
-            ? `Suy luận trực tiếp từ final_models.joblib (Poisson + Dixon–Coles + M3 LR, mùa ${season}, thuần dữ liệu bóng đá).`
-            : `Chọn 2 đội bất kỳ ở mùa ${season} để xem xác suất Thắng/Hòa/Thua, tỷ số dễ xảy ra và thử kịch bản giả định.`
+            ? `Suy luận trực tiếp từ final_models.joblib (Poisson + Dixon–Coles + M3 LR, mùa ${effectiveSeason || "mới nhất"}, thuần dữ liệu bóng đá).`
+            : `Chọn 2 đội bất kỳ ở mùa ${effectiveSeason || "mới nhất"} để xem xác suất Thắng/Hòa/Thua, tỷ số dễ xảy ra và thử kịch bản giả định.`
         }
         badges={
           <>
             <Badge tone="info">
-              {isExpert ? "M3 LR 6 + lam_diff · ρ = -0.0351" : "Mô hình AI thể thao"}
+              {isExpert
+                ? `${meta?.model_name ?? "M3 LR 6 + lam_diff"} · ρ = ${data ? data.rho.toFixed(4) : "—"}`
+                : "Mô hình AI thể thao"}
             </Badge>
             {temporalBadge}
           </>
@@ -297,7 +362,7 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
         <div className="dash-card-header">
           <div className="flex items-center gap-2 text-xs font-semibold text-ink-secondary">
             <Flame size={14} className="text-warning-ink" />
-            <span>Trận cầu tâm điểm ({season}):</span>
+            <span>Trận cầu tâm điểm ({effectiveSeason || "..."}):</span>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             {featuredCards.map((p) => {
@@ -549,7 +614,12 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
               </div>
 
               {/* Before -> After Live Comparison Strip */}
-              {whatIfDirty && data && baseline ? (
+              {whatIfDirty &&
+              data &&
+              baseline &&
+              baseline.home_club.team_name === data.home_club.team_name &&
+              baseline.away_club.team_name === data.away_club.team_name &&
+              baseline.season === data.season ? (
                 <div className="rounded-lg border border-hairline bg-surface px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
                   <span className="font-semibold text-ink-secondary">
                     Tác động kịch bản (So với dự đoán gốc):
@@ -631,14 +701,14 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
 
       {/* Only show skeleton on very first load when there is zero prior data */}
       {query.isLoading && !data ? <LoadingSkeleton variant="predictor" /> : null}
-      {query.isError && !data ? (
+      {query.isError ? (
         <ErrorBanner
           message={(query.error as Error).message}
           onRetry={() => query.refetch()}
         />
       ) : null}
 
-      {data && briefing ? (
+      {!query.isError && data && briefing ? (
         <>
           {/* Hero Prediction Stage */}
           <div className="dash-card">
@@ -814,7 +884,7 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
                   {
                     label: "Cả 2 đội cùng ghi bàn",
                     value: `${(data.derived_markets.btts * 100).toFixed(1)}%`,
-                    sublabel: "BTTS · Both Teams to Score",
+                    sublabel: "Xác suất đôi bên cùng phá lưới",
                     tone: "violet",
                     extra: (
                       <Badge tone={briefing.bttsBadge.tone} size="sm">
@@ -924,6 +994,7 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
               topScores={data.top_scores}
               homeTeam={data.home_club.team_name}
               awayTeam={data.away_club.team_name}
+              rho={data.rho}
               theme={theme}
               audienceMode={audienceMode}
             />
@@ -940,6 +1011,13 @@ export function PredictorView({ meta }: { meta?: MetaResponse }) {
               predictionMode={data.prediction_mode}
             />
           </div>
+
+          <TacticalMatchupPanel
+            data={tacticalQuery.data}
+            isLoading={tacticalQuery.isLoading && !tacticalQuery.data}
+            theme={theme}
+            audienceMode={audienceMode}
+          />
         </>
       ) : null}
     </div>
