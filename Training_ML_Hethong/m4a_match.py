@@ -45,9 +45,9 @@ TRAIN_STARTS = [2000, 2004, 2008, 2012, 2016]
 ROLLING_FROM = 2016             # first season predicted in the rolling-origin selection (8 seasons up to the dev end)
 SOURCES = ["logistic", "poisson", "avg"]
 RELIABILITY_BINS = [0.0, 0.40, 0.45, 0.50, 0.55, 0.60, 0.65, 0.70, 1.0]
-OWN_WEIGHTS = [1.0, 0.75, 0.5, 0.25, 0.0]
+OWN_WEIGHTS = [1.0, 0.75, 0.5, 0.25, 0.0]   # weight of the main model in the blend with the own-model (1 = no blend)
 DRAW_MARGINS = [0.0, 0.05, 0.08, 0.10, 0.12, 0.15, 0.20]
-DRAW_ACC_TOLERANCE = 0.01       # the "Hòa" label may cost at most 1 accuracy point on the rolling dev   # weight of the main model in the blend with the own-model (1 = no blend)
+DRAW_ACC_TOLERANCE = 0.01       # the "Hòa" label may cost at most 1 accuracy point on the rolling dev
 BOOTSTRAP_B = 2000
 
 
@@ -325,8 +325,10 @@ def selective_table(P, y) -> pd.DataFrame:
 
 
 def pick_threshold(table: pd.DataFrame, target: float = PRECISION_TARGET) -> float:
+    """Lowest threshold whose conclusions are right >= target on dev. None reaches it -> inf: the level is never shown
+    (before: the highest threshold was used anyway, i.e. a conclusion below its promised precision)."""
     ok = table[(table.precision_not_lose >= target) & (table.coverage >= MIN_COVERAGE)]
-    return float(ok.threshold.min()) if len(ok) else float(table.threshold.max())
+    return float(ok.threshold.min()) if len(ok) else float("inf")
 
 
 def conclusion_level(conf, threshold: float, strong: float | None) -> np.ndarray:
@@ -523,8 +525,8 @@ def train(data, gate, cfg) -> ModuleResult:
          "probability_source": source, "rolling_seasons": [ROLLING_FROM, sp["dev"][1]],
          "own_model_blend": own_table, "own_model_weight_main": own_w, "draw_margin": draw_margin,
          "rolling_log_loss_by_source": source_ll,
-         "selective_threshold": threshold, "precision_target": PRECISION_TARGET,
-         "strong_threshold": strong_threshold, "strong_target": STRONG_TARGET,
+         "selective_threshold": threshold if np.isfinite(threshold) else None, "precision_target": PRECISION_TARGET,
+         "strong_threshold": strong_threshold if np.isfinite(strong_threshold) else None, "strong_target": STRONG_TARGET,
          "greedy": {"goals": poi_log, "hda": lr_log}},
         metrics, w, training, tp, by_start,
         notes=[f"nguồn xác suất H/D/A chọn bằng rolling-origin {ROLLING_FROM}-{sp['dev'][1]}: {source}",
@@ -595,7 +597,8 @@ def serving_plan(up: pd.DataFrame, main_feats: set, source_of: dict, stale: set,
             fl.append("model_outdated" if outdated else "fallback_model")
             det += [f"thiếu {missing}"] if missing else []
             det += [f"nguồn cũ {stale_used}"] if stale_used else []
-        if min(r.get("home_window_n5", 5), r.get("away_window_n5", 5)) < 5:
+        windows = [r.get("home_window_n5", 5), r.get("away_window_n5", 5)]
+        if any(pd.isna(w) or w < 5 for w in windows):          # NaN = no form window at all (e.g. a new club)
             fl.append("low_confidence")
             det.append("phong độ < 5 trận")
         variant.append("fallback" if use_fb else "main")
