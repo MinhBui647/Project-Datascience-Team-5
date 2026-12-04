@@ -12,9 +12,10 @@ import { AppHeader } from "@/components/layout/AppHeader";
 import { StoryStepper } from "@/components/layout/StoryStepper";
 import { PredictorView } from "@/features/predictor/PredictorView";
 import { LeagueOverviewView } from "@/features/overview/LeagueOverviewView";
+import { ReadinessView } from "@/features/readiness/ReadinessView";
 import { AnalyticsLabView } from "@/features/lab/AnalyticsLabView";
 
-const VALID_TABS = new Set<LabTab>(["predict", "overview", "lab"]);
+const VALID_TABS = new Set<LabTab>(["predict", "overview", "readiness", "lab"]);
 const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network", "quality"]);
 
 function isLabTab(val: string | null): val is LabTab {
@@ -265,6 +266,7 @@ export default function HomePage() {
             />
           ) : null}
           {activeTab === "overview" ? <LeagueOverviewView meta={metaQuery.data} /> : null}
+          {activeTab === "readiness" ? <ReadinessView /> : null}
           {activeTab === "lab" ? <AnalyticsLabView meta={metaQuery.data} /> : null}
         </div>
       </main>

@@ -1,0 +1,523 @@
+"use client";
+
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import type { EChartsOption } from "echarts";
+import {
+  Activity,
+  ArrowRight,
+  BarChart3,
+  CheckCircle2,
+  Lock,
+  Scale,
+} from "lucide-react";
+import { forecastApi } from "@/lib/api";
+import { useDashboardStore } from "@/stores/useDashboardStore";
+import { EChartBase } from "@/components/charts/EChartBase";
+import {
+  CHART_FONT_MONO,
+  CHART_FONT_SANS,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+} from "@/components/charts/chartTheme";
+import { Badge } from "@/components/ui/Badge";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import type { CalibrationBinItem } from "@/types/system";
+
+function isRecord(val: unknown): val is Record<string, unknown> {
+  return typeof val === "object" && val !== null && !Array.isArray(val);
+}
+
+function asFiniteNumber(val: unknown): number | null {
+  return typeof val === "number" && Number.isFinite(val) ? val : null;
+}
+
+function asString(val: unknown): string | null {
+  return typeof val === "string" && val.trim() ? val.trim() : null;
+}
+
+interface CalPointMeta {
+  bin: string;
+  n: number;
+  meanPct: number;
+  obsPct: number;
+}
+
+interface TooltipParamLike {
+  seriesName?: unknown;
+  color?: unknown;
+  data?: unknown;
+}
+
+function extractTooltipParams(raw: unknown): TooltipParamLike[] {
+  if (Array.isArray(raw)) {
+    return raw.filter(isRecord) as TooltipParamLike[];
+  }
+  return isRecord(raw) ? [raw as TooltipParamLike] : [];
+}
+
+function formatMetric(val: number | null, digits = 3): string {
+  return val !== null ? val.toFixed(digits) : "—";
+}
+
+function formatPct(val: number | null, digits = 1): string {
+  return val !== null ? `${(val * 100).toFixed(digits)}%` : "—";
+}
+
+export function TrackRecordGateCard() {
+  const theme = useDashboardStore((s) => s.theme);
+  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["system", "track-record"],
+    queryFn: () => forecastApi.getSystemTrackRecord(),
+    staleTime: 60_000,
+  });
+
+  const palette = getLabPalette(theme);
+
+  const calibrationOption: EChartsOption | null = useMemo(() => {
+    if (!data?.calibration?.length) return null;
+
+    const outcomes: ReadonlyArray<{
+      code: "H" | "D" | "A";
+      label: string;
+      color: string;
+    }> = [
+      { code: "H", label: "Chủ nhà thắng (H)", color: palette.emerald },
+      { code: "D", label: "Hòa (D)", color: palette.amber },
+      { code: "A", label: "Khách thắng (A)", color: palette.violet },
+    ];
+
+    const byOutcome = (code: string): CalibrationBinItem[] =>
+      data.calibration
+        .filter(
+          (item) =>
+            item.outcome.trim().toUpperCase() === code &&
+            item.mean_prob !== null &&
+            item.observed !== null &&
+            Number.isFinite(item.mean_prob) &&
+            Number.isFinite(item.observed),
+        )
+        .sort((a, b) => (a.mean_prob ?? 0) - (b.mean_prob ?? 0));
+
+    const seriesList = outcomes.map((cfg) => {
+      const items = byOutcome(cfg.code);
+      return {
+        name: cfg.label,
+        type: "line" as const,
+        smooth: false,
+        symbol: "circle",
+        symbolSize: 8,
+        lineStyle: { width: 2.2, color: cfg.color },
+        itemStyle: { color: cfg.color },
+        data: items.map((item) => {
+          const meanPct = Number(((item.mean_prob ?? 0) * 100).toFixed(2));
+          const obsPct = Number(((item.observed ?? 0) * 100).toFixed(2));
+          const meta: CalPointMeta = {
+            bin: item.bin,
+            n: item.n,
+            meanPct,
+            obsPct,
+          };
+          return {
+            value: [meanPct, obsPct],
+            meta,
+          };
+        }),
+      };
+    });
+
+    return {
+      tooltip: {
+        ...getLabTooltipStyle(theme),
+        trigger: "item",
+        formatter: (raw: unknown) => {
+          const list = extractTooltipParams(raw);
+          const first = list[0];
+          if (!first) return "";
+          const seriesName =
+            typeof first.seriesName === "string" ? first.seriesName : "";
+          const rawData = isRecord(first.data) ? first.data : null;
+          const meta = rawData && isRecord(rawData.meta) ? rawData.meta : null;
+
+          if (!meta) {
+            return `<div style="font-weight:600">${escapeHtml(seriesName)}</div>`;
+          }
+
+          const bin = typeof meta.bin === "string" ? meta.bin : "—";
+          const n = typeof meta.n === "number" ? meta.n : 0;
+          const meanPct =
+            typeof meta.meanPct === "number" ? meta.meanPct.toFixed(1) : "—";
+          const obsPct =
+            typeof meta.obsPct === "number" ? meta.obsPct.toFixed(1) : "—";
+
+          return [
+            `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(seriesName)}</div>`,
+            `<div style="font-size:11px;opacity:0.85">Khoảng xác suất: <b>${escapeHtml(bin)}</b> (n=${escapeHtml(n)})</div>`,
+            `<div style="font-size:11px;margin-top:2px">Xác suất dự báo TB: <b>${escapeHtml(meanPct)}%</b></div>`,
+            `<div style="font-size:11px">Tần suất thực tế: <b>${escapeHtml(obsPct)}%</b></div>`,
+          ].join("");
+        },
+      },
+      legend: {
+        top: 2,
+        left: "center",
+        textStyle: {
+          color: palette.textSecondary,
+          fontSize: 11,
+          fontFamily: CHART_FONT_SANS,
+        },
+      },
+      grid: {
+        top: 40,
+        right: 20,
+        bottom: 42,
+        left: 48,
+      },
+      xAxis: {
+        type: "value",
+        min: 0,
+        max: 100,
+        name: "Xác suất dự báo (%)",
+        nameLocation: "middle",
+        nameGap: 26,
+        nameTextStyle: {
+          color: palette.textMuted,
+          fontSize: 11,
+          fontFamily: CHART_FONT_SANS,
+        },
+        axisLabel: {
+          color: palette.textMuted,
+          fontSize: 11,
+          fontFamily: CHART_FONT_MONO,
+          formatter: "{value}%",
+        },
+        axisLine: { lineStyle: { color: palette.hairline } },
+        splitLine: { lineStyle: { color: palette.hairline, type: "dashed" } },
+      },
+      yAxis: {
+        type: "value",
+        min: 0,
+        max: 100,
+        name: "Tần suất thực tế (%)",
+        nameTextStyle: {
+          color: palette.textMuted,
+          fontSize: 11,
+          fontFamily: CHART_FONT_SANS,
+        },
+        axisLabel: {
+          color: palette.textMuted,
+          fontSize: 11,
+          fontFamily: CHART_FONT_MONO,
+          formatter: "{value}%",
+        },
+        axisLine: { lineStyle: { color: palette.hairline } },
+        splitLine: { lineStyle: { color: palette.hairline, type: "dashed" } },
+      },
+      series: [
+        {
+          name: "Lý tưởng (y = x)",
+          type: "line",
+          symbol: "none",
+          silent: true,
+          lineStyle: {
+            width: 1.5,
+            type: "dashed",
+            color: palette.neutral,
+          },
+          data: [
+            [0, 0],
+            [100, 100],
+          ],
+        },
+        ...seriesList,
+      ],
+    };
+  }, [data, palette, theme]);
+
+  if (isLoading && !data) {
+    return <LoadingSkeleton variant="cards" rows={2} />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorBanner
+        title="Không thể tải bảng kiểm chứng hệ thống (Mô-đun 5)"
+        message={error instanceof Error ? error.message : "Lỗi kết nối máy chủ."}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  if (!data?.available) {
+    return (
+      <EmptyState
+        title="Chưa có dữ liệu kiểm chứng hệ thống"
+        description="Không tìm thấy track_record.csv, calibration_4a.csv hoặc summary.json."
+      />
+    );
+  }
+
+  const minResolved = Math.max(1, data.min_resolved || 30);
+  const resolved = Math.max(0, data.resolved);
+  const progressPct = Math.min(100, Math.round((resolved / minResolved) * 100));
+  const isPublished = data.publish === true;
+
+  const gateNote =
+    data.rows.find((r) => r.note.trim().length > 0)?.note ??
+    `Chưa công bố: cần tối thiểu ${minResolved} trận đã có kết quả để đảm bảo ý nghĩa thống kê.`;
+
+  // Trích xuất an toàn eval_summary (hỗ trợ cả nested coherence và flat keys)
+  const summary = isRecord(data.eval_summary) ? data.eval_summary : {};
+  const coherence = isRecord(summary.coherence) ? summary.coherence : {};
+  const eceObj = isRecord(summary.ece) ? summary.ece : {};
+
+  const poissonMatrixLogLoss =
+    asFiniteNumber(coherence.poisson_matrix_log_loss) ??
+    asFiniteNumber(summary.poisson_matrix_log_loss);
+  const logisticLogLoss =
+    asFiniteNumber(coherence.logistic_log_loss) ??
+    asFiniteNumber(summary.logistic_log_loss);
+  const drawLabelPrecision =
+    asFiniteNumber(coherence.draw_label_precision) ??
+    asFiniteNumber(summary.draw_label_precision);
+  const likeliestScoreExactHit =
+    asFiniteNumber(coherence.likeliest_score_exact_hit) ??
+    asFiniteNumber(summary.likeliest_score_exact_hit);
+  const gapExternalReference = asFiniteNumber(summary.gap_external_reference);
+
+  const nTest = asFiniteNumber(summary.n_test);
+  const testFrom = asString(summary.test_from);
+  const eceH = asFiniteNumber(eceObj.H);
+  const eceD = asFiniteNumber(eceObj.D);
+  const eceA = asFiniteNumber(eceObj.A);
+
+  return (
+    <section className="space-y-5">
+      {/* Khối 1: Cổng kiểm chứng thực chiến (Track Record Gate) */}
+      <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="flex items-center gap-2">
+            {isPublished ? (
+              <CheckCircle2 size={18} className="text-positive-ink" />
+            ) : (
+              <Lock size={18} className="text-warning-ink" />
+            )}
+            <div>
+              <h3 className="text-base font-bold text-ink">
+                Bảng kiểm chứng thực chiến (Mô-đun 5)
+              </h3>
+              <p className="text-xs text-ink-muted">
+                Theo dõi độ chính xác các dự đoán hệ thống sau khi trận đấu kết thúc.
+              </p>
+            </div>
+          </div>
+
+          <Badge tone={isPublished ? "positive" : "warning"}>
+            {isPublished
+              ? `Đã mở công bố (${resolved}/${minResolved} trận)`
+              : `Đang khóa cổng công bố (${resolved}/${minResolved} trận)`}
+          </Badge>
+        </div>
+
+        {/* Tuân thủ cổng publish: khi publish === false TUYỆT ĐỐI KHÔNG hiển thị value */}
+        {!isPublished ? (
+          <div className="rounded-xl border border-warning-border bg-warning-bg/50 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
+              <span className="font-semibold text-warning-ink">
+                Tiến độ tích lũy mẫu kiểm chứng thực tế
+              </span>
+              <span className="font-mono font-bold tabular-nums text-ink">
+                {resolved} / {minResolved} trận ({progressPct}%)
+              </span>
+            </div>
+
+            <div className="h-2.5 w-full overflow-hidden rounded-full border border-warning-border/60 bg-surface">
+              <div
+                className="h-full rounded-full bg-warning-mark transition-all duration-300"
+                style={{ width: `${progressPct}%` }}
+              />
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
+              <p className="text-xs text-ink-secondary leading-relaxed">
+                <strong className="text-warning-ink">Ghi chú cổng kiểm soát:</strong>{" "}
+                {gateNote} (tối thiểu{" "}
+                <span className="font-mono font-semibold tabular-nums">
+                  {minResolved}
+                </span>{" "}
+                trận đã có kết quả trước khi hiển thị tỷ lệ chính thức).
+              </p>
+
+              <button
+                type="button"
+                onClick={() => setActiveTab("readiness")}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer shrink-0"
+              >
+                <span>Mở tab Readiness</span>
+                <ArrowRight size={13} />
+              </button>
+            </div>
+          </div>
+        ) : (
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-3">
+            {data.rows.map((row, idx) => (
+              <div
+                key={`${row.what}-${idx}`}
+                className="rounded-xl border border-positive-border/60 bg-positive-bg/30 p-4 space-y-1.5"
+              >
+                <div className="text-xs font-semibold text-ink-secondary">
+                  {row.what}
+                </div>
+                <div className="font-mono text-2xl font-bold tabular-nums text-positive-ink">
+                  {row.publish && row.value !== null
+                    ? row.value <= 1
+                      ? `${(row.value * 100).toFixed(1)}%`
+                      : row.value.toFixed(3)
+                    : "Đang chờ đủ mẫu"}
+                </div>
+                <div className="text-[11px] text-ink-muted">
+                  Mẫu: <span className="font-mono tabular-nums">{row.n}</span> trận
+                  {row.note ? ` · ${row.note}` : ""}
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+
+      {/* Khối 2: Biểu đồ Calibration 4a + Tóm tắt kiểm thử hệ thống */}
+      <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] gap-5">
+        {/* Biểu đồ Calibration 4a */}
+        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <Activity size={16} className="text-positive-ink" />
+              <h4 className="text-sm font-bold text-ink">
+                Độ hiệu chỉnh xác suất (Calibration 4a)
+              </h4>
+            </div>
+            {eceH !== null || eceD !== null || eceA !== null ? (
+              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                <Badge tone="neutral" size="sm">
+                  ECE H {formatMetric(eceH, 3)}
+                </Badge>
+                <Badge tone="neutral" size="sm">
+                  D {formatMetric(eceD, 3)}
+                </Badge>
+                <Badge tone="neutral" size="sm">
+                  A {formatMetric(eceA, 3)}
+                </Badge>
+              </div>
+            ) : null}
+          </div>
+
+          <p className="text-xs text-ink-muted">
+            So sánh xác suất dự báo trung bình của mô hình 4a với tần suất thực tế trên 3 cửa H / D / A. Đường càng sát đường chéo <span className="font-mono">y = x</span> thì xác suất càng đáng tin cậy.
+          </p>
+
+          {calibrationOption ? (
+            <EChartBase
+              option={calibrationOption}
+              height={320}
+              ariaLabel="Biểu đồ Calibration mô hình 4a cho 3 kết quả H, D, A"
+            />
+          ) : (
+            <EmptyState
+              title="Chưa có dữ liệu Calibration"
+              description="Không tìm thấy các bin hiệu chỉnh trong calibration_4a.csv."
+            />
+          )}
+        </div>
+
+        {/* Tóm tắt kiểm thử mô hình hệ thống (eval_summary) */}
+        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <BarChart3 size={16} className="text-info-ink" />
+              <h4 className="text-sm font-bold text-ink">
+                Tóm tắt kiểm thử mô hình hệ thống
+              </h4>
+            </div>
+            {nTest !== null ? (
+              <Badge tone="neutral" size="sm">
+                {nTest} trận kiểm thử{testFrom ? ` · từ ${testFrom}` : ""}
+              </Badge>
+            ) : null}
+          </div>
+
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
+              <div className="text-[11px] text-ink-muted">
+                Poisson Matrix Log-Loss
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
+                {formatMetric(poissonMatrixLogLoss, 4)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-ink-muted">
+                Từ ma trận tỷ số Poisson 4a
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
+              <div className="text-[11px] text-ink-muted">Logistic Log-Loss</div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
+                {formatMetric(logisticLogLoss, 4)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-ink-muted">
+                Từ mô hình phân loại 1X2
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
+              <div className="text-[11px] text-ink-muted">
+                Độ chính xác nhãn Hòa (Draw Precision)
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-warning-ink">
+                {formatPct(drawLabelPrecision, 1)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-ink-muted">
+                Tỷ lệ đúng khi gắn nhãn Dễ hòa
+              </div>
+            </div>
+
+            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
+              <div className="text-[11px] text-ink-muted">
+                Trúng chính xác tỷ số top-1
+              </div>
+              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-positive-ink">
+                {formatPct(likeliestScoreExactHit, 1)}
+              </div>
+              <div className="mt-0.5 text-[11px] text-ink-muted">
+                Tỷ lệ khớp đúng likeliest_score
+              </div>
+            </div>
+          </div>
+
+          {/* Mốc tham chiếu bên ngoài */}
+          <div className="rounded-xl border border-info-border/50 bg-info-bg/30 p-4 space-y-1.5">
+            <div className="flex items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                <Scale size={14} className="text-info-ink" />
+                <span>Khoảng cách so với Mốc tham chiếu bên ngoài</span>
+              </div>
+              <span className="font-mono text-base font-bold tabular-nums text-info-ink">
+                {gapExternalReference !== null
+                  ? `${gapExternalReference >= 0 ? "+" : ""}${gapExternalReference.toFixed(4)}`
+                  : "—"}
+              </span>
+            </div>
+            <p className="text-[11px] text-ink-secondary leading-relaxed">
+              Chênh lệch Log-Loss giữa mô hình hệ thống và{" "}
+              <strong className="text-ink">Mốc tham chiếu bên ngoài</strong> trên tập kiểm thử (giá trị nhỏ hơn cho thấy mô hình tiệm cận sát hơn với chuẩn tham chiếu thị trường chung).
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

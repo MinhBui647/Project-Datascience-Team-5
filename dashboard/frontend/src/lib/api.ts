@@ -1,5 +1,17 @@
 import type { EdaExplorerResponse, EdaDiagnosticsResponse, EdaFeaturesResponse } from "@/types/eda";
 import type {
+  ReadinessEvidenceResponse,
+  ReadinessIssuesResponse,
+  ReadinessSummaryResponse,
+} from "@/types/readiness";
+import type {
+  SystemClubIntelResponse,
+  SystemMatchPrepResponse,
+  SystemPredictionsResponse,
+  SystemSeasonSimResponse,
+  SystemTrackRecordResponse,
+} from "@/types/system";
+import type {
   ClubCompareResponse,
   ClubDetailResponse,
   DataRefreshResponse,
@@ -161,4 +173,56 @@ export const forecastApi = {
     apiFetch<DataRefreshResponse>(`data/refresh?sync_hf=${syncHf}&live=${live}`, {
       method: "POST",
     }),
+
+  getReadinessSummary: () =>
+    apiFetch<ReadinessSummaryResponse>("readiness/summary"),
+
+  getReadinessIssues: (filters?: {
+    severity?: string;
+    owner?: string;
+    module?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (filters?.severity) q.set("severity", filters.severity);
+    if (filters?.owner) q.set("owner", filters.owner);
+    if (filters?.module) q.set("module", filters.module);
+    return apiFetch<ReadinessIssuesResponse>(
+      `readiness/issues${q.size ? `?${q.toString()}` : ""}`,
+    );
+  },
+
+  getReadinessEvidence: () =>
+    apiFetch<ReadinessEvidenceResponse>("readiness/evidence"),
+
+  getSystemPredictions: (params?: { home?: string; away?: string }) => {
+    const q = new URLSearchParams();
+    if (params?.home) q.set("home", params.home);
+    if (params?.away) q.set("away", params.away);
+    return apiFetch<SystemPredictionsResponse>(
+      `system/predictions${q.size ? `?${q.toString()}` : ""}`,
+    );
+  },
+
+  getSystemMatchPrep: (params?: {
+    home?: string;
+    away?: string;
+    match_id?: string;
+  }) => {
+    const q = new URLSearchParams();
+    if (params?.home) q.set("home", params.home);
+    if (params?.away) q.set("away", params.away);
+    if (params?.match_id) q.set("match_id", params.match_id);
+    return apiFetch<SystemMatchPrepResponse>(
+      `system/match-prep${q.size ? `?${q.toString()}` : ""}`,
+    );
+  },
+
+  getSystemSeasonSimulation: () =>
+    apiFetch<SystemSeasonSimResponse>("system/season-simulation"),
+
+  getSystemClubIntel: () =>
+    apiFetch<SystemClubIntelResponse>("system/club-intel"),
+
+  getSystemTrackRecord: () =>
+    apiFetch<SystemTrackRecordResponse>("system/track-record"),
 };

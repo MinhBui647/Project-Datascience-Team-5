@@ -20,6 +20,14 @@ const ALLOWED_GET_PATHS = new Set<string>([
   "v1/tactical/league-map",
   "v1/network/graph",
   "v1/qa/report",
+  "v1/readiness/summary",
+  "v1/readiness/issues",
+  "v1/readiness/evidence",
+  "v1/system/predictions",
+  "v1/system/match-prep",
+  "v1/system/season-simulation",
+  "v1/system/club-intel",
+  "v1/system/track-record",
 ]);
 
 const ALLOWED_POST_PATHS = new Set<string>([

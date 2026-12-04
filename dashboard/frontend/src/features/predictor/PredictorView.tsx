@@ -29,6 +29,8 @@ import type { MetaResponse } from "@/types/forecast";
 import { ScoreMatrixHeatmap } from "./ScoreMatrixHeatmap";
 import { MatchupFeatureRadar } from "./MatchupFeatureRadar";
 import { TacticalMatchupPanel } from "./TacticalMatchupPanel";
+import { SystemPredictionCard } from "@/features/system/SystemPredictionCard";
+import { LineupTacticsPanel } from "@/features/system/LineupTacticsPanel";
 
 const FEATURED_PAIRS: ReadonlyArray<{ home: string; away: string }> = [
   { home: "Arsenal", away: "Manchester City" },
@@ -94,6 +96,11 @@ export function PredictorView({
 
   const isExpert = audienceMode === "expert";
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
+  const [selectedSystemMatch, setSelectedSystemMatch] = useState<{
+    home: string;
+    away: string;
+    matchId: string;
+  } | null>(null);
 
   const effectiveSeason = season || meta?.latest_season || "";
 
@@ -696,6 +703,18 @@ export function PredictorView({
         </div>
       </div>
 
+      {/* Hệ thống dự đoán chính thức 4a & chọn nhanh trận sắp đá */}
+      <SystemPredictionCard
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        onSelectMatch={(h, a, mId) => {
+          setMatchup(h, a);
+          setSelectedSystemMatch(
+            mId ? { home: h, away: a, matchId: mId } : null,
+          );
+        }}
+      />
+
       {/* Only show skeleton on very first load when there is zero prior data */}
       {query.isLoading && !data ? <LoadingSkeleton variant="predictor" /> : null}
       {query.isError ? (
@@ -1017,6 +1036,19 @@ export function PredictorView({
           />
         </>
       ) : null}
+
+      {/* Đội hình dự kiến (4b) & Khuyến nghị chiến thuật (4c) */}
+      <LineupTacticsPanel
+        homeTeam={homeTeam}
+        awayTeam={awayTeam}
+        matchId={
+          selectedSystemMatch &&
+          selectedSystemMatch.home === homeTeam &&
+          selectedSystemMatch.away === awayTeam
+            ? selectedSystemMatch.matchId
+            : inspectMatchId
+        }
+      />
     </div>
   );
 }

@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState, type KeyboardEvent } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   BookOpen,
+  ClipboardCheck,
   Moon,
   RefreshCw,
   ShieldCheck,
@@ -24,6 +25,7 @@ const TABS: ReadonlyArray<{
 }> = [
   { id: "predict", label: "Phân tích & Dự đoán", shortLabel: "Dự đoán", icon: Sparkles },
   { id: "overview", label: "Toàn cảnh mùa giải & CLB", shortLabel: "Giải đấu & CLB", icon: Trophy },
+  { id: "readiness", label: "Cổng Kiểm định Dữ liệu", shortLabel: "Readiness", icon: ClipboardCheck },
   { id: "lab", label: "Độ tin cậy AI & Góc KHDL", shortLabel: "Độ tin cậy AI", icon: ShieldCheck },
 ];
 
@@ -63,6 +65,22 @@ export function AppHeader({
   const seasons = meta?.seasons ?? (season ? [season] : []);
   const showSeasonSelect = activeTab === "predict" || activeTab === "overview"
     || (activeTab === "lab" && labSubTab === "quality");
+
+  const readinessQuery = useQuery({
+    queryKey: ["readiness-summary"],
+    queryFn: () => forecastApi.getReadinessSummary(),
+    staleTime: 60_000,
+  });
+
+  const readinessDotClass = readinessQuery.data?.available
+    ? readinessQuery.data.verdict === "PASS"
+      ? "bg-positive-mark"
+      : readinessQuery.data.verdict === "PASS_WITH_WARNINGS"
+        ? "bg-warning-mark"
+        : readinessQuery.data.verdict === "FAIL"
+          ? "bg-negative-mark"
+          : null
+    : null;
 
   useEffect(() => {
     if (!refreshFeedback) return;
@@ -157,6 +175,12 @@ export function AppHeader({
                 <Icon size={14} className={current ? "text-positive-ink shrink-0" : "shrink-0"} />
                 <span className="hidden xl:inline">{tab.label}</span>
                 <span className="xl:hidden">{tab.shortLabel}</span>
+                {tab.id === "readiness" && readinessDotClass ? (
+                  <span
+                    aria-hidden="true"
+                    className={`h-2 w-2 rounded-full shrink-0 ${readinessDotClass}`}
+                  />
+                ) : null}
               </button>
             );
           })}

@@ -16,6 +16,7 @@ import { DataQualityView } from "@/features/pipeline/DataQualityView";
 import { EdaFeatureGroups } from "./EdaFeatureGroups";
 import { EdaHighlights } from "./EdaHighlights";
 import { EdaRelationships } from "./EdaRelationships";
+import { TrackRecordGateCard } from "@/features/system/TrackRecordGateCard";
 import type { MetaResponse } from "@/types/forecast";
 
 export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
@@ -81,7 +82,12 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
       />
 
       <div key={labSubTab} className="lab-fade-in space-y-5">
-        {labSubTab === "performance" ? <EvaluationView meta={meta} /> : null}
+        {labSubTab === "performance" ? (
+          <>
+            <TrackRecordGateCard />
+            <EvaluationView meta={meta} />
+          </>
+        ) : null}
 
         {labSubTab === "diagnostics" ? <DeepDiagnosticsView meta={meta} /> : null}
 

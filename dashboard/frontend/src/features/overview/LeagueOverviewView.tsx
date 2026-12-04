@@ -19,6 +19,11 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { SeasonEdaStory } from "./SeasonEdaStory";
 import { ClubPossessionEda } from "./ClubPossessionEda";
 import { ScoreDistributionEda } from "./ScoreDistributionEda";
+import { SeasonSimulationPanel } from "@/features/system/SeasonSimulationPanel";
+import { RankProbabilityHeatmap } from "@/features/system/RankProbabilityHeatmap";
+import { TrueStrengthPanel } from "@/features/system/TrueStrengthPanel";
+import { ScheduleDifficultyPanel } from "@/features/system/ScheduleDifficultyPanel";
+import { StyleProfilePanel } from "@/features/system/StyleProfilePanel";
 import type { EdaVenue } from "@/types/eda";
 
 export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
@@ -30,7 +35,22 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
   const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
   const [venue, setVenue] = useState<EdaVenue>("all");
+  const [systemView, setSystemView] = useState<"sim" | "strength_schedule" | "style">("sim");
   const [bottomView, setBottomView] = useState<"tactical" | "compare">("tactical");
+
+  const seasonSimQuery = useQuery({
+    queryKey: ["system", "season-simulation"],
+    queryFn: () => forecastApi.getSystemSeasonSimulation(),
+    enabled: systemView === "sim",
+    staleTime: 60_000,
+  });
+
+  const clubIntelQuery = useQuery({
+    queryKey: ["system", "club-intel"],
+    queryFn: () => forecastApi.getSystemClubIntel(),
+    enabled: systemView === "strength_schedule" || systemView === "style",
+    staleTime: 60_000,
+  });
 
   const overviewQuery = useQuery({
     queryKey: ["league-overview", season],
@@ -173,6 +193,79 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
         onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
         audienceMode={audienceMode}
       />
+
+      <section id="system-modules" className="space-y-4 scroll-mt-6">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+            Hệ thống Phân tích Mùa giải &amp; CLB (6 Mô-đun)
+          </span>
+          <div className="max-w-[calc(100vw-3rem)] overflow-x-auto">
+            <SegmentedControl<"sim" | "strength_schedule" | "style">
+              ariaLabel="Chọn góc nhìn Hệ thống Phân tích Mùa giải & CLB"
+              value={systemView}
+              onChange={setSystemView}
+              options={[
+                { value: "sim", label: "Mô phỏng BXH & Nhiệt 20×20" },
+                { value: "strength_schedule", label: "Sức mạnh thật & Lịch 5 trận" },
+                { value: "style", label: "Hồ sơ phong cách (Trục 1)" },
+              ]}
+            />
+          </div>
+        </div>
+
+        {systemView === "sim" ? (
+          <div className="space-y-5">
+            <SeasonSimulationPanel
+              data={seasonSimQuery.data}
+              isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
+              error={seasonSimQuery.error}
+              onRetry={() => void seasonSimQuery.refetch()}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+            />
+            <RankProbabilityHeatmap
+              data={seasonSimQuery.data}
+              isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
+              error={seasonSimQuery.error}
+              onRetry={() => void seasonSimQuery.refetch()}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+            />
+          </div>
+        ) : null}
+
+        {systemView === "strength_schedule" ? (
+          <div className="space-y-5">
+            <TrueStrengthPanel
+              data={clubIntelQuery.data}
+              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+              error={clubIntelQuery.error}
+              onRetry={() => void clubIntelQuery.refetch()}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+            />
+            <ScheduleDifficultyPanel
+              data={clubIntelQuery.data}
+              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+              error={clubIntelQuery.error}
+              onRetry={() => void clubIntelQuery.refetch()}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+            />
+          </div>
+        ) : null}
+
+        {systemView === "style" ? (
+          <StyleProfilePanel
+            data={clubIntelQuery.data}
+            isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+            error={clubIntelQuery.error}
+            onRetry={() => void clubIntelQuery.refetch()}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+          />
+        ) : null}
+      </section>
 
       <HistoricalEdaCharts
         clubDetail={clubQuery.data}

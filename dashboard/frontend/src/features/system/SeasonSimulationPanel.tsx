@@ -1,0 +1,401 @@
+"use client";
+
+import { useMemo } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { ArrowUpRight, Info, Trophy } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import { ClubCrest } from "@/components/ui/ClubCrest";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import { forecastApi } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { useDashboardStore } from "@/stores/useDashboardStore";
+import type { SeasonSimRow, SystemSeasonSimResponse } from "@/types/system";
+
+export interface SeasonSimulationPanelProps {
+  data?: SystemSeasonSimResponse;
+  isLoading?: boolean;
+  error?: Error | null;
+  onRetry?: () => void;
+  selectedClub?: string;
+  onSelectClub?: (team: string) => void;
+}
+
+/**
+ * Format simulated season probability strictly avoiding 0% and 100% outputs.
+ * - Any value < 1% (including 0 when matches remain or settled) renders as "< 1%"
+ * - Any value >= 99% renders as "> 99%"
+ */
+export function formatSimPct(p: number, played = 0): string {
+  if (!Number.isFinite(p)) return "—";
+  if (p >= 0.99) return "> 99%";
+  if (p < 0.01 || (played < 38 && p <= 0)) return "< 1%";
+  const rounded = Math.round(p * 100);
+  if (rounded <= 0) return "< 1%";
+  if (rounded >= 100) return "> 99%";
+  return `${rounded}%`;
+}
+
+function getProbCellStyle(
+  prob: number,
+  kind: "title" | "top4" | "relegation",
+): string {
+  if (prob < 0.01) return "text-ink-muted";
+  if (kind === "title") {
+    if (prob >= 0.35) return "bg-positive-bg text-positive-ink font-semibold";
+    if (prob >= 0.1) return "bg-positive-bg/50 text-positive-ink font-medium";
+    return "text-ink";
+  }
+  if (kind === "top4") {
+    if (prob >= 0.65) return "bg-info-bg text-info-ink font-semibold";
+    if (prob >= 0.25) return "bg-info-bg/50 text-info-ink font-medium";
+    return "text-ink";
+  }
+  if (prob >= 0.45) return "bg-negative-bg text-negative-ink font-semibold";
+  if (prob >= 0.15) return "bg-warning-bg/70 text-warning-ink font-medium";
+  return "text-ink";
+}
+
+function getReadinessTone(verdict: string | null | undefined) {
+  const v = (verdict ?? "").toLowerCase();
+  if (v.includes("pass") || v.includes("ready") || v === "ok") return "positive" as const;
+  if (v.includes("fail") || v.includes("block")) return "negative" as const;
+  return "warning" as const;
+}
+
+export function SeasonSimulationPanel({
+  data: propData,
+  isLoading: propLoading,
+  error: propError,
+  onRetry,
+  selectedClub: propSelectedClub,
+  onSelectClub: propOnSelectClub,
+}: SeasonSimulationPanelProps) {
+  const storeClub = useDashboardStore((s) => s.selectedClub);
+  const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
+  const audienceMode = useDashboardStore((s) => s.audienceMode);
+  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+
+  const selectedClub = propSelectedClub ?? storeClub;
+  const onSelectClub = propOnSelectClub ?? storeSetClub;
+  const isExpert = audienceMode === "expert";
+
+  const query = useQuery({
+    queryKey: ["system", "season-simulation"],
+    queryFn: forecastApi.getSystemSeasonSimulation,
+    enabled: propData === undefined,
+    staleTime: 60_000,
+  });
+
+  const data = propData ?? query.data;
+  const isLoading = propLoading ?? (propData === undefined && query.isLoading);
+  const error = propError ?? (propData === undefined ? query.error : null);
+  const handleRetry = onRetry ?? (() => void query.refetch());
+
+  const sortedRows = useMemo<SeasonSimRow[]>(() => {
+    const rows = data?.rows ?? [];
+    return [...rows].sort((a, b) => {
+      if (b.exp_points !== a.exp_points) return b.exp_points - a.exp_points;
+      if (a.exp_rank !== b.exp_rank) return a.exp_rank - b.exp_rank;
+      return b.points - a.points;
+    });
+  }, [data?.rows]);
+
+  const { minScale, maxScale, hasFallback } = useMemo(() => {
+    if (sortedRows.length === 0) {
+      return { minScale: 20, maxScale: 100, hasFallback: false };
+    }
+    let minVal = Infinity;
+    let maxVal = -Infinity;
+    let fallback = false;
+    for (const r of sortedRows) {
+      if (r.points_p10 < minVal) minVal = r.points_p10;
+      if (r.points_p90 > maxVal) maxVal = r.points_p90;
+      if (r.fixtures_fallback_model > 0) fallback = true;
+    }
+    const padMin = Math.max(0, Math.floor(minVal - 3));
+    const padMax = Math.ceil(maxVal + 3);
+    return {
+      minScale: padMin,
+      maxScale: Math.max(padMin + 10, padMax),
+      hasFallback: fallback,
+    };
+  }, [sortedRows]);
+
+  if (isLoading) {
+    return <LoadingSkeleton variant="table" rows={5} />;
+  }
+
+  if (error) {
+    return (
+      <ErrorBanner
+        title="Không thể tải dữ liệu mô phỏng mùa giải"
+        message={error instanceof Error ? error.message : "Đã xảy ra lỗi khi gọi API."}
+        onRetry={handleRetry}
+      />
+    );
+  }
+
+  if (!data || !data.available || sortedRows.length === 0) {
+    return (
+      <div className="dash-card">
+        <EmptyState
+          title="Chưa có dữ liệu mô phỏng mùa giải"
+          description="Mô-đun 6 chưa ghi nhận kết quả mô phỏng Monte Carlo. Kiểm tra trạng thái dữ liệu tại tab Readiness."
+          onReset={() => setActiveTab("readiness")}
+          resetLabel="Kiểm tra Readiness"
+        />
+      </div>
+    );
+  }
+
+  const scaleSpan = maxScale - minScale;
+  const toPct = (val: number) =>
+    Math.max(0, Math.min(100, ((val - minScale) / scaleSpan) * 100));
+
+  return (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <div className="flex flex-wrap items-center gap-2">
+            <Trophy size={16} className="text-positive-mark shrink-0" />
+            <h3 className="dash-card-title">Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</h3>
+            {data.readiness_verdict ? (
+              <button
+                type="button"
+                onClick={() => setActiveTab("readiness")}
+                className="inline-flex items-center gap-1 cursor-pointer group"
+                title="Mở tab Readiness để xem kiểm định điều kiện"
+              >
+                <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
+                  Readiness: {data.readiness_verdict}
+                  <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                </Badge>
+              </button>
+            ) : null}
+          </div>
+          <p className="dash-card-subtitle mt-0.5">
+            Xếp hạng theo điểm kỳ vọng ({data.n_sims.toLocaleString("vi-VN")} lượt mô phỏng). Bấm chọn CLB để đồng bộ phân tích.
+          </p>
+        </div>
+
+        <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+            <span className="inline-block h-2 w-5 rounded-full bg-info-mark/40 border border-info-mark/60" />
+            Khoảng P10–P90
+          </span>
+          <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+            <span className="inline-block h-2.5 w-2.5 rounded-full bg-positive-mark" />
+            Điểm kỳ vọng
+          </span>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto">
+        <table className="w-full text-xs border-collapse">
+          <thead>
+            <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+              <th className="py-2.5 pl-4 pr-2 text-left w-16">Hạng DK</th>
+              <th className="py-2.5 px-2 text-left min-w-[165px]">CLB</th>
+              <th className="py-2.5 px-2 text-right whitespace-nowrap">Đã đá / Điểm</th>
+              <th className="py-2.5 px-3 text-left min-w-[210px]">
+                Khoảng điểm P10–P90 &amp; Kỳ vọng
+              </th>
+              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Vô địch</th>
+              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Top 4</th>
+              <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">Xuống hạng</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-hairline">
+            {sortedRows.map((row, idx) => {
+              const simRank = idx + 1;
+              const isSelected = row.team === selectedClub;
+              const p10Pct = toPct(row.points_p10);
+              const p90Pct = toPct(row.points_p90);
+              const expPct = toPct(row.exp_points);
+              const widthPct = Math.max(2, p90Pct - p10Pct);
+
+              const zoneSeparator =
+                simRank === 4 || simRank === 17
+                  ? "border-b-2 border-b-hairline-strong"
+                  : "";
+
+              return (
+                <tr
+                  key={row.team}
+                  onClick={() => onSelectClub(row.team)}
+                  className={cn(
+                    "cursor-pointer transition-colors",
+                    isSelected
+                      ? "bg-positive-bg/45 hover:bg-positive-bg/60"
+                      : "hover:bg-subtle/60",
+                    zoneSeparator,
+                  )}
+                >
+                  <td className="py-2.5 pl-4 pr-2 align-middle">
+                    <div className="flex items-center gap-1.5">
+                      <span
+                        className={cn(
+                          "inline-block h-4 w-1 rounded-full shrink-0",
+                          simRank <= 4
+                            ? "bg-positive-mark"
+                            : simRank >= 18
+                              ? "bg-negative-mark"
+                              : "bg-transparent",
+                        )}
+                      />
+                      <span className="font-mono font-semibold text-ink">
+                        #{simRank}
+                      </span>
+                      {isExpert ? (
+                        <span className="font-mono text-[10px] text-ink-muted">
+                          ({row.exp_rank.toFixed(1)})
+                        </span>
+                      ) : null}
+                    </div>
+                  </td>
+
+                  <td className="py-2.5 px-2 align-middle">
+                    <div className="flex items-center gap-2.5">
+                      <ClubCrest
+                        teamName={row.team}
+                        shortCode={row.club_id}
+                        size="sm"
+                      />
+                      <div className="min-w-0">
+                        <div
+                          className={cn(
+                            "truncate text-xs",
+                            isSelected
+                              ? "font-bold text-positive-ink"
+                              : "font-medium text-ink",
+                          )}
+                        >
+                          {row.team}
+                        </div>
+                        {isExpert ? (
+                          <div className="text-[10px] text-ink-muted font-mono">
+                            Hạng khả dĩ nhất: #{row.most_likely_rank} ({formatSimPct(row.p_most_likely_rank, row.played)})
+                          </div>
+                        ) : null}
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="py-2.5 px-2 text-right align-middle whitespace-nowrap">
+                    <div className="font-mono font-semibold text-ink">
+                      {row.points} đ
+                    </div>
+                    <div className="font-mono text-[10.5px] text-ink-muted">
+                      {row.played} tr · HS {row.goal_diff >= 0 ? "+" : ""}
+                      {row.goal_diff}
+                    </div>
+                  </td>
+
+                  <td className="py-2.5 px-3 align-middle">
+                    <div className="flex items-center gap-2.5">
+                      <div
+                        className="relative h-4 flex-1 min-w-[115px] flex items-center"
+                        title={`P10: ${row.points_p10.toFixed(1)} | Kỳ vọng: ${row.exp_points.toFixed(1)} | P90: ${row.points_p90.toFixed(1)}`}
+                      >
+                        <div className="w-full h-1.5 rounded-full bg-subtle border border-hairline" />
+                        <div
+                          className="absolute h-2 rounded-full bg-info-mark/45 border border-info-mark/70"
+                          style={{
+                            left: `${p10Pct}%`,
+                            width: `${widthPct}%`,
+                          }}
+                        />
+                        <div
+                          className={cn(
+                            "absolute h-3 w-3 -translate-x-1/2 rounded-full border-2 border-surface shadow-sm",
+                            isSelected ? "bg-positive-mark scale-110" : "bg-positive-mark",
+                          )}
+                          style={{ left: `${expPct}%` }}
+                        />
+                      </div>
+                      <div className="w-[74px] text-right shrink-0">
+                        <div className="font-mono font-semibold text-ink text-[11.5px]">
+                          {row.exp_points.toFixed(1)} đ
+                        </div>
+                        <div className="font-mono text-[10px] text-ink-muted">
+                          {Math.round(row.points_p10)}–{Math.round(row.points_p90)}
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td
+                    className={cn(
+                      "py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      getProbCellStyle(row.p_title, "title"),
+                    )}
+                  >
+                    {formatSimPct(row.p_title, row.played)}
+                  </td>
+
+                  <td
+                    className={cn(
+                      "py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      getProbCellStyle(row.p_top4, "top4"),
+                    )}
+                  >
+                    {formatSimPct(row.p_top4, row.played)}
+                  </td>
+
+                  <td
+                    className={cn(
+                      "py-2.5 pl-2.5 pr-4 text-right align-middle font-mono whitespace-nowrap",
+                      getProbCellStyle(row.p_relegation, "relegation"),
+                    )}
+                  >
+                    {formatSimPct(row.p_relegation, row.played)}
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+
+      <div className="border-t border-hairline bg-subtle/40 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <span className="inline-flex items-center gap-1">
+            <Info size={12} className="shrink-0" />
+            <span>
+              <strong className="text-ink-secondary font-mono">
+                n_sims = {data.n_sims.toLocaleString("vi-VN")}
+              </strong>
+              {data.sigma !== null ? ` · σ = ${data.sigma.toFixed(2)}` : ""}
+            </span>
+          </span>
+          <span>
+            Dữ liệu tính đến:{" "}
+            <strong className="text-ink-secondary font-mono">
+              {data.data_as_of ?? "Không rõ"}
+            </strong>
+          </span>
+          <span>
+            Readiness:{" "}
+            <strong className="text-ink-secondary">
+              {data.readiness_verdict ?? "N/A"}
+            </strong>
+          </span>
+          {hasFallback ? (
+            <span className="text-warning-ink">
+              * Một số trận chưa đủ feature sử dụng mô hình fallback.
+            </span>
+          ) : null}
+        </div>
+        <button
+          type="button"
+          onClick={() => setActiveTab("readiness")}
+          className="text-info-ink hover:underline font-medium cursor-pointer"
+        >
+          Chi tiết kiểm định Readiness →
+        </button>
+      </div>
+    </div>
+  );
+}

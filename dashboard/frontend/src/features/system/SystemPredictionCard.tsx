@@ -1,0 +1,689 @@
+"use client";
+
+import { useMemo } from "react";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import {
+  AlertTriangle,
+  Calendar,
+  Clock,
+  Info,
+  ShieldCheck,
+  Sparkles,
+  Target,
+  TrendingUp,
+} from "lucide-react";
+import { forecastApi } from "@/lib/api";
+import { cn } from "@/lib/cn";
+import { useDashboardStore } from "@/stores/useDashboardStore";
+import { Badge, type BadgeTone } from "@/components/ui/Badge";
+import { ClubCrest } from "@/components/ui/ClubCrest";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { ErrorBanner } from "@/components/ui/ErrorBanner";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import type {
+  KeyFactorItem,
+  SystemPairPredictionRow,
+  SystemPredictionRow,
+  TopScoreItem,
+} from "@/types/system";
+
+export interface SystemPredictionCardProps {
+  homeTeam: string;
+  awayTeam: string;
+  onSelectMatch?: (home: string, away: string, matchId?: string) => void;
+}
+
+function normTeam(name: string | null | undefined): string {
+  return (name ?? "").trim().toLowerCase();
+}
+
+function isSameMatchup(
+  aHome: string,
+  aAway: string,
+  bHome: string,
+  bAway: string,
+): boolean {
+  return normTeam(aHome) === normTeam(bHome) && normTeam(aAway) === normTeam(bAway);
+}
+
+function resolveConclusionBadge(level: string | null): {
+  label: string;
+  tone: BadgeTone;
+} | null {
+  if (!level) return null;
+  const norm = level.trim().toLowerCase();
+  if (norm === "cao") {
+    return { label: "Rất chắc", tone: "positive" };
+  }
+  if (norm === "vừa" || norm === "vua") {
+    return { label: "Khá chắc", tone: "info" };
+  }
+  return { label: level, tone: "neutral" };
+}
+
+function resolveResultStatus(
+  predResult: string,
+  homeTeam: string,
+  awayTeam: string,
+): { label: string; tone: BadgeTone } {
+  const code = predResult.trim().toUpperCase();
+  if (code === "D") {
+    return { label: "Dễ hòa", tone: "warning" };
+  }
+  if (code === "H") {
+    return { label: `Nghiêng về ${homeTeam}`, tone: "positive" };
+  }
+  if (code === "A") {
+    return { label: `Nghiêng về ${awayTeam}`, tone: "info" };
+  }
+  return { label: "Cân bằng", tone: "neutral" };
+}
+
+function formatDateVi(dateStr: string | null | undefined): string {
+  if (!dateStr) return "—";
+  const parts = dateStr.split("-");
+  if (parts.length === 3) {
+    return `${parts[2]}/${parts[1]}/${parts[0]}`;
+  }
+  return dateStr;
+}
+
+function FactorBar({
+  factor,
+  homeTeam,
+  awayTeam,
+  maxAbsImpact,
+}: {
+  factor: KeyFactorItem;
+  homeTeam: string;
+  awayTeam: string;
+  maxAbsImpact: number;
+}) {
+  const favorsHome =
+    factor.favor_team !== null &&
+    normTeam(factor.favor_team) === normTeam(homeTeam);
+  const favorsAway =
+    factor.favor_team !== null &&
+    normTeam(factor.favor_team) === normTeam(awayTeam);
+
+  const absImpact =
+    factor.impact_pct !== null && Number.isFinite(factor.impact_pct)
+      ? Math.abs(factor.impact_pct)
+      : 0;
+  const barPct =
+    maxAbsImpact > 0 && absImpact > 0
+      ? Math.max(8, Math.min(100, Math.round((absImpact / maxAbsImpact) * 100)))
+      : 0;
+
+  const barColor = favorsHome
+    ? "bg-positive-mark"
+    : favorsAway
+      ? "bg-info-mark"
+      : "bg-neutral-mark";
+
+  const badgeTone: BadgeTone = favorsHome
+    ? "positive"
+    : favorsAway
+      ? "info"
+      : "neutral";
+
+  return (
+    <div className="rounded-lg border border-hairline bg-subtle/60 px-3.5 py-2.5">
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <span className="text-xs font-semibold text-ink">{factor.label}</span>
+        <div className="flex items-center gap-1.5">
+          {factor.impact_pct !== null && Number.isFinite(factor.impact_pct) ? (
+            <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-secondary">
+              {factor.impact_pct > 0 ? `+${factor.impact_pct}` : factor.impact_pct}%
+            </span>
+          ) : null}
+          {factor.favor_team ? (
+            <Badge tone={badgeTone} size="sm">
+              {factor.favor_team}
+            </Badge>
+          ) : null}
+        </div>
+      </div>
+      {barPct > 0 ? (
+        <div className="mt-2 h-1.5 w-full overflow-hidden rounded-full bg-surface">
+          <div
+            className={cn("h-full rounded-full transition-all duration-300", barColor)}
+            style={{ width: `${barPct}%` }}
+          />
+        </div>
+      ) : null}
+      <p className="mt-1.5 text-xs text-ink-secondary leading-relaxed">
+        {factor.text}
+      </p>
+    </div>
+  );
+}
+
+export function SystemPredictionCard({
+  homeTeam,
+  awayTeam,
+  onSelectMatch,
+}: SystemPredictionCardProps) {
+  const audienceMode = useDashboardStore((s) => s.audienceMode);
+  const isExpert = audienceMode === "expert";
+
+  const { data, isLoading, isError, error, refetch } = useQuery({
+    queryKey: ["system", "predictions", homeTeam, awayTeam],
+    queryFn: () =>
+      forecastApi.getSystemPredictions({ home: homeTeam, away: awayTeam }),
+    placeholderData: keepPreviousData,
+    staleTime: 60_000,
+  });
+
+  const matchedUpcoming: SystemPredictionRow | null = useMemo(() => {
+    if (!data?.upcoming?.length) return null;
+    return (
+      data.upcoming.find((m) =>
+        isSameMatchup(m.home_team, m.away_team, homeTeam, awayTeam),
+      ) ?? null
+    );
+  }, [data, homeTeam, awayTeam]);
+
+  const active: SystemPredictionRow | SystemPairPredictionRow | null =
+    matchedUpcoming ?? data?.pair ?? null;
+  const isScheduled = matchedUpcoming !== null;
+  const pairData = !isScheduled ? (data?.pair ?? null) : null;
+
+  if (isLoading && !data) {
+    return <LoadingSkeleton variant="cards" rows={2} />;
+  }
+
+  if (isError) {
+    return (
+      <ErrorBanner
+        title="Không thể tải nhận định hệ thống (4a)"
+        message={error instanceof Error ? error.message : "Lỗi kết nối máy chủ."}
+        onRetry={() => void refetch()}
+      />
+    );
+  }
+
+  if (!data?.available) {
+    return (
+      <EmptyState
+        title="Chưa có dữ liệu dự đoán hệ thống"
+        description="Mô-đun 4a chưa xuất dữ liệu predictions.csv hoặc pair_predictions.csv."
+      />
+    );
+  }
+
+  const pHomePct = active ? Math.round(active.p_home * 100) : 0;
+  const pDrawPct = active ? Math.round(active.p_draw * 100) : 0;
+  const pAwayPct = active ? Math.round(active.p_away * 100) : 0;
+
+  const probTotal = Math.max(1, pHomePct + pDrawPct + pAwayPct);
+  const barHomeWidth = (pHomePct / probTotal) * 100;
+  const barDrawWidth = (pDrawPct / probTotal) * 100;
+  const barAwayWidth = Math.max(0, 100 - barHomeWidth - barDrawWidth);
+
+  const conclusionBadge = active
+    ? resolveConclusionBadge(active.conclusion_level)
+    : null;
+  const resultStatus = active
+    ? resolveResultStatus(active.pred_result, active.home_team, active.away_team)
+    : null;
+
+  const maxAbsImpact = active
+    ? active.key_factors.reduce((max, item) => {
+        const v =
+          item.impact_pct !== null && Number.isFinite(item.impact_pct)
+            ? Math.abs(item.impact_pct)
+            : 0;
+        return Math.max(max, v);
+      }, 0)
+    : 0;
+
+  const effectiveDataAsOf = pairData?.data_as_of ?? data.data_as_of;
+  const hasQualityWarning =
+    active !== null &&
+    (active.data_quality_flag !== "ok" || active.model_variant === "fallback");
+
+  return (
+    <section className="space-y-4">
+      {/* Thanh chọn nhanh trận sắp đá (5 vòng tới) */}
+      {data.upcoming.length > 0 ? (
+        <div className="rounded-xl border border-hairline bg-surface p-4">
+          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <Calendar size={14} className="text-positive-ink" />
+              <span>Chọn nhanh trận sắp đá ({data.upcoming.length} trận)</span>
+            </div>
+            {effectiveDataAsOf ? (
+              <span className="text-[11px] text-ink-muted tabular-nums">
+                Dữ liệu tính đến: {formatDateVi(effectiveDataAsOf)}
+              </span>
+            ) : null}
+          </div>
+
+          <div className="flex gap-2 overflow-x-auto pb-1">
+            {data.upcoming.map((match) => {
+              const selected = isSameMatchup(
+                match.home_team,
+                match.away_team,
+                homeTeam,
+                awayTeam,
+              );
+              return (
+                <button
+                  key={match.match_id || `${match.home_team}-${match.away_team}-${match.date}`}
+                  type="button"
+                  onClick={() =>
+                    onSelectMatch?.(
+                      match.home_team,
+                      match.away_team,
+                      match.match_id || undefined,
+                    )
+                  }
+                  className={cn(
+                    "group shrink-0 rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+                    selected
+                      ? "border-positive-border bg-positive-bg/70 text-ink"
+                      : "border-hairline bg-subtle/60 text-ink-secondary hover:border-hairline-strong hover:bg-elevated",
+                  )}
+                >
+                  <div className="flex items-center gap-1.5 text-xs font-semibold">
+                    <ClubCrest teamName={match.home_team} size="xs" />
+                    <span className="text-ink">{match.home_team}</span>
+                    <span className="text-ink-muted">vs</span>
+                    <span className="text-ink">{match.away_team}</span>
+                    <ClubCrest teamName={match.away_team} size="xs" />
+                  </div>
+                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
+                    <span className="inline-flex items-center gap-1">
+                      <Clock size={11} />
+                      {formatDateVi(match.date)}
+                      {match.kickoff_time ? ` · ${match.kickoff_time}` : ""}
+                    </span>
+                    {match.is_overdue ? (
+                      <Badge tone="warning" size="sm">
+                        Chờ kết quả
+                      </Badge>
+                    ) : null}
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      ) : null}
+
+      {/* Khối nhận định cặp đấu */}
+      {!active ? (
+        <div className="rounded-xl border border-hairline bg-surface p-6">
+          <EmptyState
+            title={`Chưa có nhận định cho cặp ${homeTeam} vs ${awayTeam}`}
+            description="Hãy chọn một trận đấu từ danh sách sắp đá hoặc đổi cặp đội để xem phân tích."
+          />
+        </div>
+      ) : (
+        <div className="rounded-xl border border-hairline bg-surface p-5 sm:p-6 space-y-5">
+          {/* Cảnh báo chất lượng dữ liệu / fallback */}
+          {hasQualityWarning ? (
+            <div className="rounded-lg border border-warning-border bg-warning-bg px-4 py-3 text-xs text-warning-ink flex items-start gap-2.5">
+              <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+              <div className="space-y-0.5">
+                <div className="font-semibold">
+                  {active.model_variant === "fallback"
+                    ? "Cảnh báo: Đang sử dụng mô hình dự phòng (fallback)"
+                    : `Cảnh báo chất lượng dữ liệu (${active.data_quality_flag})`}
+                </div>
+                {active.flag_detail ? (
+                  <p className="opacity-90">{active.flag_detail}</p>
+                ) : null}
+                {active.data_quality_flag !== "ok" &&
+                active.model_variant === "fallback" ? (
+                  <p className="opacity-90">
+                    Cờ dữ liệu: <span className="font-mono">{active.data_quality_flag}</span>
+                  </p>
+                ) : null}
+              </div>
+            </div>
+          ) : null}
+
+          {/* Matchup Header + Hero Verdict */}
+          <div className="space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-4">
+              <div className="flex flex-wrap items-center gap-3">
+                <div className="flex items-center gap-2">
+                  <ClubCrest teamName={active.home_team} size="md" />
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-ink-muted">
+                      Đội nhà
+                    </div>
+                    <div className="text-sm font-bold text-ink">
+                      {active.home_team}
+                    </div>
+                  </div>
+                </div>
+                <span className="text-xs font-mono uppercase text-ink-muted px-1">
+                  vs
+                </span>
+                <div className="flex items-center gap-2">
+                  <ClubCrest teamName={active.away_team} size="md" />
+                  <div>
+                    <div className="text-[11px] uppercase tracking-wider text-ink-muted">
+                      Đội khách
+                    </div>
+                    <div className="text-sm font-bold text-ink">
+                      {active.away_team}
+                    </div>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2">
+                {isScheduled && matchedUpcoming ? (
+                  <>
+                    <Badge tone="neutral">
+                      <Calendar size={11} />
+                      {formatDateVi(matchedUpcoming.date)}
+                      {matchedUpcoming.kickoff_time
+                        ? ` · ${matchedUpcoming.kickoff_time}`
+                        : ""}
+                    </Badge>
+                    {matchedUpcoming.is_overdue ? (
+                      <Badge tone="warning">Chờ kết quả</Badge>
+                    ) : null}
+                  </>
+                ) : (
+                  <Badge tone="info">
+                    <Sparkles size={11} />
+                    Dự đoán dựa trên phong độ hiện tại
+                  </Badge>
+                )}
+                {effectiveDataAsOf ? (
+                  <Badge tone="neutral">
+                    Dữ liệu đến {formatDateVi(effectiveDataAsOf)}
+                  </Badge>
+                ) : null}
+              </div>
+            </div>
+
+            {/* Hero Verdict */}
+            <div className="rounded-xl border border-hairline bg-subtle/50 p-4 sm:p-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  Kết luận mô hình hệ thống (4a)
+                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  {conclusionBadge ? (
+                    <Badge tone={conclusionBadge.tone}>
+                      <ShieldCheck size={12} />
+                      {conclusionBadge.label}
+                    </Badge>
+                  ) : null}
+                  {resultStatus ? (
+                    <Badge tone={resultStatus.tone}>{resultStatus.label}</Badge>
+                  ) : null}
+                  <Badge tone="neutral">
+                    Độ tự tin: {Math.round(active.confidence * 100)}%
+                  </Badge>
+                </div>
+              </div>
+
+              <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
+                {active.conclusion}
+              </h3>
+
+              {!isScheduled ? (
+                <p className="mt-1.5 text-xs text-ink-muted flex items-center gap-1.5">
+                  <Info size={13} className="shrink-0" />
+                  <span>
+                    Cặp đấu ngoài lịch thi đấu gần nhất — Dự đoán dựa trên phong độ hiện tại
+                    {pairData?.reference_date
+                      ? ` (mốc tham chiếu ${formatDateVi(pairData.reference_date)})`
+                      : ""}
+                    .
+                  </span>
+                </p>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Thanh 3 xác suất H / D / A (làm tròn số nguyên %) */}
+          <div className="space-y-2.5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-semibold text-ink-secondary">
+                Phân bổ xác suất 3 cửa (H / D / A)
+              </span>
+              {active.pred_result.trim().toUpperCase() === "D" ? (
+                <Badge tone="warning" size="sm">
+                  Trạng thái: Dễ hòa
+                </Badge>
+              ) : null}
+            </div>
+
+            <div className="flex h-3.5 w-full overflow-hidden rounded-full border border-hairline bg-subtle">
+              <div
+                className="h-full bg-positive-mark transition-all duration-300"
+                style={{ width: `${barHomeWidth}%` }}
+                title={`${active.home_team} thắng: ${pHomePct}%`}
+              />
+              <div
+                className="h-full bg-warning-mark transition-all duration-300"
+                style={{ width: `${barDrawWidth}%` }}
+                title={`Hòa: ${pDrawPct}%`}
+              />
+              <div
+                className="h-full bg-info-mark transition-all duration-300"
+                style={{ width: `${barAwayWidth}%` }}
+                title={`${active.away_team} thắng: ${pAwayPct}%`}
+              />
+            </div>
+
+            <div className="grid grid-cols-3 gap-2.5">
+              <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 px-3 py-2">
+                <div className="text-[11px] text-ink-muted truncate">
+                  {active.home_team} thắng (H)
+                </div>
+                <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-positive-ink">
+                  {pHomePct}%
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-warning-border/60 bg-warning-bg/40 px-3 py-2 text-center">
+                <div className="text-[11px] text-ink-muted flex items-center justify-center gap-1">
+                  <span>Hòa (D)</span>
+                  {active.pred_result.trim().toUpperCase() === "D" ? (
+                    <span className="font-semibold text-warning-ink">· Dễ hòa</span>
+                  ) : null}
+                </div>
+                <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-warning-ink">
+                  {pDrawPct}%
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-info-border/60 bg-info-bg/40 px-3 py-2 text-right">
+                <div className="text-[11px] text-ink-muted truncate">
+                  {active.away_team} thắng (A)
+                </div>
+                <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-info-ink">
+                  {pAwayPct}%
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Tách rạch ròi 2 tỷ số */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            {/* Tỷ số dự đoán (cùng chiều) */}
+            <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    Tỷ số dự đoán (cùng chiều)
+                  </span>
+                  {resultStatus ? (
+                    <Badge tone={resultStatus.tone} size="sm">
+                      {resultStatus.label}
+                    </Badge>
+                  ) : null}
+                </div>
+                <div className="mt-3 flex items-baseline gap-3">
+                  <span className="font-mono text-3xl font-bold tabular-nums text-ink">
+                    {active.pred_home_goals} - {active.pred_away_goals}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    ({active.home_team} vs {active.away_team})
+                  </span>
+                </div>
+              </div>
+              <p className="mt-2.5 text-[11px] text-ink-muted leading-relaxed">
+                Tỷ số đại diện đồng bộ với kết luận kết quả 1X2 (bàn thắng kỳ vọng:{" "}
+                <span className="font-mono text-ink-secondary tabular-nums">
+                  {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
+                </span>
+                ).
+              </p>
+            </div>
+
+            {/* Tỷ số đơn lẻ dễ xảy ra nhất + top_scores */}
+            <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
+              <div>
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                    Tỷ số đơn lẻ dễ xảy ra nhất
+                  </span>
+                  <Badge tone="neutral" size="sm">
+                    <Target size={11} />
+                    Poisson top-1
+                  </Badge>
+                </div>
+                <div className="mt-3 flex items-baseline gap-3">
+                  <span className="font-mono text-3xl font-bold tabular-nums text-ink">
+                    {active.likeliest_score || "—"}
+                  </span>
+                  <span className="text-xs text-ink-muted">
+                    Ô tỷ số riêng lẻ xác suất cao nhất
+                  </span>
+                </div>
+              </div>
+
+              {active.top_scores.length > 0 ? (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] text-ink-muted mr-1">
+                    Top tỷ số:
+                  </span>
+                  {active.top_scores.map((item: TopScoreItem, idx: number) => (
+                    <span
+                      key={`${item.score}-${idx}`}
+                      className={cn(
+                        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums",
+                        idx === 0
+                          ? "border-info-border bg-info-bg text-info-ink font-semibold"
+                          : "border-hairline bg-surface text-ink-secondary",
+                      )}
+                    >
+                      {item.score} · {Math.round(item.probability_pct)}%
+                    </span>
+                  ))}
+                </div>
+              ) : null}
+            </div>
+          </div>
+
+          {/* Ngữ cảnh cặp mô phỏng ngoài lịch (nếu có) */}
+          {pairData ? (
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-lg border border-hairline bg-subtle/30 p-3 text-xs">
+              <div>
+                <div className="text-[11px] text-ink-muted">Elo hiện tại</div>
+                <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+                  {pairData.home_elo !== null ? Math.round(pairData.home_elo) : "—"} vs{" "}
+                  {pairData.away_elo !== null ? Math.round(pairData.away_elo) : "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-ink-muted">Thứ hạng BXH</div>
+                <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+                  #{pairData.home_position ?? "—"} vs #{pairData.away_position ?? "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-ink-muted">Phong độ 5 trận</div>
+                <div className="mt-0.5 font-mono font-semibold text-ink">
+                  {pairData.home_form ?? "—"} / {pairData.away_form ?? "—"}
+                </div>
+              </div>
+              <div>
+                <div className="text-[11px] text-ink-muted">Đối đầu gần nhất</div>
+                <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
+                  {pairData.h2h_matches > 0
+                    ? `${pairData.h2h_matches} trận (${pairData.h2h_home_points ?? 0}đ nhà)`
+                    : "Chưa đủ mẫu"}
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {/* Vì sao mô hình nghiêng về đội này? + Độ tin cậy lịch sử */}
+          <div className="space-y-3 border-t border-hairline pt-4">
+            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+              <TrendingUp size={14} className="text-positive-ink" />
+              <span>Vì sao mô hình nghiêng về đội này?</span>
+            </div>
+
+            {active.key_factors.length > 0 ? (
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-2.5">
+                {active.key_factors.map((factor, idx) => (
+                  <FactorBar
+                    key={`${factor.label}-${idx}`}
+                    factor={factor}
+                    homeTeam={active.home_team}
+                    awayTeam={active.away_team}
+                    maxAbsImpact={maxAbsImpact}
+                  />
+                ))}
+              </div>
+            ) : (
+              <p className="text-xs text-ink-muted">
+                Hai đội tương đối cân bằng trên các yếu tố đầu vào chính.
+              </p>
+            )}
+
+            {/* Độ tin cậy lịch sử */}
+            <div className="rounded-lg border border-hairline bg-subtle/50 px-4 py-3 text-xs text-ink-secondary flex items-start gap-2.5">
+              <ShieldCheck size={15} className="mt-0.5 shrink-0 text-positive-ink" />
+              <div>
+                <span className="font-semibold text-ink">Độ tin cậy lịch sử: </span>
+                {active.hist_n > 0 &&
+                active.hist_fav_win_rate !== null &&
+                active.hist_fav_not_lose_rate !== null ? (
+                  <span>
+                    Trong lịch sử{" "}
+                    <strong className="font-mono tabular-nums text-ink">
+                      {active.hist_n}
+                    </strong>{" "}
+                    trận cùng mức tự tin: đội cửa trên thắng{" "}
+                    <strong className="font-mono tabular-nums text-positive-ink">
+                      {Math.round(active.hist_fav_win_rate * 100)}%
+                    </strong>
+                    , không thua{" "}
+                    <strong className="font-mono tabular-nums text-ink">
+                      {Math.round(active.hist_fav_not_lose_rate * 100)}%
+                    </strong>
+                    .
+                  </span>
+                ) : (
+                  <span>Chưa đủ dữ liệu đối chiếu lịch sử cho mức tự tin này.</span>
+                )}
+              </div>
+            </div>
+
+            {isExpert && data.features_sha256 ? (
+              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-ink-muted">
+                <span>variant={active.model_variant}</span>
+                <span>flag={active.data_quality_flag}</span>
+                <span>sha256={data.features_sha256.slice(0, 12)}</span>
+              </div>
+            ) : null}
+          </div>
+        </div>
+      )}
+    </section>
+  );
+}

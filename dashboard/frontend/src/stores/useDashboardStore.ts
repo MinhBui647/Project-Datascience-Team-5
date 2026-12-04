@@ -3,7 +3,7 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type LabTab = "predict" | "overview" | "lab";
+export type LabTab = "predict" | "overview" | "readiness" | "lab";
 export type LabSubTab = "performance" | "diagnostics" | "network" | "quality";
 export type AudienceMode = "general" | "expert";
 export type ThemeMode = "dark" | "light";

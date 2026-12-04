@@ -17,6 +17,10 @@ if str(DATA_ROOT) not in sys.path:
 CLEAN_DIR = DATA_ROOT / "clean"
 MODELING_DIR = CLEAN_DIR / "modeling_outputs"
 LINK_DIR = DATA_ROOT / "link_analysis" / "results"
+READINESS_DIR = DATA_ROOT / "Readiness" / "reports"
+SYSTEM_DIR = DATA_ROOT / "Training_ML_Hethong"
+SYSTEM_OUTPUTS_DIR = SYSTEM_DIR / "outputs"
+SYSTEM_MODELS_DIR = SYSTEM_DIR / "models"
 
 
 def get_cors_origins() -> list[str]:
