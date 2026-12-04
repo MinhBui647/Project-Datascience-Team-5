@@ -24,22 +24,22 @@ import type {
 
 const FEATURE_STATUS_META: Record<
   string,
-  { label: string; tone: BadgeTone; desc: string }
+  { expertLabel: string; generalLabel: string; tone: BadgeTone }
 > = {
   approved: {
-    label: "Đạt chuẩn (approved)",
+    expertLabel: "Đạt chuẩn (approved)",
+    generalLabel: "Đạt chuẩn",
     tone: "positive",
-    desc: "Dùng trực tiếp",
   },
   conditional: {
-    label: "Có điều kiện (conditional)",
+    expertLabel: "Có điều kiện (conditional)",
+    generalLabel: "Dùng kèm lưu ý",
     tone: "warning",
-    desc: "Cần gắn ngưỡng / điều kiện",
   },
   rejected: {
-    label: "Loại bỏ (rejected)",
+    expertLabel: "Loại bỏ (rejected)",
+    generalLabel: "Đã loại bỏ",
     tone: "neutral",
-    desc: "Không đưa vào mô hình",
   },
 };
 
@@ -53,11 +53,13 @@ function formatPValue(val: number | null): string {
   return val.toFixed(4);
 }
 
-function getOutcomeLabelVi(outcome: string): string {
+function getOutcomeLabelVi(outcome: string, isExpert: boolean): string {
   const norm = outcome.trim().toLowerCase();
-  if (norm === "useful") return "Hữu ích (useful)";
-  if (norm === "weak") return "Tác động yếu (weak)";
-  if (norm === "no_gain") return "Không cải thiện (no_gain)";
+  if (norm === "useful") return isExpert ? "Hữu ích (useful)" : "Hữu ích rõ rệt";
+  if (norm === "weak") return isExpert ? "Tác động yếu (weak)" : "Tác động nhẹ";
+  if (norm === "no_gain") {
+    return isExpert ? "Không cải thiện (no_gain)" : "Không cải thiện thêm";
+  }
   return outcome || "—";
 }
 
@@ -70,7 +72,7 @@ export function ReadinessEvidenceCharts({
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
-  const palette = getLabPalette(theme);
+  const palette = useMemo(() => getLabPalette(theme), [theme]);
   const isExpert = audienceMode === "expert";
 
   const [influenceZoom, setInfluenceZoom] = useState<"zoom" | "all">("zoom");
@@ -144,20 +146,22 @@ export function ReadinessEvidenceCharts({
               ? `[${item.ci_low_hda.toFixed(4)}, ${item.ci_high_hda.toFixed(4)}]`
               : "—";
           return `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(item.test_id)} · ${escapeHtml(item.name)}</div>
-            <div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">${escapeHtml(item.features || "—")}</div>
-            <div>Δ Log Loss (HDA): <strong style="font-family:${CHART_FONT_MONO}">${formatSigned(item.delta_hda)}</strong></div>
-            <div>Khoảng tin cậy 95%: <span style="font-family:${CHART_FONT_MONO}">${ciStr}</span></div>
-            <div>p (Holm): <span style="font-family:${CHART_FONT_MONO}">${formatPValue(item.p_holm_hda)}</span></div>
-            <div>Kết luận: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome_hda))}</strong></div>
-            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${item.n_matches.toLocaleString("vi-VN")} trận</div>`;
+            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">${escapeHtml(item.features || "—")}</div>` : ""}
+            <div>${isExpert ? "Δ Log Loss (HDA)" : "Mức thay đổi sai số dự đoán"}: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatSigned(item.delta_hda))}</strong></div>
+            <div>Khoảng tin cậy 95%: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(ciStr)}</span></div>
+            ${isExpert ? `<div>p (Holm): <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatPValue(item.p_holm_hda))}</span></div>` : ""}
+            <div>Kết luận: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome_hda, isExpert))}</strong></div>
+            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_matches.toLocaleString("vi-VN"))} trận</div>`;
         },
       },
-      grid: { top: 18, left: 170, right: 24, bottom: 48 },
+      grid: { top: 18, left: 165, right: 24, bottom: 48 },
       xAxis: {
         type: "value",
         min: xMin,
         max: xMax,
-        name: "Δ Log Loss HDA (âm = giảm sai số dự đoán)",
+        name: isExpert
+          ? "Δ Log Loss HDA (âm = giảm sai số dự đoán)"
+          : "Mức thay đổi sai số (âm = dự đoán chính xác hơn)",
         nameLocation: "middle",
         nameGap: 30,
         nameTextStyle: { color: palette.textMuted, fontSize: 11 },
@@ -176,7 +180,7 @@ export function ReadinessEvidenceCharts({
         axisLabel: {
           color: palette.textPrimary,
           fontSize: 11,
-          width: 156,
+          width: 152,
           overflow: "truncate",
         },
       },
@@ -235,7 +239,7 @@ export function ReadinessEvidenceCharts({
         },
       ],
     };
-  }, [displayedInfluence, palette, theme]);
+  }, [displayedInfluence, isExpert, palette, theme]);
 
   // --- 2. Strength Tests Dumbbell (P1-P6) ---
   const validStrength = useMemo(
@@ -291,6 +295,9 @@ export function ReadinessEvidenceCharts({
       };
     });
 
+    const baseLegend = isExpert ? "R² cơ sở (ppg)" : "Mốc cơ sở (Điểm/trận)";
+    const newLegend = isExpert ? "R² sau bổ sung" : "Sau khi bổ sung";
+
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
@@ -303,12 +310,12 @@ export function ReadinessEvidenceCharts({
           if (!item) return "";
           const gain = item.r2_new - item.r2_base;
           return `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(item.test_id)} · ${escapeHtml(item.name)}</div>
-            <div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">Đặc trưng: ${escapeHtml(item.features || "—")}</div>
-            <div>R² cơ sở (ppg): <span style="font-family:${CHART_FONT_MONO}">${item.r2_base.toFixed(4)}</span></div>
-            <div>R² sau bổ sung: <strong style="font-family:${CHART_FONT_MONO}">${item.r2_new.toFixed(4)}</strong> (<span style="color:${palette.emerald};font-family:${CHART_FONT_MONO}">+${gain.toFixed(4)}</span>)</div>
-            <div>Δ MSE: <span style="font-family:${CHART_FONT_MONO}">${item.delta_mse !== null ? formatSigned(item.delta_mse) : "—"}</span></div>
-            <div>Kết luận: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome))}</strong></div>
-            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${item.n_rows.toLocaleString("vi-VN")} dòng</div>`;
+            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">Đặc trưng: ${escapeHtml(item.features || "—")}</div>` : ""}
+            <div>${escapeHtml(baseLegend)}: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.r2_base.toFixed(4))}</span></div>
+            <div>${escapeHtml(newLegend)}: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.r2_new.toFixed(4))}</strong> (<span style="color:${palette.emerald};font-family:${CHART_FONT_MONO}">+${escapeHtml(gain.toFixed(4))}</span>)</div>
+            ${isExpert ? `<div>Δ MSE: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.delta_mse !== null ? formatSigned(item.delta_mse) : "—")}</span></div>` : ""}
+            <div>Kết luận: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome, isExpert))}</strong></div>
+            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_rows.toLocaleString("vi-VN"))} mẫu</div>`;
         },
       },
       legend: {
@@ -318,12 +325,14 @@ export function ReadinessEvidenceCharts({
         itemWidth: 10,
         itemHeight: 10,
       },
-      grid: { top: 34, left: 165, right: 24, bottom: 48 },
+      grid: { top: 34, left: 160, right: 24, bottom: 48 },
       xAxis: {
         type: "value",
         min: xMin,
         max: xMax,
-        name: "Hệ số giải thích R² (càng cao càng tốt)",
+        name: isExpert
+          ? "Hệ số giải thích R² (càng cao càng tốt)"
+          : "Độ giải thích sức mạnh R² (càng cao càng chuẩn)",
         nameLocation: "middle",
         nameGap: 30,
         nameTextStyle: { color: palette.textMuted, fontSize: 11 },
@@ -342,7 +351,7 @@ export function ReadinessEvidenceCharts({
         axisLabel: {
           color: palette.textPrimary,
           fontSize: 11,
-          width: 150,
+          width: 146,
           overflow: "truncate",
         },
       },
@@ -370,7 +379,7 @@ export function ReadinessEvidenceCharts({
           z: 1,
         },
         {
-          name: "R² cơ sở (ppg)",
+          name: baseLegend,
           type: "scatter",
           symbolSize: 10,
           itemStyle: {
@@ -382,7 +391,7 @@ export function ReadinessEvidenceCharts({
           z: 2,
         },
         {
-          name: "R² sau bổ sung",
+          name: newLegend,
           type: "scatter",
           symbolSize: 11,
           itemStyle: { color: palette.emerald },
@@ -391,7 +400,7 @@ export function ReadinessEvidenceCharts({
         },
       ],
     };
-  }, [displayedStrength, palette, theme]);
+  }, [displayedStrength, isExpert, palette, theme]);
 
   // --- 3. PCA Axis Stability ---
   const displayedAxes = useMemo<StyleAxisItem[]>(
@@ -424,8 +433,8 @@ export function ReadinessEvidenceCharts({
         fontWeight: ax.usable ? ("bold" as const) : ("normal" as const),
         formatter: () =>
           ax.stability !== null
-            ? `${ax.stability.toFixed(3)} · ${ax.usable ? "Dùng được" : "Bị khóa"}`
-            : "Chưa đủ · Bị khóa",
+            ? `${ax.stability.toFixed(3)} · ${ax.usable ? "Dùng được" : "Tạm ẩn"}`
+            : "Chưa đủ · Tạm ẩn",
       },
     }));
 
@@ -441,14 +450,16 @@ export function ReadinessEvidenceCharts({
             .slice(0, 4)
             .map(
               (l) =>
-                `${escapeHtml(l.feature)} (${l.weight >= 0 ? "+" : ""}${l.weight.toFixed(2)})`,
+                `${escapeHtml(l.feature)} (${escapeHtml(l.weight >= 0 ? "+" : "")}${escapeHtml(l.weight.toFixed(2))})`,
             )
             .join(", ");
-          return `<div style="font-weight:600;margin-bottom:4px">Trục phong cách ${ax.axis}</div>
-            <div>Độ ổn định split-half: <strong style="font-family:${CHART_FONT_MONO}">${ax.stability !== null ? ax.stability.toFixed(3) : "Chưa đủ"}</strong> (ngưỡng ${threshold.toFixed(2)})</div>
-            <div>Phương sai giải thích: <span style="font-family:${CHART_FONT_MONO}">${(ax.explained * 100).toFixed(1)}%</span></div>
-            <div>Trạng thái: <strong>${ax.usable ? "Dùng được trên web" : "Bị khóa"}</strong></div>
-            ${loadingsHtml ? `<div style="color:${palette.textMuted};margin-top:4px;font-size:11px">Top loadings: ${loadingsHtml}</div>` : ""}`;
+          const stabilityStr =
+            ax.stability !== null ? ax.stability.toFixed(3) : "Chưa đủ";
+          return `<div style="font-weight:600;margin-bottom:4px">Chiều phong cách ${escapeHtml(ax.axis)}</div>
+            <div>Độ ổn định giữa hai nửa dữ liệu: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(stabilityStr)}</strong> (ngưỡng ${escapeHtml(threshold.toFixed(2))})</div>
+            <div>Mức giải thích lối chơi: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml((ax.explained * 100).toFixed(1))}%</span></div>
+            <div>Trạng thái: <strong>${ax.usable ? "Dùng được trên web" : "Tạm ẩn do chưa ổn định"}</strong></div>
+            ${loadingsHtml ? `<div style="color:${palette.textMuted};margin-top:4px;font-size:11px">${isExpert ? "Top loadings" : "Chỉ số tiêu biểu"}: ${loadingsHtml}</div>` : ""}`;
         },
       },
       grid: { top: 22, left: 68, right: 132, bottom: 38 },
@@ -495,7 +506,7 @@ export function ReadinessEvidenceCharts({
         },
       ],
     };
-  }, [displayedAxes, evidence.style_threshold, palette, theme]);
+  }, [displayedAxes, evidence.style_threshold, isExpert, palette, theme]);
 
   // --- 4. PSI Drift Lollipop ---
   const sortedPsi = useMemo(() => {
@@ -574,19 +585,23 @@ export function ReadinessEvidenceCharts({
           const first = arr[0] as { dataIndex?: number } | undefined;
           const item = displayedPsi[first?.dataIndex ?? -1];
           if (!item) return "";
+          const psiDevStr =
+            item.psi_train_dev !== null ? item.psi_train_dev.toFixed(4) : "—";
           return `<div style="font-weight:600;margin-bottom:4px;font-family:${CHART_FONT_MONO}">${escapeHtml(item.feature)}</div>
             <div>Nhóm: <strong>${escapeHtml(item.group || "—")}</strong> · Trạng thái: <strong>${escapeHtml(item.status || "—")}</strong></div>
-            <div>PSI (Train → Current): <strong style="font-family:${CHART_FONT_MONO};color:${item.psi_train_current >= 0.25 ? palette.rose : palette.emerald}">${item.psi_train_current.toFixed(4)}</strong></div>
-            <div>PSI (Train → Dev): <span style="font-family:${CHART_FONT_MONO}">${item.psi_train_dev !== null ? item.psi_train_dev.toFixed(4) : "—"}</span></div>
+            <div>PSI (Train → Hiện tại): <strong style="font-family:${CHART_FONT_MONO};color:${item.psi_train_current >= 0.25 ? palette.rose : palette.emerald}">${escapeHtml(item.psi_train_current.toFixed(4))}</strong></div>
+            <div>PSI (Train → Dev): <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(psiDevStr)}</span></div>
             ${item.condition ? `<div style="color:${palette.textMuted};margin-top:4px;font-size:11px">Điều kiện: ${escapeHtml(item.condition)}</div>` : ""}`;
         },
       },
-      grid: { top: 24, left: 175, right: 64, bottom: 44 },
+      grid: { top: 24, left: 170, right: 64, bottom: 44 },
       xAxis: {
         type: "value",
         min: 0,
         ...(isZoomed ? { max: zoomCap } : {}),
-        name: "PSI Train → Current (vượt 0.25 tự chuyển sang conditional)",
+        name: isExpert
+          ? "PSI Train → Current (vượt 0.25 tự chuyển sang conditional)"
+          : "Mức biến động phân phối PSI (vượt 0.25 tự gắn lưu ý)",
         nameLocation: "middle",
         nameGap: 28,
         nameTextStyle: { color: palette.textMuted, fontSize: 11 },
@@ -606,7 +621,7 @@ export function ReadinessEvidenceCharts({
           color: palette.textPrimary,
           fontFamily: CHART_FONT_MONO,
           fontSize: 10.5,
-          width: 162,
+          width: 156,
           overflow: "truncate",
         },
       },
@@ -638,7 +653,7 @@ export function ReadinessEvidenceCharts({
         },
       ],
     };
-  }, [displayedPsi, maxPsiValue, psiZoom, palette, theme]);
+  }, [displayedPsi, isExpert, maxPsiValue, psiZoom, palette, theme]);
 
   // --- Track Gate & Feature Registry Metrics ---
   const { track_gate: trackGate, feature_status_counts: featureCounts } = evidence;
@@ -656,24 +671,31 @@ export function ReadinessEvidenceCharts({
     <section aria-label="Bằng chứng kiểm định khoa học" className="space-y-4">
       <div>
         <h2 className="text-base font-bold tracking-tight text-ink">
-          Bằng chứng kiểm định khoa học &amp; độ ổn định
+          {isExpert
+            ? "Bằng chứng kiểm định khoa học & độ ổn định"
+            : "Bằng chứng kiểm định & độ ổn định dữ liệu"}
         </h2>
         <p className="text-xs text-ink-muted mt-0.5">
-          Kết quả kiểm định giả thuyết (I1–I13), sức mạnh thật (P1–P6), độ ổn
-          định trục phong cách PCA, cổng công bố live và mức trôi phân phối PSI.
+          {isExpert
+            ? "Kết quả kiểm định giả thuyết (I1–I13), sức mạnh thật (P1–P6), độ ổn định trục phong cách PCA, cổng công bố live và mức trôi phân phối PSI."
+            : "Tổng hợp kết quả thử nghiệm chứng minh yếu tố nào giúp dự đoán chính xác hơn, chiều lối chơi nào ổn định và dữ liệu mới có biến động bất thường không."}
         </p>
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
         {/* 1. Influence Tests (I1-I13) */}
-        <article className="dash-card">
+        <article className="dash-card min-w-0">
           <div className="dash-card-header">
-            <div>
+            <div className="min-w-0">
               <h3 className="dash-card-title">
-                1. Kiểm định mức cải thiện HDA (I1–I13)
+                {isExpert
+                  ? "1. Kiểm định mức cải thiện HDA (I1–I13)"
+                  : "1. Yếu tố giúp dự đoán chính xác hơn (I1–I13)"}
               </h3>
               <p className="dash-card-subtitle">
-                Mức giảm Log Loss (Δ HDA) và khoảng tin cậy 95% (Holm adjusted)
+                {isExpert
+                  ? "Mức giảm Log Loss (Δ HDA) và khoảng tin cậy 95% (Holm adjusted)"
+                  : "Thanh lệch về bên trái (giá trị âm) cho thấy yếu tố giúp giảm sai số dự đoán"}
               </p>
             </div>
             {i1Test ? (
@@ -694,14 +716,18 @@ export function ReadinessEvidenceCharts({
               <div className="rounded-lg border border-positive-border bg-positive-bg/45 px-3.5 py-2 text-xs flex flex-wrap items-center justify-between gap-2">
                 <span className="text-ink">
                   <strong className="font-mono">I1 · {i1Test.name}:</strong>{" "}
-                  Yếu tố vượt trội nhất, giúp giảm Log Loss{" "}
+                  Yếu tố vượt trội nhất, giúp giảm{" "}
+                  {isExpert ? "Log Loss" : "sai số dự đoán"}{" "}
                   <strong className="font-mono text-positive-ink">
                     {formatSigned(i1Test.delta_hda)}
-                  </strong>{" "}
-                  (p Holm {formatPValue(i1Test.p_holm_hda)}).
+                  </strong>
+                  {isExpert
+                    ? ` (p Holm ${formatPValue(i1Test.p_holm_hda)})`
+                    : ""}
+                  .
                 </span>
                 <Badge size="sm" tone="positive">
-                  Vượt trội · useful
+                  {isExpert ? "Vượt trội · useful" : "Tác động vượt trội"}
                 </Badge>
               </div>
             ) : null}
@@ -721,19 +747,23 @@ export function ReadinessEvidenceCharts({
         </article>
 
         {/* 2. Strength Tests (P1-P6) */}
-        <article className="dash-card">
+        <article className="dash-card min-w-0">
           <div className="dash-card-header">
-            <div>
+            <div className="min-w-0">
               <h3 className="dash-card-title">
-                2. Kiểm định mô-đun Sức mạnh thật (P1–P6)
+                {isExpert
+                  ? "2. Kiểm định mô-đun Sức mạnh thật (P1–P6)"
+                  : "2. Chỉ số phản ánh sức mạnh đội bóng (P1–P6)"}
               </h3>
               <p className="dash-card-subtitle">
-                So sánh R² cơ sở (ppg) → R² sau khi bổ sung từng chỉ số sức mạnh
+                {isExpert
+                  ? "So sánh R² cơ sở (ppg) → R² sau khi bổ sung từng chỉ số sức mạnh"
+                  : "So sánh mức độ giải thích trước và sau khi bổ sung từng chỉ số so với điểm/trận"}
               </p>
             </div>
             <Badge size="sm" tone="info">
               <TrendingUp size={11} />
-              {validStrength.length} phép thử P
+              {validStrength.length} phép thử
             </Badge>
           </div>
 
@@ -753,16 +783,18 @@ export function ReadinessEvidenceCharts({
         </article>
 
         {/* 3. PCA Axis Stability & Track Record Gate */}
-        <article className="dash-card flex flex-col justify-between">
+        <article className="dash-card flex flex-col justify-between min-w-0">
           <div className="dash-card-header">
-            <div>
+            <div className="min-w-0">
               <h3 className="dash-card-title">
-                3. Độ ổn định trục PCA &amp; Cổng Track Record
+                {isExpert
+                  ? "3. Độ ổn định trục PCA & Cổng Track Record"
+                  : "3. Độ ổn định chiều lối chơi & Tiến độ kiểm chứng"}
               </h3>
               <p className="dash-card-subtitle">
-                Ngưỡng mở trục phong cách (≥{" "}
-                {evidence.style_threshold.toFixed(2)}) và tiến độ tích lũy
-                trận live
+                Ngưỡng mở chiều lối chơi (≥{" "}
+                {evidence.style_threshold.toFixed(2)}) và tiến độ tích lũy trận
+                thực tế
               </p>
             </div>
             <Badge
@@ -771,7 +803,7 @@ export function ReadinessEvidenceCharts({
             >
               {trackGate.publish
                 ? "Đã mở công bố"
-                : `${trackGate.resolved}/${trackGate.min_resolved} trận live`}
+                : `${trackGate.resolved}/${trackGate.min_resolved} trận thực tế`}
             </Badge>
           </div>
 
@@ -789,7 +821,7 @@ export function ReadinessEvidenceCharts({
               isExpert ? (
                 <div className="rounded-lg border border-hairline bg-subtle/40 p-3 space-y-2">
                   <div className="text-[11px] font-semibold text-ink-muted uppercase tracking-wide">
-                    Top Loadings theo trục (Chế độ chuyên gia)
+                    Top Loadings theo trục (Chế độ chuyên sâu)
                   </div>
                   <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {evidence.style_axes.map((ax) => (
@@ -826,8 +858,7 @@ export function ReadinessEvidenceCharts({
               ) : (
                 <details className="rounded-lg border border-hairline bg-subtle/35">
                   <summary className="px-3.5 py-2 text-xs font-medium text-ink-secondary cursor-pointer select-none hover:text-ink">
-                    Xem chi tiết thành phần trọng số (top loadings) của từng trục
-                    PCA
+                    Xem chi tiết các chỉ số đóng góp vào từng chiều lối chơi
                   </summary>
                   <div className="border-t border-hairline p-3 grid grid-cols-1 sm:grid-cols-3 gap-2.5">
                     {evidence.style_axes.map((ax) => (
@@ -837,7 +868,7 @@ export function ReadinessEvidenceCharts({
                       >
                         <div className="flex items-center justify-between gap-1 text-xs font-semibold text-ink">
                           <span>
-                            Trục {ax.axis} ({(ax.explained * 100).toFixed(1)}%)
+                            Chiều {ax.axis} ({(ax.explained * 100).toFixed(1)}%)
                           </span>
                           {!ax.usable ? (
                             <Lock size={11} className="text-ink-muted" />
@@ -866,12 +897,14 @@ export function ReadinessEvidenceCharts({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div className="text-xs font-semibold text-ink">
-                    Track Record Gate (Cổng công bố hiệu năng thực tế)
+                    {isExpert
+                      ? "Track Record Gate (Cổng công bố hiệu năng thực tế)"
+                      : "Cổng kiểm chứng thực tế (tối thiểu 30 trận)"}
                   </div>
                   <div className="text-[11.5px] text-ink-muted mt-0.5">
                     {trackGate.publish
-                      ? "Đã đủ cỡ mẫu tối thiểu để công bố tỷ lệ dự đoán live."
-                      : "Đang tích lũy (chưa công bố tỷ lệ live để tránh nhiễu cỡ mẫu nhỏ)."}
+                      ? "Đã đủ cỡ mẫu tối thiểu để công bố tỷ lệ dự đoán chính xác."
+                      : "Đang tích lũy (tạm khóa bảng điểm chính xác live để tránh nhiễu cỡ mẫu nhỏ)."}
                   </div>
                 </div>
                 <div className="font-mono text-sm font-bold text-ink tabular-nums">
@@ -903,18 +936,22 @@ export function ReadinessEvidenceCharts({
               {totalFeaturesRegistered > 0 ? (
                 <div className="pt-2.5 border-t border-hairline flex flex-wrap items-center gap-2">
                   <span className="text-[11px] font-medium text-ink-muted mr-1">
-                    Kho đặc trưng ({totalFeaturesRegistered}):
+                    Kho chỉ số ({totalFeaturesRegistered}):
                   </span>
                   {Object.entries(featureCounts).map(([statusKey, count]) => {
                     const meta = FEATURE_STATUS_META[statusKey.toLowerCase()];
+                    const label = meta
+                      ? isExpert
+                        ? meta.expertLabel
+                        : meta.generalLabel
+                      : statusKey;
                     return (
                       <Badge
                         key={statusKey}
                         size="sm"
                         tone={meta?.tone ?? "neutral"}
                       >
-                        {meta?.label ?? statusKey}:{" "}
-                        <strong className="font-mono">{count}</strong>
+                        {label}: <strong className="font-mono">{count}</strong>
                       </Badge>
                     );
                   })}
@@ -925,16 +962,21 @@ export function ReadinessEvidenceCharts({
         </article>
 
         {/* 4. PSI Drift Lollipop */}
-        <article className="dash-card">
+        <article className="dash-card min-w-0">
           <div className="dash-card-header">
-            <div>
+            <div className="min-w-0">
               <h3 className="dash-card-title flex items-center gap-2">
-                <ShieldAlert size={15} className="text-ink-muted" />
-                <span>4. Độ trôi phân phối đặc trưng (PSI ≥ 0.05)</span>
+                <ShieldAlert size={15} className="text-ink-muted shrink-0" />
+                <span>
+                  {isExpert
+                    ? "4. Độ trôi phân phối đặc trưng (PSI ≥ 0.05)"
+                    : "4. Biến động dữ liệu giữa mùa cũ và hiện tại (PSI ≥ 0.05)"}
+                </span>
               </h3>
               <p className="dash-card-subtitle">
-                So sánh tập Train với hiện tại; vượt vạch đỏ 0.25 tự động chuyển
-                sang conditional
+                {isExpert
+                  ? "So sánh tập Train với hiện tại; vượt vạch đỏ 0.25 tự động chuyển sang conditional"
+                  : "Kiểm tra sự thay đổi phân phối dữ liệu; vượt vạch đỏ 0.25 sẽ tự động gắn lưu ý theo dõi"}
               </p>
             </div>
             {maxPsiValue > 1.5 ? (

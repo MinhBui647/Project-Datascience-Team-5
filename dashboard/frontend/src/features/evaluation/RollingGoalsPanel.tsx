@@ -106,7 +106,7 @@ export function RollingGoalsPanel({
         itemGap: 14,
         textStyle: { color: palette.textSecondary, fontSize: 11 },
       },
-      grid: { top: 40, left: 46, right: 16, bottom: 28 },
+      grid: { top: 52, left: 48, right: 16, bottom: 28 },
       xAxis: {
         type: "category",
         data: ["Đội nhà", "Đội khách"],
@@ -114,7 +114,11 @@ export function RollingGoalsPanel({
       },
       yAxis: {
         type: "value",
+        min: 0,
+        max: (value: { max: number }) =>
+          Number((Math.max(value.max, 0.5) * 1.25).toFixed(2)),
         name: "Bàn thắng TB / trận",
+        nameGap: 14,
         nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
         axisLabel: {
           color: palette.textMuted,

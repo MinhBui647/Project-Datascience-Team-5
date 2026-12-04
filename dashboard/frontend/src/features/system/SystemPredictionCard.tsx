@@ -1,11 +1,12 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Calendar,
   Clock,
+  HelpCircle,
   Info,
   ShieldCheck,
   Sparkles,
@@ -86,6 +87,86 @@ function formatDateVi(dateStr: string | null | undefined): string {
     return `${parts[2]}/${parts[1]}/${parts[0]}`;
   }
   return dateStr;
+}
+
+function resolveReadinessBadge(
+  verdict: string | null | undefined,
+  isExpert: boolean,
+): { label: string; tone: BadgeTone } | null {
+  if (!verdict) return null;
+  const norm = verdict.trim().toUpperCase();
+  if (norm === "PASS") {
+    return {
+      label: isExpert ? "Readiness: PASS" : "Dữ liệu đã kiểm tra",
+      tone: "positive",
+    };
+  }
+  if (norm === "PASS_WITH_WARNINGS") {
+    return {
+      label: isExpert
+        ? "Readiness: PASS_WITH_WARNINGS"
+        : "Dữ liệu đã kiểm tra · Có lưu ý",
+      tone: "warning",
+    };
+  }
+  return {
+    label: isExpert ? `Readiness: ${norm}` : "Dữ liệu cần kiểm tra lại",
+    tone: "negative",
+  };
+}
+
+function ScoreHelpPopover() {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLSpanElement | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    const onDocClick = (e: MouseEvent) => {
+      if (rootRef.current && !rootRef.current.contains(e.target as Node)) {
+        setOpen(false);
+      }
+    };
+    const onEsc = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("mousedown", onDocClick);
+    document.addEventListener("keydown", onEsc);
+    return () => {
+      document.removeEventListener("mousedown", onDocClick);
+      document.removeEventListener("keydown", onEsc);
+    };
+  }, [open]);
+
+  return (
+    <span ref={rootRef} className="relative inline-flex items-center">
+      <button
+        type="button"
+        aria-label="Giải thích tỷ số đơn lẻ dễ xảy ra nhất"
+        aria-expanded={open}
+        title="Ô tỷ số riêng lẻ có xác suất cao nhất từ mô hình bàn thắng; tỷ số chính đồng bộ theo kết quả Thắng/Hòa/Thua."
+        onClick={(e) => {
+          e.stopPropagation();
+          setOpen((v) => !v);
+        }}
+        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer transition-colors"
+      >
+        <HelpCircle size={13} />
+      </button>
+
+      {open ? (
+        <div
+          role="dialog"
+          aria-label="Giải thích tỷ số đơn lẻ"
+          className="absolute left-0 top-6 z-50 w-72 rounded-xl border border-hairline-strong bg-elevated p-3 text-left text-xs shadow-lg"
+        >
+          <div className="font-semibold text-ink">Đơn lẻ dễ xảy ra nhất</div>
+          <p className="mt-1 text-ink-secondary leading-relaxed">
+            Là ô tỷ số riêng lẻ có xác suất cao nhất từ phân phối bàn thắng; tỷ số chính phía trên đồng bộ với cửa Thắng/Hòa/Thua có tổng xác suất cao nhất.
+          </p>
+        </div>
+      ) : null}
+    </span>
+  );
 }
 
 function FactorBar({
@@ -239,9 +320,16 @@ export function SystemPredictionCard({
     : 0;
 
   const effectiveDataAsOf = pairData?.data_as_of ?? data.data_as_of;
+  const readinessBadge = resolveReadinessBadge(data.readiness_verdict, isExpert);
   const hasQualityWarning =
     active !== null &&
     (active.data_quality_flag !== "ok" || active.model_variant === "fallback");
+  const likeliestMatch = active?.likeliest_score
+    ? active.top_scores.find((t) => t.score === active.likeliest_score)
+    : undefined;
+  const otherTopScores = active
+    ? active.top_scores.filter((t) => t.score !== active.likeliest_score)
+    : [];
 
   return (
     <section className="space-y-4">
@@ -329,13 +417,18 @@ export function SystemPredictionCard({
               <div className="space-y-0.5">
                 <div className="font-semibold">
                   {active.model_variant === "fallback"
-                    ? "Cảnh báo: Đang sử dụng mô hình dự phòng (fallback)"
-                    : `Cảnh báo chất lượng dữ liệu (${active.data_quality_flag})`}
+                    ? isExpert
+                      ? "Cảnh báo: Đang sử dụng mô hình dự phòng (fallback)"
+                      : "Lưu ý: Đang sử dụng mô hình dự phòng cho cặp đấu này"
+                    : isExpert
+                      ? `Cảnh báo chất lượng dữ liệu (${active.data_quality_flag})`
+                      : "Dữ liệu đã kiểm tra · Có lưu ý"}
                 </div>
                 {active.flag_detail ? (
                   <p className="opacity-90">{active.flag_detail}</p>
                 ) : null}
-                {active.data_quality_flag !== "ok" &&
+                {isExpert &&
+                active.data_quality_flag !== "ok" &&
                 active.model_variant === "fallback" ? (
                   <p className="opacity-90">
                     Cờ dữ liệu: <span className="font-mono">{active.data_quality_flag}</span>
@@ -401,6 +494,9 @@ export function SystemPredictionCard({
                     Dữ liệu đến {formatDateVi(effectiveDataAsOf)}
                   </Badge>
                 ) : null}
+                {readinessBadge ? (
+                  <Badge tone={readinessBadge.tone}>{readinessBadge.label}</Badge>
+                ) : null}
               </div>
             </div>
 
@@ -408,7 +504,7 @@ export function SystemPredictionCard({
             <div className="rounded-xl border border-hairline bg-subtle/50 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
                 <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  Kết luận mô hình hệ thống (4a)
+                  {isExpert ? "Kết luận mô hình hệ thống (4a)" : "Nhận định chính từ hệ thống"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {conclusionBadge ? (
@@ -509,75 +605,137 @@ export function SystemPredictionCard({
             </div>
           </div>
 
-          {/* Tách rạch ròi 2 tỷ số */}
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-            {/* Tỷ số dự đoán (cùng chiều) */}
-            <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Tỷ số dự đoán (cùng chiều)
+          {/* Tỷ số dự đoán (Phổ thông: 1 tỷ số chính + dải chip phụ; Chuyên sâu: 2 ô đối chiếu) */}
+          {isExpert ? (
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Tỷ số theo kết quả */}
+              <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      Tỷ số theo kết quả
+                    </span>
+                    {resultStatus ? (
+                      <Badge tone={resultStatus.tone} size="sm">
+                        {resultStatus.label}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-3">
+                    <span className="font-mono text-3xl font-bold tabular-nums text-ink">
+                      {active.pred_home_goals} - {active.pred_away_goals}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      ({active.home_team} vs {active.away_team})
+                    </span>
+                  </div>
+                </div>
+                <p className="mt-2.5 text-[11px] text-ink-muted leading-relaxed">
+                  Tỷ số đại diện đồng bộ với kết luận kết quả 1X2 (bàn thắng kỳ vọng:{" "}
+                  <span className="font-mono text-ink-secondary tabular-nums">
+                    {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
                   </span>
-                  {resultStatus ? (
-                    <Badge tone={resultStatus.tone} size="sm">
-                      {resultStatus.label}
+                  ).
+                </p>
+              </div>
+
+              {/* Ô đơn lẻ cao nhất + top_scores */}
+              <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
+                <div>
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      Ô đơn lẻ cao nhất
+                    </span>
+                    <Badge tone="neutral" size="sm">
+                      <Target size={11} />
+                      Poisson top-1
                     </Badge>
-                  ) : null}
+                  </div>
+                  <div className="mt-3 flex items-baseline gap-3">
+                    <span className="font-mono text-3xl font-bold tabular-nums text-ink">
+                      {active.likeliest_score || "—"}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      Ô tỷ số riêng lẻ xác suất cao nhất
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span className="font-mono text-3xl font-bold tabular-nums text-ink">
-                    {active.pred_home_goals} - {active.pred_away_goals}
-                  </span>
-                  <span className="text-xs text-ink-muted">
-                    ({active.home_team} vs {active.away_team})
-                  </span>
-                </div>
+
+                {active.top_scores.length > 0 ? (
+                  <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                    <span className="text-[11px] text-ink-muted mr-1">
+                      Top tỷ số:
+                    </span>
+                    {active.top_scores.map((item: TopScoreItem, idx: number) => (
+                      <span
+                        key={`${item.score}-${idx}`}
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums",
+                          idx === 0
+                            ? "border-info-border bg-info-bg text-info-ink font-semibold"
+                            : "border-hairline bg-surface text-ink-secondary",
+                        )}
+                      >
+                        {item.score} · {Math.round(item.probability_pct)}%
+                      </span>
+                    ))}
+                  </div>
+                ) : null}
               </div>
-              <p className="mt-2.5 text-[11px] text-ink-muted leading-relaxed">
-                Tỷ số đại diện đồng bộ với kết luận kết quả 1X2 (bàn thắng kỳ vọng:{" "}
-                <span className="font-mono text-ink-secondary tabular-nums">
-                  {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
-                </span>
-                ).
-              </p>
             </div>
-
-            {/* Tỷ số đơn lẻ dễ xảy ra nhất + top_scores */}
-            <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
-              <div>
-                <div className="flex items-center justify-between gap-2">
-                  <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                    Tỷ số đơn lẻ dễ xảy ra nhất
-                  </span>
-                  <Badge tone="neutral" size="sm">
-                    <Target size={11} />
-                    Poisson top-1
-                  </Badge>
+          ) : (
+            <div className="space-y-2.5">
+              {/* 1 tỷ số chính cỡ lớn duy nhất */}
+              <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                      Tỷ số dự đoán
+                    </span>
+                    {resultStatus ? (
+                      <Badge tone={resultStatus.tone} size="sm">
+                        {resultStatus.label}
+                      </Badge>
+                    ) : null}
+                  </div>
+                  <div className="flex items-baseline gap-3">
+                    <span className="font-mono text-3xl sm:text-4xl font-bold tabular-nums text-ink">
+                      {active.pred_home_goals} - {active.pred_away_goals}
+                    </span>
+                    <span className="text-xs text-ink-muted">
+                      ({active.home_team} vs {active.away_team})
+                    </span>
+                  </div>
                 </div>
-                <div className="mt-3 flex items-baseline gap-3">
-                  <span className="font-mono text-3xl font-bold tabular-nums text-ink">
-                    {active.likeliest_score || "—"}
+                <p className="text-[11.5px] text-ink-muted leading-relaxed sm:max-w-xs sm:text-right">
+                  Đồng bộ với kết luận thắng/hòa/thua (bàn thắng kỳ vọng:{" "}
+                  <span className="font-mono text-ink-secondary tabular-nums">
+                    {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
                   </span>
-                  <span className="text-xs text-ink-muted">
-                    Ô tỷ số riêng lẻ xác suất cao nhất
-                  </span>
-                </div>
+                  ).
+                </p>
               </div>
 
-              {active.top_scores.length > 0 ? (
-                <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] text-ink-muted mr-1">
-                    Top tỷ số:
+              {/* 1 dải chip phụ nhỏ cho likeliest_score + top_scores */}
+              {active.likeliest_score || active.top_scores.length > 0 ? (
+                <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-subtle/25 px-3 py-2">
+                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted mr-1">
+                    <Target size={11} className="text-info-ink shrink-0" />
+                    <span>Đơn lẻ dễ xảy ra nhất</span>
+                    <ScoreHelpPopover />
                   </span>
-                  {active.top_scores.map((item: TopScoreItem, idx: number) => (
+                  {active.likeliest_score ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-bg px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-info-ink">
+                      {active.likeliest_score}
+                      {likeliestMatch
+                        ? ` · ${Math.round(likeliestMatch.probability_pct)}%`
+                        : ""}
+                    </span>
+                  ) : null}
+                  {otherTopScores.map((item: TopScoreItem, idx: number) => (
                     <span
                       key={`${item.score}-${idx}`}
-                      className={cn(
-                        "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums",
-                        idx === 0
-                          ? "border-info-border bg-info-bg text-info-ink font-semibold"
-                          : "border-hairline bg-surface text-ink-secondary",
-                      )}
+                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-secondary"
                     >
                       {item.score} · {Math.round(item.probability_pct)}%
                     </span>
@@ -585,7 +743,7 @@ export function SystemPredictionCard({
                 </div>
               ) : null}
             </div>
-          </div>
+          )}
 
           {/* Ngữ cảnh cặp mô phỏng ngoài lịch (nếu có) */}
           {pairData ? (

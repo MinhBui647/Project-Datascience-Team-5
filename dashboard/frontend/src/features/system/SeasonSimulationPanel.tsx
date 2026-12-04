@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Info, Trophy } from "lucide-react";
+import { ArrowUpRight, CalendarClock, Info, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -59,10 +59,39 @@ function getProbCellStyle(
 
 function getReadinessTone(verdict: string | null | undefined) {
   const v = (verdict ?? "").toLowerCase();
+  if (v.includes("warn") || v.includes("conditional")) return "warning" as const;
   if (v.includes("pass") || v.includes("ready") || v === "ok") return "positive" as const;
   if (v.includes("fail") || v.includes("block")) return "negative" as const;
   return "warning" as const;
 }
+
+function formatReadinessLabel(verdict: string | null | undefined, isExpert: boolean): string {
+  if (!verdict) return isExpert ? "Readiness: N/A" : "Dữ liệu đang kiểm tra";
+  if (isExpert) return `Readiness: ${verdict}`;
+  const v = verdict.toUpperCase();
+  if (v === "PASS_WITH_WARNINGS" || v.includes("WARN")) {
+    return "Dữ liệu đã kiểm tra · Có lưu ý";
+  }
+  if (v === "PASS" || v === "READY" || v === "OK") {
+    return "Dữ liệu đạt chuẩn";
+  }
+  if (v.includes("FAIL") || v.includes("BLOCK")) {
+    return "Dữ liệu chưa đạt chuẩn";
+  }
+  return verdict;
+}
+
+type MobileProbMetric = "title" | "top4" | "relegation";
+
+const MOBILE_PROB_OPTIONS: ReadonlyArray<{
+  key: MobileProbMetric;
+  shortLabel: string;
+  colHeader: string;
+}> = [
+  { key: "title", shortLabel: "Vô địch", colHeader: "Vô địch" },
+  { key: "top4", shortLabel: "Top 4", colHeader: "Top 4" },
+  { key: "relegation", shortLabel: "Rớt", colHeader: "Rớt hạng" },
+];
 
 export function SeasonSimulationPanel({
   data: propData,
@@ -76,6 +105,8 @@ export function SeasonSimulationPanel({
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+
+  const [mobileProbMetric, setMobileProbMetric] = useState<MobileProbMetric>("top4");
 
   const selectedClub = propSelectedClub ?? storeClub;
   const onSelectClub = propOnSelectClub ?? storeSetClub;
@@ -154,6 +185,9 @@ export function SeasonSimulationPanel({
   const toPct = (val: number) =>
     Math.max(0, Math.min(100, ((val - minScale) / scaleSpan) * 100));
 
+  const activeMobileOption =
+    MOBILE_PROB_OPTIONS.find((o) => o.key === mobileProbMetric) ?? MOBILE_PROB_OPTIONS[1]!;
+
   return (
     <div className="dash-card">
       <div className="dash-card-header">
@@ -161,6 +195,10 @@ export function SeasonSimulationPanel({
           <div className="flex flex-wrap items-center gap-2">
             <Trophy size={16} className="text-positive-mark shrink-0" />
             <h3 className="dash-card-title">Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</h3>
+            <Badge tone="info" size="sm">
+              <CalendarClock size={11} className="shrink-0" />
+              Dữ liệu mô phỏng tính đến {data.data_as_of ?? "Không rõ"}
+            </Badge>
             {data.readiness_verdict ? (
               <button
                 type="button"
@@ -169,7 +207,7 @@ export function SeasonSimulationPanel({
                 title="Mở tab Readiness để xem kiểm định điều kiện"
               >
                 <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
-                  Readiness: {data.readiness_verdict}
+                  {formatReadinessLabel(data.readiness_verdict, isExpert)}
                   <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
@@ -192,19 +230,53 @@ export function SeasonSimulationPanel({
         </div>
       </div>
 
+      {/* Bộ chuyển nhanh cột xác suất trên màn hình nhỏ (< 640px) */}
+      <div className="flex sm:hidden items-center justify-between gap-2 border-b border-hairline bg-subtle/40 px-3 py-2 text-[11px]">
+        <span className="font-medium text-ink-muted">Cột xác suất:</span>
+        <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5" role="group" aria-label="Chọn loại xác suất hiển thị">
+          {MOBILE_PROB_OPTIONS.map((opt) => {
+            const active = mobileProbMetric === opt.key;
+            return (
+              <button
+                key={opt.key}
+                type="button"
+                aria-pressed={active}
+                onClick={() => setMobileProbMetric(opt.key)}
+                className={cn(
+                  "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                  active
+                    ? "bg-positive-bg text-positive-ink font-semibold"
+                    : "text-ink-secondary hover:text-ink",
+                )}
+              >
+                {opt.shortLabel}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
           <thead>
             <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
-              <th className="py-2.5 pl-4 pr-2 text-left w-16">Hạng DK</th>
-              <th className="py-2.5 px-2 text-left min-w-[165px]">CLB</th>
-              <th className="py-2.5 px-2 text-right whitespace-nowrap">Đã đá / Điểm</th>
-              <th className="py-2.5 px-3 text-left min-w-[210px]">
+              <th className="py-2.5 pl-3 pr-1.5 sm:pl-4 sm:pr-2 text-left w-10 sm:w-16">
+                <span className="sm:hidden">#</span>
+                <span className="hidden sm:inline">Hạng DK</span>
+              </th>
+              <th className="py-2.5 px-1.5 sm:px-2 text-left min-w-0 sm:min-w-[165px]">CLB</th>
+              <th className="py-2.5 px-1.5 text-right whitespace-nowrap w-[94px] sm:hidden">
+                Điểm DK
+              </th>
+              <th className="hidden sm:table-cell py-2.5 px-3 text-left min-w-[200px]">
                 Khoảng điểm P10–P90 &amp; Kỳ vọng
               </th>
-              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Vô địch</th>
-              <th className="py-2.5 px-2.5 text-right whitespace-nowrap">Top 4</th>
-              <th className="py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">Xuống hạng</th>
+              <th className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap w-[68px] sm:hidden">
+                {activeMobileOption.colHeader}
+              </th>
+              <th className="hidden sm:table-cell py-2.5 px-2.5 text-right whitespace-nowrap">Vô địch</th>
+              <th className="hidden sm:table-cell py-2.5 px-2.5 text-right whitespace-nowrap">Top 4</th>
+              <th className="hidden sm:table-cell py-2.5 pl-2.5 pr-4 text-right whitespace-nowrap">Xuống hạng</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-hairline">
@@ -221,6 +293,13 @@ export function SeasonSimulationPanel({
                   ? "border-b-2 border-b-hairline-strong"
                   : "";
 
+              const mobileProbVal =
+                mobileProbMetric === "title"
+                  ? row.p_title
+                  : mobileProbMetric === "top4"
+                    ? row.p_top4
+                    : row.p_relegation;
+
               return (
                 <tr
                   key={row.team}
@@ -233,8 +312,8 @@ export function SeasonSimulationPanel({
                     zoneSeparator,
                   )}
                 >
-                  <td className="py-2.5 pl-4 pr-2 align-middle">
-                    <div className="flex items-center gap-1.5">
+                  <td className="py-2.5 pl-3 pr-1.5 sm:pl-4 sm:pr-2 align-middle">
+                    <div className="flex items-center gap-1 sm:gap-1.5">
                       <span
                         className={cn(
                           "inline-block h-4 w-1 rounded-full shrink-0",
@@ -249,15 +328,15 @@ export function SeasonSimulationPanel({
                         #{simRank}
                       </span>
                       {isExpert ? (
-                        <span className="font-mono text-[10px] text-ink-muted">
+                        <span className="hidden sm:inline font-mono text-[10px] text-ink-muted">
                           ({row.exp_rank.toFixed(1)})
                         </span>
                       ) : null}
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-2 align-middle">
-                    <div className="flex items-center gap-2.5">
+                  <td className="py-2.5 px-1.5 sm:px-2 align-middle max-w-[160px] sm:max-w-none">
+                    <div className="flex items-center gap-2 sm:gap-2.5">
                       <ClubCrest
                         teamName={row.team}
                         shortCode={row.club_id}
@@ -274,8 +353,17 @@ export function SeasonSimulationPanel({
                         >
                           {row.team}
                         </div>
+                        <div className="text-[10.5px] text-ink-muted font-mono truncate">
+                          {row.played} tr · {row.points}đ
+                          {isExpert ? (
+                            <span className="hidden sm:inline">
+                              {" "}· HS {row.goal_diff >= 0 ? "+" : ""}
+                              {row.goal_diff}
+                            </span>
+                          ) : null}
+                        </div>
                         {isExpert ? (
-                          <div className="text-[10px] text-ink-muted font-mono">
+                          <div className="hidden sm:block text-[10px] text-ink-muted font-mono">
                             Hạng khả dĩ nhất: #{row.most_likely_rank} ({formatSimPct(row.p_most_likely_rank, row.played)})
                           </div>
                         ) : null}
@@ -283,20 +371,37 @@ export function SeasonSimulationPanel({
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-2 text-right align-middle whitespace-nowrap">
-                    <div className="font-mono font-semibold text-ink">
-                      {row.points} đ
+                  {/* Mobile Điểm DK + thanh micro-bar 4px P10–P90 */}
+                  <td className="py-2.5 px-1.5 text-right align-middle sm:hidden">
+                    <div className="font-mono font-semibold text-ink text-[11.5px]">
+                      {row.exp_points.toFixed(1)} đ
                     </div>
-                    <div className="font-mono text-[10.5px] text-ink-muted">
-                      {row.played} tr · HS {row.goal_diff >= 0 ? "+" : ""}
-                      {row.goal_diff}
+                    <div
+                      className="relative mt-1 h-1 w-full rounded-full bg-subtle border border-hairline"
+                      title={`P10: ${row.points_p10.toFixed(1)} | Kỳ vọng: ${row.exp_points.toFixed(1)} | P90: ${row.points_p90.toFixed(1)}`}
+                    >
+                      <div
+                        className="absolute top-0 h-full rounded-full bg-info-mark/65"
+                        style={{
+                          left: `${p10Pct}%`,
+                          width: `${widthPct}%`,
+                        }}
+                      />
+                      <div
+                        className="absolute top-1/2 h-2 w-2 -translate-x-1/2 -translate-y-1/2 rounded-full bg-positive-mark border border-surface"
+                        style={{ left: `${expPct}%` }}
+                      />
+                    </div>
+                    <div className="mt-0.5 font-mono text-[9.5px] text-ink-muted">
+                      {Math.round(row.points_p10)}–{Math.round(row.points_p90)}
                     </div>
                   </td>
 
-                  <td className="py-2.5 px-3 align-middle">
+                  {/* Desktop Khoảng điểm P10–P90 & Kỳ vọng */}
+                  <td className="hidden sm:table-cell py-2.5 px-3 align-middle">
                     <div className="flex items-center gap-2.5">
                       <div
-                        className="relative h-4 flex-1 min-w-[115px] flex items-center"
+                        className="relative h-4 flex-1 min-w-[110px] flex items-center"
                         title={`P10: ${row.points_p10.toFixed(1)} | Kỳ vọng: ${row.exp_points.toFixed(1)} | P90: ${row.points_p90.toFixed(1)}`}
                       >
                         <div className="w-full h-1.5 rounded-full bg-subtle border border-hairline" />
@@ -326,9 +431,20 @@ export function SeasonSimulationPanel({
                     </div>
                   </td>
 
+                  {/* Mobile 1 cột xác suất theo nút chuyển nhanh */}
                   <td
                     className={cn(
-                      "py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      "py-2.5 pl-1.5 pr-3 text-right align-middle font-mono whitespace-nowrap sm:hidden",
+                      getProbCellStyle(mobileProbVal, mobileProbMetric),
+                    )}
+                  >
+                    {formatSimPct(mobileProbVal, row.played)}
+                  </td>
+
+                  {/* Desktop 3 cột xác suất */}
+                  <td
+                    className={cn(
+                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
                       getProbCellStyle(row.p_title, "title"),
                     )}
                   >
@@ -337,7 +453,7 @@ export function SeasonSimulationPanel({
 
                   <td
                     className={cn(
-                      "py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
                       getProbCellStyle(row.p_top4, "top4"),
                     )}
                   >
@@ -346,7 +462,7 @@ export function SeasonSimulationPanel({
 
                   <td
                     className={cn(
-                      "py-2.5 pl-2.5 pr-4 text-right align-middle font-mono whitespace-nowrap",
+                      "hidden sm:table-cell py-2.5 pl-2.5 pr-4 text-right align-middle font-mono whitespace-nowrap",
                       getProbCellStyle(row.p_relegation, "relegation"),
                     )}
                   >
@@ -363,12 +479,22 @@ export function SeasonSimulationPanel({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1">
             <Info size={12} className="shrink-0" />
-            <span>
-              <strong className="text-ink-secondary font-mono">
-                n_sims = {data.n_sims.toLocaleString("vi-VN")}
-              </strong>
-              {data.sigma !== null ? ` · σ = ${data.sigma.toFixed(2)}` : ""}
-            </span>
+            {isExpert ? (
+              <span>
+                <strong className="text-ink-secondary font-mono">
+                  n_sims = {data.n_sims.toLocaleString("vi-VN")}
+                </strong>
+                {data.sigma !== null ? ` · σ = ${data.sigma.toFixed(2)}` : ""}
+              </span>
+            ) : (
+              <span>
+                Ước lượng từ{" "}
+                <strong className="text-ink-secondary">
+                  {data.n_sims.toLocaleString("vi-VN")} lượt mô phỏng
+                </strong>{" "}
+                mùa giải có tính biến động phong độ
+              </span>
+            )}
           </span>
           <span>
             Dữ liệu tính đến:{" "}
@@ -377,14 +503,24 @@ export function SeasonSimulationPanel({
             </strong>
           </span>
           <span>
-            Readiness:{" "}
-            <strong className="text-ink-secondary">
-              {data.readiness_verdict ?? "N/A"}
-            </strong>
+            {isExpert ? (
+              <>
+                Readiness:{" "}
+                <strong className="text-ink-secondary">
+                  {data.readiness_verdict ?? "N/A"}
+                </strong>
+              </>
+            ) : (
+              <strong className="text-ink-secondary">
+                {formatReadinessLabel(data.readiness_verdict, false)}
+              </strong>
+            )}
           </span>
           {hasFallback ? (
             <span className="text-warning-ink">
-              * Một số trận chưa đủ feature sử dụng mô hình fallback.
+              {isExpert
+                ? "* Một số trận chưa đủ feature sử dụng mô hình fallback."
+                : "* Một số trận thiếu dữ liệu chi tiết được tính bằng mô hình dự phòng."}
             </span>
           ) : null}
         </div>
@@ -393,7 +529,7 @@ export function SeasonSimulationPanel({
           onClick={() => setActiveTab("readiness")}
           className="text-info-ink hover:underline font-medium cursor-pointer"
         >
-          Chi tiết kiểm định Readiness →
+          {isExpert ? "Chi tiết kiểm định Readiness →" : "Xem tình trạng dữ liệu →"}
         </button>
       </div>
     </div>

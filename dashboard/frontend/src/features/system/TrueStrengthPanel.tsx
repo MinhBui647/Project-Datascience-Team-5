@@ -50,6 +50,35 @@ function getConditionTone(condition: string | null | undefined, verdict: string 
   return "positive" as const;
 }
 
+function formatStrengthReadinessLabel(
+  condition: string | null | undefined,
+  verdict: string | null | undefined,
+  isExpert: boolean,
+): string {
+  if (isExpert) {
+    return `Readiness: ${condition ?? verdict ?? "Điều kiện Readiness"}`;
+  }
+  const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
+  if (txt.includes("fail") || txt.includes("block") || txt.includes("khóa")) {
+    return "Dữ liệu chưa đạt chuẩn";
+  }
+  if (
+    txt.includes("pass_with_warnings") ||
+    txt.includes("warn") ||
+    txt.includes("conditional") ||
+    txt.includes("cảnh báo") ||
+    txt.includes("thiếu") ||
+    txt.includes("fallback") ||
+    Boolean(condition)
+  ) {
+    return "Dữ liệu đã kiểm tra · Có lưu ý";
+  }
+  if (txt.includes("pass") || txt.includes("ready") || txt.trim() === "ok") {
+    return "Dữ liệu đạt chuẩn";
+  }
+  return "Dữ liệu đang kiểm tra";
+}
+
 export function TrueStrengthPanel({
   data: propData,
   isLoading: propLoading,
@@ -187,10 +216,11 @@ export function TrueStrengthPanel({
             ? `<div style="margin-top:4px;font-size:11px;color:${palette.textSecondary}">${escapeHtml(row.verdict)}</div>`
             : "";
 
+          const trueStrengthLabel = isExpert ? "Tầm thật (True Strength)" : "Thực lực thật";
           return `
             <div style="font-weight:700;margin-bottom:4px">${escapeHtml(row.team)}</div>
             <div>BXH thực tế: <strong style="font-family:${CHART_FONT_MONO}">#${row.table_rank}</strong> (${row.points} đ)</div>
-            <div>Tầm thật (True Strength): <strong style="font-family:${CHART_FONT_MONO}">#${row.true_strength_rank}</strong></div>
+            <div>${escapeHtml(trueStrengthLabel)}: <strong style="font-family:${CHART_FONT_MONO}">#${row.true_strength_rank}</strong></div>
             <div>Chênh lệch: <strong style="color:${gapColor};font-family:${CHART_FONT_MONO}">${escapeHtml(gapText)}</strong></div>
             ${projHtml}
             ${expertHtml}
@@ -206,9 +236,9 @@ export function TrueStrengthPanel({
           fontSize: 11,
           fontFamily: CHART_FONT_SANS,
         },
-        data: ["BXH thực", "Tầm thật (True Strength)"],
+        data: ["BXH thực", isExpert ? "Tầm thật (True Strength)" : "Thực lực thật"],
       },
-      grid: { top: 36, left: 48, right: 20, bottom: 72 },
+      grid: { top: 44, left: 56, right: 20, bottom: 72 },
       xAxis: {
         type: "category",
         data: teams,
@@ -246,6 +276,8 @@ export function TrueStrengthPanel({
         interval: 1,
         inverse: true,
         name: "Thứ hạng",
+        nameLocation: "middle",
+        nameGap: 38,
         nameTextStyle: {
           color: palette.textMuted,
           fontSize: 11,
@@ -306,7 +338,7 @@ export function TrueStrengthPanel({
           data: tableScatter,
         },
         {
-          name: "Tầm thật (True Strength)",
+          name: isExpert ? "Tầm thật (True Strength)" : "Thực lực thật",
           type: "scatter",
           z: 4,
           data: trueScatter,
@@ -355,8 +387,11 @@ export function TrueStrengthPanel({
     );
   }
 
-  const conditionText =
-    data.strength_condition ?? data.readiness_verdict ?? "Điều kiện Readiness";
+  const conditionBadgeLabel = formatStrengthReadinessLabel(
+    data.strength_condition,
+    data.readiness_verdict,
+    isExpert,
+  );
 
   return (
     <div className="space-y-5">
@@ -366,19 +401,25 @@ export function TrueStrengthPanel({
             <div className="flex flex-wrap items-center gap-2">
               <Activity size={16} className="text-positive-mark shrink-0" />
               <h3 className="dash-card-title">
-                So sánh BXH thực tế &amp; Tầm thật CLB (True Strength)
+                {isExpert
+                  ? "So sánh BXH thực tế & Tầm thật CLB (True Strength)"
+                  : "So sánh BXH thực tế & Thực lực thật CLB"}
               </h3>
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
                 className="inline-flex items-center gap-1 cursor-pointer group"
-                title="Nhảy tới tab Readiness để xem chi tiết điều kiện"
+                title={
+                  data.strength_condition
+                    ? `${data.strength_condition} — Mở tab Readiness để xem chi tiết`
+                    : "Mở tab Readiness để xem chi tiết điều kiện"
+                }
               >
                 <Badge
                   tone={getConditionTone(data.strength_condition, data.readiness_verdict)}
                   size="sm"
                 >
-                  Readiness: {conditionText}
+                  {conditionBadgeLabel}
                   <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
@@ -393,7 +434,7 @@ export function TrueStrengthPanel({
             onClick={() => setActiveTab("readiness")}
             className="rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
           >
-            Kiểm định Readiness →
+            {isExpert ? "Kiểm định Readiness →" : "Xem tình trạng dữ liệu →"}
           </button>
         </div>
 
@@ -415,7 +456,9 @@ export function TrueStrengthPanel({
               <div>
                 <h4 className="dash-card-title">Chơi tốt hơn thứ hạng</h4>
                 <p className="dash-card-subtitle">
-                  Nhóm CLB có thực lực cao hơn BXH hiện tại từ 3 bậc trở lên (rank_gap ≥ +3)
+                  {isExpert
+                    ? "Nhóm CLB có thực lực cao hơn BXH hiện tại từ 3 bậc trở lên (rank_gap ≥ +3)"
+                    : "Nhóm CLB có thực lực cao hơn vị trí BXH hiện tại từ 3 bậc trở lên"}
                 </p>
               </div>
             </div>
@@ -461,7 +504,7 @@ export function TrueStrengthPanel({
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono text-xs font-semibold text-ink">
-                        BXH #{row.table_rank} → Tầm #{row.true_strength_rank}
+                        BXH #{row.table_rank} → {isExpert ? "Tầm" : "Thực lực"} #{row.true_strength_rank}
                       </div>
                       <div className="font-mono text-[10.5px] text-positive-ink mt-0.5">
                         Dự phóng:{" "}
@@ -484,7 +527,9 @@ export function TrueStrengthPanel({
               <div>
                 <h4 className="dash-card-title">Điểm vượt thực lực</h4>
                 <p className="dash-card-subtitle">
-                  Nhóm CLB có vị trí BXH cao hơn thực lực thật từ 3 bậc trở lên (rank_gap ≤ −3)
+                  {isExpert
+                    ? "Nhóm CLB có vị trí BXH cao hơn thực lực thật từ 3 bậc trở lên (rank_gap ≤ −3)"
+                    : "Nhóm CLB có vị trí BXH cao hơn thực lực thật từ 3 bậc trở lên"}
                 </p>
               </div>
             </div>
@@ -531,7 +576,7 @@ export function TrueStrengthPanel({
                     </div>
                     <div className="text-right shrink-0">
                       <div className="font-mono text-xs font-semibold text-ink">
-                        BXH #{row.table_rank} → Tầm #{row.true_strength_rank}
+                        BXH #{row.table_rank} → {isExpert ? "Tầm" : "Thực lực"} #{row.true_strength_rank}
                       </div>
                       <div className="font-mono text-[10.5px] text-warning-ink mt-0.5">
                         Dự phóng:{" "}

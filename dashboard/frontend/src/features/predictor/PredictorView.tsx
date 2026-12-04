@@ -449,252 +449,6 @@ export function PredictorView({
               <span>Giả lập kịch bản</span>
             </button>
           </div>
-
-          {/* Smooth What-If Panel */}
-          {whatIfOpen ? (
-            <div className="lab-fade-in rounded-xl border border-info-border bg-info-bg/35 p-4 space-y-3.5">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex flex-wrap items-center gap-1.5">
-                  <span className="text-xs font-semibold text-info-ink mr-1">
-                    Kịch bản nhanh:
-                  </span>
-                  {QUICK_SCENARIOS.map((sc) => (
-                    <button
-                      key={sc.label}
-                      type="button"
-                      onClick={() =>
-                        setWhatIf({
-                          eloHome: sc.eloHome,
-                          eloAway: sc.eloAway,
-                          xgHome: sc.xgHome,
-                          xgAway: sc.xgAway,
-                          goalsHome: sc.goalsHome,
-                          goalsAway: sc.goalsAway,
-                        })
-                      }
-                      className="rounded-lg border border-hairline bg-surface px-2.5 py-1 text-[11.5px] font-medium text-ink-secondary hover:border-hairline-strong hover:text-ink cursor-pointer"
-                    >
-                      {sc.label}
-                    </button>
-                  ))}
-                </div>
-                <button
-                  type="button"
-                  onClick={resetWhatIf}
-                  className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
-                >
-                  <RotateCcw size={12} /> Đặt lại gốc
-                </button>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {homeTeam} · {isExpert ? "Δ Elo" : "Phong độ tinh thần"}
-                    </span>
-                    <span className="font-mono font-semibold text-positive-ink">
-                      {whatIf.eloHome > 0 ? `+${whatIf.eloHome}` : whatIf.eloHome}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-150}
-                    max={150}
-                    step={10}
-                    value={whatIf.eloHome}
-                    onChange={(e) => setWhatIf({ eloHome: Number(e.target.value) })}
-                    className="lab-range"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {awayTeam} · {isExpert ? "Δ Elo" : "Phong độ tinh thần"}
-                    </span>
-                    <span className="font-mono font-semibold text-info-ink">
-                      {whatIf.eloAway > 0 ? `+${whatIf.eloAway}` : whatIf.eloAway}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-150}
-                    max={150}
-                    step={10}
-                    value={whatIf.eloAway}
-                    onChange={(e) => setWhatIf({ eloAway: Number(e.target.value) })}
-                    className="lab-range lab-range-violet"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {homeTeam} · {isExpert ? "Δ xG5" : "Chất lượng cơ hội"}
-                    </span>
-                    <span className="font-mono font-semibold text-positive-ink">
-                      {whatIf.xgHome > 0
-                        ? `+${whatIf.xgHome.toFixed(1)}`
-                        : whatIf.xgHome.toFixed(1)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-0.8}
-                    max={0.8}
-                    step={0.1}
-                    value={whatIf.xgHome}
-                    onChange={(e) => setWhatIf({ xgHome: Number(e.target.value) })}
-                    className="lab-range"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {awayTeam} · {isExpert ? "Δ xG5" : "Chất lượng cơ hội"}
-                    </span>
-                    <span className="font-mono font-semibold text-info-ink">
-                      {whatIf.xgAway > 0
-                        ? `+${whatIf.xgAway.toFixed(1)}`
-                        : whatIf.xgAway.toFixed(1)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-0.8}
-                    max={0.8}
-                    step={0.1}
-                    value={whatIf.xgAway}
-                    onChange={(e) => setWhatIf({ xgAway: Number(e.target.value) })}
-                    className="lab-range lab-range-violet"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {homeTeam} · {isExpert ? "Δ Goals5" : "Nhịp ghi bàn"}
-                    </span>
-                    <span className="font-mono font-semibold text-positive-ink">
-                      {whatIf.goalsHome > 0
-                        ? `+${whatIf.goalsHome.toFixed(1)}`
-                        : whatIf.goalsHome.toFixed(1)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-1.0}
-                    max={1.0}
-                    step={0.1}
-                    value={whatIf.goalsHome}
-                    onChange={(e) => setWhatIf({ goalsHome: Number(e.target.value) })}
-                    className="lab-range"
-                  />
-                </label>
-
-                <label className="space-y-1.5">
-                  <div className="flex justify-between">
-                    <span className="text-ink-secondary">
-                      {awayTeam} · {isExpert ? "Δ Goals5" : "Nhịp ghi bàn"}
-                    </span>
-                    <span className="font-mono font-semibold text-info-ink">
-                      {whatIf.goalsAway > 0
-                        ? `+${whatIf.goalsAway.toFixed(1)}`
-                        : whatIf.goalsAway.toFixed(1)}
-                    </span>
-                  </div>
-                  <input
-                    type="range"
-                    min={-1.0}
-                    max={1.0}
-                    step={0.1}
-                    value={whatIf.goalsAway}
-                    onChange={(e) => setWhatIf({ goalsAway: Number(e.target.value) })}
-                    className="lab-range lab-range-violet"
-                  />
-                </label>
-              </div>
-
-              {/* Before -> After Live Comparison Strip */}
-              {whatIfDirty &&
-              data &&
-              baseline &&
-              baseline.home_club.team_name === data.home_club.team_name &&
-              baseline.away_club.team_name === data.away_club.team_name &&
-              baseline.season === data.season ? (
-                <div className="rounded-lg border border-hairline bg-surface px-3.5 py-2 flex flex-wrap items-center justify-between gap-2 text-xs">
-                  <span className="font-semibold text-ink-secondary">
-                    Tác động kịch bản (So với dự đoán gốc):
-                  </span>
-                  <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono tabular-nums">
-                    {(
-                      [
-                        [
-                          `${homeTeam} thắng`,
-                          baseline.primary_probs.p_home * 100,
-                          data.primary_probs.p_home * 100,
-                          "%",
-                          1,
-                        ],
-                        [
-                          "Hòa",
-                          baseline.primary_probs.p_draw * 100,
-                          data.primary_probs.p_draw * 100,
-                          "%",
-                          1,
-                        ],
-                        [
-                          `${awayTeam} thắng`,
-                          baseline.primary_probs.p_away * 100,
-                          data.primary_probs.p_away * 100,
-                          "%",
-                          1,
-                        ],
-                        [
-                          "Tổng bàn dự kiến",
-                          baseline.lam_home + baseline.lam_away,
-                          data.lam_home + data.lam_away,
-                          "",
-                          2,
-                        ],
-                      ] as const
-                    ).map(([lbl, before, after, unit, dec]) => {
-                      const diff = after - before;
-                      const threshold = unit === "%" ? 0.1 : 0.02;
-                      return (
-                        <span key={lbl} className="inline-flex items-center gap-1.5">
-                          <span className="text-ink-muted">{lbl}:</span>
-                          <span className="text-ink-secondary">
-                            {before.toFixed(dec)}
-                            {unit} →
-                          </span>
-                          <strong className="text-ink">
-                            {after.toFixed(dec)}
-                            {unit}
-                          </strong>
-                          <span
-                            className={
-                              diff > threshold
-                                ? "text-positive-ink"
-                                : diff < -threshold
-                                  ? "text-negative-ink"
-                                  : "text-ink-muted"
-                            }
-                          >
-                            ({diff >= 0 ? "+" : ""}
-                            {diff.toFixed(dec)}
-                            {unit})
-                          </span>
-                        </span>
-                      );
-                    })}
-                  </div>
-                </div>
-              ) : null}
-            </div>
-          ) : null}
         </div>
 
         {/* Thin non-intrusive background fetch progress bar */}
@@ -702,6 +456,319 @@ export function PredictorView({
           {query.isFetching ? <div className="lab-top-progress-bar" /> : null}
         </div>
       </div>
+
+      {/* Phòng giả lập Kịch bản (What-If Sandbox) độc lập */}
+      {whatIfOpen || isExpert ? (
+        <section
+          aria-label="Phòng giả lập Kịch bản (What-If Sandbox)"
+          className="dash-card border-info-border/70"
+        >
+          <div className="dash-card-header bg-info-bg/25">
+            <div className="space-y-1">
+              <div className="flex flex-wrap items-center gap-2">
+                <Sliders size={15} className="text-info-ink shrink-0" />
+                <h2 className="dash-card-title">
+                  Phòng giả lập Kịch bản (What-If Sandbox)
+                </h2>
+                {whatIfDirty ? (
+                  <Badge tone="warning" size="sm">
+                    Đang áp dụng giả lập
+                  </Badge>
+                ) : null}
+              </div>
+              <p className="text-xs text-ink-secondary">
+                Bộ suy luận tương tác (<span className="font-mono">final_models.joblib</span>) · Mốc gốc:{" "}
+                {baseline &&
+                baseline.home_club.team_name === homeTeam &&
+                baseline.away_club.team_name === awayTeam ? (
+                  <strong className="font-mono tabular-nums text-ink">
+                    {(baseline.primary_probs.p_home * 100).toFixed(1)}% /{" "}
+                    {(baseline.primary_probs.p_draw * 100).toFixed(1)}% /{" "}
+                    {(baseline.primary_probs.p_away * 100).toFixed(1)}%
+                  </strong>
+                ) : (
+                  <span className="text-ink-muted">Đang tính mốc gốc...</span>
+                )}
+                {!isExpert ? (
+                  <span className="text-ink-muted">
+                    {" "}
+                    (mốc gốc riêng của bộ giả lập, độc lập với nhận định chính 4a bên dưới)
+                  </span>
+                ) : null}
+              </p>
+            </div>
+
+            <div className="flex flex-wrap items-center gap-2">
+              {whatIfDirty ? (
+                <button
+                  type="button"
+                  onClick={resetWhatIf}
+                  className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                >
+                  <RotateCcw size={12} /> Đặt lại gốc
+                </button>
+              ) : null}
+              <button
+                type="button"
+                onClick={() => setWhatIfOpen(!whatIfOpen)}
+                aria-expanded={whatIfOpen}
+                className="inline-flex items-center gap-1.5 rounded-lg border border-info-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-info-ink hover:bg-subtle cursor-pointer"
+              >
+                <Sliders size={12} />
+                <span>{whatIfOpen ? "Thu gọn Sandbox" : "Mở thanh trượt giả lập"}</span>
+              </button>
+            </div>
+          </div>
+
+          <div className="dash-card-body space-y-3.5">
+            {whatIfOpen ? (
+              <div className="lab-fade-in space-y-3.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <span className="text-xs font-semibold text-info-ink mr-1">
+                      Kịch bản nhanh:
+                    </span>
+                    {QUICK_SCENARIOS.map((sc) => (
+                      <button
+                        key={sc.label}
+                        type="button"
+                        onClick={() =>
+                          setWhatIf({
+                            eloHome: sc.eloHome,
+                            eloAway: sc.eloAway,
+                            xgHome: sc.xgHome,
+                            xgAway: sc.xgAway,
+                            goalsHome: sc.goalsHome,
+                            goalsAway: sc.goalsAway,
+                          })
+                        }
+                        className="rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-[11.5px] font-medium text-ink-secondary hover:border-hairline-strong hover:text-ink cursor-pointer"
+                      >
+                        {sc.label}
+                      </button>
+                    ))}
+                  </div>
+                  <button
+                    type="button"
+                    onClick={resetWhatIf}
+                    className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+                  >
+                    <RotateCcw size={12} /> Đặt lại gốc
+                  </button>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 text-xs">
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {homeTeam} · {isExpert ? "Δ Elo" : "Phong độ tinh thần"}
+                      </span>
+                      <span className="font-mono font-semibold text-positive-ink">
+                        {whatIf.eloHome > 0 ? `+${whatIf.eloHome}` : whatIf.eloHome}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-150}
+                      max={150}
+                      step={10}
+                      value={whatIf.eloHome}
+                      onChange={(e) => setWhatIf({ eloHome: Number(e.target.value) })}
+                      className="lab-range"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {awayTeam} · {isExpert ? "Δ Elo" : "Phong độ tinh thần"}
+                      </span>
+                      <span className="font-mono font-semibold text-info-ink">
+                        {whatIf.eloAway > 0 ? `+${whatIf.eloAway}` : whatIf.eloAway}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-150}
+                      max={150}
+                      step={10}
+                      value={whatIf.eloAway}
+                      onChange={(e) => setWhatIf({ eloAway: Number(e.target.value) })}
+                      className="lab-range lab-range-violet"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {homeTeam} · {isExpert ? "Δ xG5" : "Chất lượng cơ hội"}
+                      </span>
+                      <span className="font-mono font-semibold text-positive-ink">
+                        {whatIf.xgHome > 0
+                          ? `+${whatIf.xgHome.toFixed(1)}`
+                          : whatIf.xgHome.toFixed(1)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-0.8}
+                      max={0.8}
+                      step={0.1}
+                      value={whatIf.xgHome}
+                      onChange={(e) => setWhatIf({ xgHome: Number(e.target.value) })}
+                      className="lab-range"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {awayTeam} · {isExpert ? "Δ xG5" : "Chất lượng cơ hội"}
+                      </span>
+                      <span className="font-mono font-semibold text-info-ink">
+                        {whatIf.xgAway > 0
+                          ? `+${whatIf.xgAway.toFixed(1)}`
+                          : whatIf.xgAway.toFixed(1)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-0.8}
+                      max={0.8}
+                      step={0.1}
+                      value={whatIf.xgAway}
+                      onChange={(e) => setWhatIf({ xgAway: Number(e.target.value) })}
+                      className="lab-range lab-range-violet"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {homeTeam} · {isExpert ? "Δ Goals5" : "Nhịp ghi bàn"}
+                      </span>
+                      <span className="font-mono font-semibold text-positive-ink">
+                        {whatIf.goalsHome > 0
+                          ? `+${whatIf.goalsHome.toFixed(1)}`
+                          : whatIf.goalsHome.toFixed(1)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-1.0}
+                      max={1.0}
+                      step={0.1}
+                      value={whatIf.goalsHome}
+                      onChange={(e) => setWhatIf({ goalsHome: Number(e.target.value) })}
+                      className="lab-range"
+                    />
+                  </label>
+
+                  <label className="space-y-1.5">
+                    <div className="flex justify-between">
+                      <span className="text-ink-secondary">
+                        {awayTeam} · {isExpert ? "Δ Goals5" : "Nhịp ghi bàn"}
+                      </span>
+                      <span className="font-mono font-semibold text-info-ink">
+                        {whatIf.goalsAway > 0
+                          ? `+${whatIf.goalsAway.toFixed(1)}`
+                          : whatIf.goalsAway.toFixed(1)}
+                      </span>
+                    </div>
+                    <input
+                      type="range"
+                      min={-1.0}
+                      max={1.0}
+                      step={0.1}
+                      value={whatIf.goalsAway}
+                      onChange={(e) => setWhatIf({ goalsAway: Number(e.target.value) })}
+                      className="lab-range lab-range-violet"
+                    />
+                  </label>
+                </div>
+              </div>
+            ) : null}
+
+            {/* Before -> After Live Comparison Strip inside Sandbox */}
+            {data &&
+            baseline &&
+            baseline.home_club.team_name === data.home_club.team_name &&
+            baseline.away_club.team_name === data.away_club.team_name &&
+            baseline.season === data.season ? (
+              <div className="rounded-lg border border-hairline bg-subtle/50 px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2 text-xs">
+                <span className="font-semibold text-ink-secondary">
+                  {whatIfDirty
+                    ? "Trước → Sau (So với mốc gốc Sandbox):"
+                    : "So sánh Trước → Sau (Chưa thay đổi mốc gốc):"}
+                </span>
+                <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 font-mono tabular-nums">
+                  {(
+                    [
+                      [
+                        `${homeTeam} thắng`,
+                        baseline.primary_probs.p_home * 100,
+                        data.primary_probs.p_home * 100,
+                        "%",
+                        1,
+                      ],
+                      [
+                        "Hòa",
+                        baseline.primary_probs.p_draw * 100,
+                        data.primary_probs.p_draw * 100,
+                        "%",
+                        1,
+                      ],
+                      [
+                        `${awayTeam} thắng`,
+                        baseline.primary_probs.p_away * 100,
+                        data.primary_probs.p_away * 100,
+                        "%",
+                        1,
+                      ],
+                      [
+                        "Tổng bàn dự kiến",
+                        baseline.lam_home + baseline.lam_away,
+                        data.lam_home + data.lam_away,
+                        "",
+                        2,
+                      ],
+                    ] as const
+                  ).map(([lbl, before, after, unit, dec]) => {
+                    const diff = after - before;
+                    const threshold = unit === "%" ? 0.1 : 0.02;
+                    return (
+                      <span key={lbl} className="inline-flex items-center gap-1.5">
+                        <span className="text-ink-muted">{lbl}:</span>
+                        <span className="text-ink-secondary">
+                          {before.toFixed(dec)}
+                          {unit} →
+                        </span>
+                        <strong className="text-ink">
+                          {after.toFixed(dec)}
+                          {unit}
+                        </strong>
+                        <span
+                          className={
+                            diff > threshold
+                              ? "text-positive-ink"
+                              : diff < -threshold
+                                ? "text-negative-ink"
+                                : "text-ink-muted"
+                          }
+                        >
+                          ({diff >= 0 ? "+" : ""}
+                          {diff.toFixed(dec)}
+                          {unit})
+                        </span>
+                      </span>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       {/* Hệ thống dự đoán chính thức 4a & chọn nhanh trận sắp đá */}
       <SystemPredictionCard
@@ -726,9 +793,29 @@ export function PredictorView({
 
       {!query.isError && data && briefing ? (
         <>
-          {/* Hero Prediction Stage */}
-          <div className="dash-card">
-            <div className="dash-card-body space-y-5">
+          {/* Hero Prediction Stage từ final_models.joblib: chỉ hiện ở Chuyên sâu hoặc khi mở Sandbox */}
+          {isExpert || whatIfOpen ? (
+            <div className="dash-card">
+              <div className="dash-card-header bg-subtle/40">
+                <div className="flex flex-wrap items-center gap-2 text-xs">
+                  <span className="font-semibold text-ink">
+                    {whatIfOpen
+                      ? "Kết quả giả lập từ Bộ suy luận tương tác (final_models.joblib)"
+                      : "Phân tích chuyên sâu · Bộ suy luận tương tác (final_models.joblib)"}
+                  </span>
+                  {baseline &&
+                  baseline.home_club.team_name === data.home_club.team_name &&
+                  baseline.away_club.team_name === data.away_club.team_name ? (
+                    <Badge tone="neutral" size="sm">
+                      Mốc gốc:{" "}
+                      {(baseline.primary_probs.p_home * 100).toFixed(1)}% /{" "}
+                      {(baseline.primary_probs.p_draw * 100).toFixed(1)}% /{" "}
+                      {(baseline.primary_probs.p_away * 100).toFixed(1)}%
+                    </Badge>
+                  ) : null}
+                </div>
+              </div>
+              <div className="dash-card-body space-y-5">
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-6">
                 {/* Home Side */}
                 <div className="flex items-center gap-4">
@@ -1000,8 +1087,9 @@ export function PredictorView({
                   </details>
                 );
               })()}
+              </div>
             </div>
-          </div>
+          ) : null}
 
           {/* Matrix & Feature/H2H Grid */}
           <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">

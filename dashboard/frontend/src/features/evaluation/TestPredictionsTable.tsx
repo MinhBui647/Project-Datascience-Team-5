@@ -10,6 +10,14 @@ import { ClubCrest } from "@/components/ui/ClubCrest";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 
+function formatShortDate(dateStr: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(dateStr.trim());
+  if (match && match[1] && match[2] && match[3]) {
+    return `${match[3]}/${match[2]}/${match[1].slice(-2)}`;
+  }
+  return dateStr;
+}
+
 export function TestPredictionsTable({
   testSeasons,
   nTest,
@@ -102,8 +110,8 @@ export function TestPredictionsTable({
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-xs">
-          <div className="relative">
+        <div className="flex flex-wrap items-center gap-2 text-xs w-full xl:w-auto">
+          <div className="relative w-full sm:w-44">
             <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
@@ -114,7 +122,7 @@ export function TestPredictionsTable({
                 setPage(0);
               }}
               placeholder="Lọc tên CLB..."
-              className="rounded-lg border border-hairline bg-subtle pl-8 pr-7 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
+              className="w-full rounded-lg border border-hairline bg-subtle pl-8 pr-7 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
             />
             {team ? (
               <button
@@ -139,7 +147,7 @@ export function TestPredictionsTable({
               setSeason(e.target.value);
               setPage(0);
             }}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="max-w-full min-w-0 flex-1 sm:flex-initial rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
           >
             <option value="all">Tất cả mùa Test</option>
             {testSeasons.map((s) => (
@@ -156,7 +164,7 @@ export function TestPredictionsTable({
               setOutcome(e.target.value);
               setPage(0);
             }}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
           >
             <option value="all">Tất cả trận</option>
             <option value="upset">Địa chấn Big Upset (tin ≥ 50% nhưng sai)</option>
@@ -171,7 +179,7 @@ export function TestPredictionsTable({
               setSort(e.target.value);
               setPage(0);
             }}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
           >
             <option value="log_loss_desc">
               {isExpert ? "Log Loss cao nhất" : "Bất ngờ nặng nhất"}
@@ -195,95 +203,191 @@ export function TestPredictionsTable({
           onReset={resetFilters}
         />
       ) : (
-        <div className="overflow-x-auto">
-          <table className="w-full text-xs border-collapse">
-            <thead>
-              <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
-                <th className="py-2.5 px-3 text-left">Ngày</th>
-                <th className="py-2.5 px-2 text-left">Cặp đấu</th>
-                <th className="py-2.5 px-2 text-right">P(H / D / A)</th>
-                <th className="py-2.5 px-2 text-center">Dự đoán (M3)</th>
-                <th className="py-2.5 px-2 text-center">Thực tế</th>
-                <th className="py-2.5 px-2 text-right">
-                  {isExpert ? (
-                    <>
-                      <span className="normal-case">λ</span> (H–A)
-                    </>
-                  ) : (
-                    "Bàn dự kiến"
-                  )}
-                </th>
-                <th className="py-2.5 px-2 text-right">
-                  {isExpert ? "Log Loss" : "Mức phạt sai"}
-                </th>
-                <th className="py-2.5 px-3 text-right">Mổ xẻ</th>
-              </tr>
-            </thead>
-            <tbody>
-              {items.map((r) => (
-                <tr key={r.match_id} className="border-b border-hairline/60 hover:bg-subtle/50">
-                  <td className="py-2.5 px-3 font-mono text-ink-muted whitespace-nowrap">
-                    {r.date}
-                  </td>
-                  <td className="py-2.5 px-2">
-                    <div className="flex items-center gap-2 font-medium text-ink whitespace-nowrap">
-                      <ClubCrest teamName={r.home_team} size="xs" />
-                      <span>{r.home_team}</span>
-                      <span className="text-ink-muted">vs</span>
-                      <ClubCrest teamName={r.away_team} size="xs" />
-                      <span>{r.away_team}</span>
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-2 text-right font-mono text-ink-secondary whitespace-nowrap">
-                    {(r.p_home * 100).toFixed(0)}% / {(r.p_draw * 100).toFixed(0)}% /{" "}
-                    {(r.p_away * 100).toFixed(0)}%
-                  </td>
-                  <td className="py-2.5 px-2 text-center font-mono">
-                    <div className="inline-flex flex-col items-center gap-0.5">
-                      <Badge tone="neutral" size="sm">
-                        {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
-                      </Badge>
-                      {r.pred_score_consistent && r.likeliest_score !== r.pred_score_consistent ? (
-                        <span className="text-[10px] text-ink-muted font-sans whitespace-nowrap">
-                          Tỷ số cao nhất: <span className="font-mono">{r.likeliest_score}</span>
+        <>
+          {/* Desktop table: compact padding + wrapped team names + short DD/MM/YY date */}
+          <div className="hidden md:block overflow-x-auto">
+            <table className="w-full text-xs border-collapse">
+              <thead>
+                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+                  <th className="py-2.5 pl-3 pr-1.5 text-left whitespace-nowrap">Ngày</th>
+                  <th className="py-2.5 px-1.5 text-left">Cặp đấu</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">P(H / D / A)</th>
+                  <th className="py-2.5 px-1.5 text-center whitespace-nowrap">Dự đoán (M3)</th>
+                  <th className="py-2.5 px-1.5 text-center whitespace-nowrap">Thực tế</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">
+                    {isExpert ? (
+                      <>
+                        <span className="normal-case">λ</span> (H–A)
+                      </>
+                    ) : (
+                      "Bàn dự kiến"
+                    )}
+                  </th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">
+                    {isExpert ? "Log Loss" : "Mức phạt sai"}
+                  </th>
+                  <th className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">Mổ xẻ</th>
+                </tr>
+              </thead>
+              <tbody>
+                {items.map((r) => (
+                  <tr key={r.match_id} className="border-b border-hairline/60 hover:bg-subtle/50">
+                    <td
+                      title={r.date}
+                      className="py-2.5 pl-3 pr-1.5 font-mono tabular-nums text-ink-muted whitespace-nowrap"
+                    >
+                      {formatShortDate(r.date)}
+                    </td>
+                    <td className="py-2.5 px-1.5 min-w-0">
+                      <div className="flex flex-wrap items-center gap-x-1.5 gap-y-0.5 font-medium text-ink">
+                        <span className="inline-flex items-center gap-1.5">
+                          <ClubCrest teamName={r.home_team} size="xs" />
+                          <span>{r.home_team}</span>
                         </span>
-                      ) : null}
-                    </div>
-                  </td>
-                  <td className="py-2.5 px-2 text-center font-mono">
+                        <span className="text-ink-muted text-[11px]">vs</span>
+                        <span className="inline-flex items-center gap-1.5">
+                          <ClubCrest teamName={r.away_team} size="xs" />
+                          <span>{r.away_team}</span>
+                        </span>
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-ink-secondary whitespace-nowrap">
+                      {(r.p_home * 100).toFixed(0)}% / {(r.p_draw * 100).toFixed(0)}% /{" "}
+                      {(r.p_away * 100).toFixed(0)}%
+                    </td>
+                    <td className="py-2.5 px-1.5 text-center font-mono">
+                      <div className="inline-flex flex-col items-center gap-0.5">
+                        <Badge tone="neutral" size="sm">
+                          {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
+                        </Badge>
+                        {r.pred_score_consistent && r.likeliest_score !== r.pred_score_consistent ? (
+                          <span className="text-[10px] text-ink-muted font-sans leading-tight">
+                            Cao nhất: <span className="font-mono">{r.likeliest_score}</span>
+                          </span>
+                        ) : null}
+                      </div>
+                    </td>
+                    <td className="py-2.5 px-1.5 text-center font-mono">
+                      <Badge
+                        size="sm"
+                        tone={r.correct ? "positive" : r.upset ? "negative" : "warning"}
+                      >
+                        {r.true_result} ({r.true_score})
+                      </Badge>
+                    </td>
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-ink-muted whitespace-nowrap">
+                      {r.exp_home_goals.toFixed(2)} – {r.exp_away_goals.toFixed(2)}
+                    </td>
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums font-bold text-ink whitespace-nowrap">
+                      {r.log_loss.toFixed(3)}
+                    </td>
+                    <td className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">
+                      <button
+                        type="button"
+                        onClick={() =>
+                          inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
+                            tab: "lab",
+                            subTab: "performance",
+                            label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
+                          })
+                        }
+                        className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
+                      >
+                        Mổ xẻ <ArrowUpRight size={11} />
+                      </button>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile stacked card list: fits 390px cleanly without horizontal scroll */}
+          <div className="md:hidden divide-y divide-hairline">
+            {items.map((r) => (
+              <div key={r.match_id} className="p-3.5 space-y-2.5">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-ink-muted">
+                    <span className="font-semibold text-ink-secondary">{r.season}</span>
+                    <span>·</span>
+                    <span title={r.date}>{formatShortDate(r.date)}</span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    <Badge tone="neutral" size="sm">
+                      M3: {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
+                    </Badge>
                     <Badge
                       size="sm"
                       tone={r.correct ? "positive" : r.upset ? "negative" : "warning"}
                     >
-                      {r.true_result} ({r.true_score})
+                      Thực tế: {r.true_result} ({r.true_score})
                     </Badge>
-                  </td>
-                  <td className="py-2.5 px-2 text-right font-mono text-ink-muted whitespace-nowrap">
-                    {r.exp_home_goals.toFixed(2)} – {r.exp_away_goals.toFixed(2)}
-                  </td>
-                  <td className="py-2.5 px-2 text-right font-mono font-bold text-ink">
-                    {r.log_loss.toFixed(3)}
-                  </td>
-                  <td className="py-2.5 px-3 text-right">
-                    <button
-                      type="button"
-                      onClick={() =>
-                        inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
-                          tab: "lab",
-                          subTab: "performance",
-                          label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
-                        })
-                      }
-                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
-                    >
-                      Mổ xẻ <ArrowUpRight size={11} />
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1">
+                  <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-ink">
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <ClubCrest teamName={r.home_team} size="xs" />
+                      <span className="truncate">{r.home_team}</span>
+                    </span>
+                    <span className="text-[11px] font-normal text-ink-muted">vs</span>
+                    <span className="inline-flex items-center gap-1.5 min-w-0">
+                      <ClubCrest teamName={r.away_team} size="xs" />
+                      <span className="truncate">{r.away_team}</span>
+                    </span>
+                  </div>
+                  {r.pred_score_consistent && r.likeliest_score !== r.pred_score_consistent ? (
+                    <div className="text-[11px] text-ink-muted">
+                      Tỷ số khả dĩ nhất: <span className="font-mono">{r.likeliest_score}</span>
+                    </div>
+                  ) : null}
+                </div>
+
+                <div className="grid grid-cols-3 gap-2 rounded-lg border border-hairline/70 bg-subtle/50 px-2.5 py-2 text-[11px]">
+                  <div className="min-w-0">
+                    <div className="text-ink-muted">P(H/D/A)</div>
+                    <div className="font-mono tabular-nums font-medium text-ink-secondary truncate">
+                      {(r.p_home * 100).toFixed(0)}/{(r.p_draw * 100).toFixed(0)}/{(r.p_away * 100).toFixed(0)}%
+                    </div>
+                  </div>
+                  <div className="min-w-0">
+                    <div className="text-ink-muted">
+                      {isExpert ? "λ (H–A)" : "Bàn dự kiến"}
+                    </div>
+                    <div className="font-mono tabular-nums font-medium text-ink-secondary">
+                      {r.exp_home_goals.toFixed(2)}–{r.exp_away_goals.toFixed(2)}
+                    </div>
+                  </div>
+                  <div className="min-w-0 text-right">
+                    <div className="text-ink-muted">
+                      {isExpert ? "Log Loss" : "Mức phạt sai"}
+                    </div>
+                    <div className="font-mono tabular-nums font-bold text-ink">
+                      {r.log_loss.toFixed(3)}
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex justify-end">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
+                        tab: "lab",
+                        subTab: "performance",
+                        label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
+                      })
+                    }
+                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer"
+                  >
+                    Mổ xẻ →
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </>
       )}
 
       <div className="dash-card-footer">

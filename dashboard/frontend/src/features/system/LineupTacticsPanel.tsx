@@ -57,6 +57,18 @@ function resolvePlayerStatusBadge(status: string): {
   return { label: status, tone: "neutral" };
 }
 
+function normTeam(name: string | null | undefined): string {
+  return (name ?? "").trim().toLowerCase();
+}
+
+function formatChangeReason(reason: string): string {
+  const norm = reason.trim().toLowerCase();
+  if (norm === "keep") return "Giữ sơ đồ ổn định";
+  if (norm === "absences") return "Điều chỉnh do thiếu nhân sự";
+  if (norm === "stance") return "Điều chỉnh theo đối thủ";
+  return reason;
+}
+
 function formatOvr(val: number | null | undefined): string {
   if (val === null || val === undefined || !Number.isFinite(val)) return "—";
   return val.toFixed(1);
@@ -132,7 +144,7 @@ function FormationMiniBars({
   return (
     <div className="space-y-1.5">
       <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-        OVR theo 7 sơ đồ chiến thuật
+        OVR theo {displayed.length} sơ đồ khả dụng
       </div>
       <div className="space-y-1.5">
         {displayed.map((item) => {
@@ -184,7 +196,13 @@ function FormationMiniBars({
   );
 }
 
-function TacticsBlock({ tactics }: { tactics: TacticsRecommendationItem }) {
+function TacticsBlock({
+  tactics,
+  isExpert,
+}: {
+  tactics: TacticsRecommendationItem;
+  isExpert: boolean;
+}) {
   const pairCount = Math.max(
     tactics.replaced.length,
     tactics.replacements.length,
@@ -227,7 +245,9 @@ function TacticsBlock({ tactics }: { tactics: TacticsRecommendationItem }) {
                 Đối thủ: {tactics.opponent_class}
               </Badge>
             ) : null}
-            {tactics.elo_gap !== null && Number.isFinite(tactics.elo_gap) ? (
+            {isExpert &&
+            tactics.elo_gap !== null &&
+            Number.isFinite(tactics.elo_gap) ? (
               <Badge tone="neutral" size="sm">
                 Elo {tactics.elo_gap > 0 ? `+${Math.round(tactics.elo_gap)}` : Math.round(tactics.elo_gap)}
               </Badge>
@@ -301,9 +321,12 @@ function TacticsBlock({ tactics }: { tactics: TacticsRecommendationItem }) {
             </div>
           </div>
 
-          {tactics.change_reason ? (
+          {tactics.formation_changed && tactics.change_reason ? (
             <span className="text-[11px] text-ink-muted">
-              Lý do: <strong className="text-ink-secondary">{tactics.change_reason}</strong>
+              Lý do:{" "}
+              <strong className="text-ink-secondary">
+                {formatChangeReason(tactics.change_reason)}
+              </strong>
             </span>
           ) : null}
         </div>
@@ -470,7 +493,7 @@ function ClubPrepColumn({
           </div>
           <Badge tone="neutral" size="sm">
             <UserCheck size={11} />
-            Xác suất đá chính (p_start)
+            {isExpert ? "Xác suất đá chính (p_start)" : "Xác suất đá chính"}
           </Badge>
         </div>
 
@@ -609,7 +632,7 @@ function ClubPrepColumn({
 
       {/* 4c. Khuyến nghị chiến thuật */}
       {prep.tactics ? (
-        <TacticsBlock tactics={prep.tactics} />
+        <TacticsBlock tactics={prep.tactics} isExpert={isExpert} />
       ) : (
         <div className="rounded-xl border border-hairline bg-subtle/30 p-4 text-xs text-ink-muted">
           <div className="font-semibold text-ink-secondary mb-1">
@@ -665,20 +688,78 @@ export function LineupTacticsPanel({
     );
   }
 
+  const isMatchedFixture =
+    (normTeam(data.home?.opponent) === normTeam(awayTeam) &&
+      normTeam(data.away?.opponent) === normTeam(homeTeam)) ||
+    Boolean(matchId);
+
+  const fixtureParts = [
+    data.home?.opponent ? `${data.home.team} vs ${data.home.opponent}` : null,
+    data.away?.opponent ? `${data.away.team} vs ${data.away.opponent}` : null,
+  ].filter((part): part is string => Boolean(part));
+
+  const fixtureContextText =
+    fixtureParts.length > 0 ? ` (${fixtureParts.join(" · ")})` : "";
+
   return (
-    <section className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-      <ClubPrepColumn
-        prep={data.home}
-        roleLabel="Đội nhà"
-        fallbackTeamName={homeTeam}
-        isExpert={isExpert}
-      />
-      <ClubPrepColumn
-        prep={data.away}
-        roleLabel="Đội khách"
-        fallbackTeamName={awayTeam}
-        isExpert={isExpert}
-      />
+    <section className="space-y-3">
+      {!isMatchedFixture ? (
+        <div
+          role="status"
+          className="rounded-xl border border-warning-border bg-warning-bg/60 px-4 py-3 text-xs text-warning-ink flex items-start gap-2.5"
+        >
+          <Info size={15} className="mt-0.5 shrink-0" />
+          <p className="leading-relaxed">
+            Đội hình &amp; khuyến nghị theo lịch sắp đá thật của từng đội
+            {fixtureContextText} — mang tính tham khảo lực lượng hiện có.
+          </p>
+        </div>
+      ) : null}
+
+      <details
+        key={`prep-${homeTeam}-${awayTeam}-${isMatchedFixture ? "1" : "0"}`}
+        open={isMatchedFixture}
+        className="group rounded-xl border border-hairline bg-surface"
+      >
+        <summary className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 cursor-pointer list-none hover:bg-subtle/50 transition-colors rounded-xl">
+          <div className="flex flex-wrap items-center gap-2">
+            <Users size={15} className="text-positive-ink shrink-0" />
+            <span className="text-sm font-semibold text-ink">
+              {isExpert
+                ? "Đội hình dự kiến (4b) & Khuyến nghị chiến thuật (4c)"
+                : "Đội hình dự kiến & Khuyến nghị chiến thuật"}
+            </span>
+            <Badge tone={isMatchedFixture ? "positive" : "neutral"} size="sm">
+              {isMatchedFixture
+                ? "Khớp lịch sắp đá"
+                : "Tham khảo theo lịch riêng"}
+            </Badge>
+          </div>
+          <span className="inline-flex items-center gap-1.5 text-xs font-medium text-ink-muted">
+            <span className="group-open:hidden">Mở chi tiết</span>
+            <span className="hidden group-open:inline">Thu gọn</span>
+            <ChevronDown
+              size={15}
+              className="transition-transform group-open:rotate-180"
+            />
+          </span>
+        </summary>
+
+        <div className="border-t border-hairline p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-2 gap-5">
+          <ClubPrepColumn
+            prep={data.home}
+            roleLabel="Đội nhà"
+            fallbackTeamName={homeTeam}
+            isExpert={isExpert}
+          />
+          <ClubPrepColumn
+            prep={data.away}
+            roleLabel="Đội khách"
+            fallbackTeamName={awayTeam}
+            isExpert={isExpert}
+          />
+        </div>
+      </details>
     </section>
   );
 }

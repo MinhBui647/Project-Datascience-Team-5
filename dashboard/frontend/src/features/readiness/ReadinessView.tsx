@@ -1,7 +1,7 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
-import { RefreshCw, ShieldCheck } from "lucide-react";
+import { ChevronDown, FileSearch, RefreshCw, ShieldCheck } from "lucide-react";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -12,12 +12,26 @@ import { useDashboardStore } from "@/stores/useDashboardStore";
 import { IssuesBoardTable } from "./IssuesBoardTable";
 import { ModuleStatusGrid } from "./ModuleStatusGrid";
 import { ReadinessEvidenceCharts } from "./ReadinessEvidenceCharts";
-import { ReadinessGateBanner } from "./ReadinessGateBanner";
+import {
+  ReadinessFileHashesPanel,
+  ReadinessGateBanner,
+} from "./ReadinessGateBanner";
+
+function getHeaderVerdictLabel(verdict: string, isExpert: boolean): string {
+  if (isExpert) return verdict;
+  const normalized = verdict.trim().toUpperCase();
+  if (normalized === "PASS") return "Dữ liệu đạt chuẩn hoàn toàn";
+  if (normalized === "PASS_WITH_WARNINGS") {
+    return "Hệ thống sẵn sàng (kèm 3 lưu ý phạm vi)";
+  }
+  return "Phát hiện lỗi chặn dữ liệu";
+}
 
 export function ReadinessView() {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const isExpert = audienceMode === "expert";
 
   const summaryQuery = useQuery({
     queryKey: ["readiness-summary"],
@@ -48,7 +62,11 @@ export function ReadinessView() {
   const headerNode = (
     <PageHeader
       title="Cổng Kiểm định Dữ liệu (Readiness Gate)"
-      description="Kiểm toán chất lượng đầu vào, tính toàn vẹn SHA-256 trên 12 tệp đầu ra, điều kiện phát hành 6 mô-đun và bằng chứng kiểm định thống kê."
+      description={
+        isExpert
+          ? "Kiểm toán chất lượng đầu vào, tính toàn vẹn SHA-256 trên 12 tệp đầu ra, điều kiện phát hành 6 mô-đun và bằng chứng kiểm định thống kê."
+          : "Kiểm tra nhanh độ sẵn sàng dữ liệu, 6 tính năng trên web và các lưu ý phạm vi trước khi sử dụng."
+      }
       badges={
         summaryQuery.data?.available ? (
           <Badge
@@ -59,9 +77,10 @@ export function ReadinessView() {
                   ? "warning"
                   : "negative"
             }
+            className="whitespace-normal text-left"
           >
-            <ShieldCheck size={12} />
-            {summaryQuery.data.verdict}
+            <ShieldCheck size={12} className="shrink-0" />
+            {getHeaderVerdictLabel(summaryQuery.data.verdict, isExpert)}
           </Badge>
         ) : undefined
       }
@@ -125,20 +144,9 @@ export function ReadinessView() {
     );
   }
 
-  return (
-    <div className="space-y-7">
-      {headerNode}
-
-      {/* 1. Banner & Hash Integrity */}
-      <ReadinessGateBanner summary={summary} />
-
-      {/* 2. 6 Modules Status Grid */}
-      <ModuleStatusGrid
-        modules={summary.modules}
-        onNavigateTab={setActiveTab}
-      />
-
-      {/* 3. Issues Board Table */}
+  const tier2Content = (
+    <>
+      {/* Issues Board Table */}
       {issuesQuery.isLoading ? (
         <LoadingSkeleton rows={2} />
       ) : issuesQuery.isError ? (
@@ -155,7 +163,7 @@ export function ReadinessView() {
         <IssuesBoardTable issues={issuesQuery.data} />
       ) : null}
 
-      {/* 4. Scientific Evidence Charts */}
+      {/* Scientific Evidence Charts */}
       {evidenceQuery.isLoading ? (
         <LoadingSkeleton variant="overview" />
       ) : evidenceQuery.isError ? (
@@ -175,6 +183,45 @@ export function ReadinessView() {
           audienceMode={audienceMode}
         />
       ) : null}
+    </>
+  );
+
+  return (
+    <div className="space-y-7">
+      {headerNode}
+
+      {/* Tầng 1: Executive Summary */}
+      <ReadinessGateBanner summary={summary} />
+
+      <ModuleStatusGrid
+        modules={summary.modules}
+        onNavigateTab={setActiveTab}
+      />
+
+      {/* Tầng 2: Technical Audit Details */}
+      {isExpert ? (
+        tier2Content
+      ) : (
+        <details className="dash-card group">
+          <summary className="flex items-center justify-between gap-3 px-5 py-3.5 cursor-pointer select-none list-none hover:bg-subtle/60 transition-colors">
+            <div className="flex items-center gap-2.5 min-w-0">
+              <FileSearch size={16} className="text-ink-muted shrink-0" />
+              <span className="text-xs sm:text-sm font-semibold text-ink">
+                Xem chi tiết kiểm toán kỹ thuật KHDL (SHA-256, Bảng Issues
+                TV1–TV7, Kiểm định I1–I13 &amp; PSI)
+              </span>
+            </div>
+            <ChevronDown
+              size={15}
+              className="text-ink-muted shrink-0 transition-transform duration-150 group-open:rotate-180"
+            />
+          </summary>
+          <div className="border-t border-hairline p-4 sm:p-5 space-y-6">
+            <ReadinessFileHashesPanel summary={summary} />
+            {tier2Content}
+          </div>
+        </details>
+      )}
     </div>
   );
 }

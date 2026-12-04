@@ -53,9 +53,15 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
       <PageHeader
         title={labSubTab === "quality" ? "Khám phá dữ liệu Ngoại hạng Anh" : "Độ tin cậy AI & Góc Khoa học Dữ liệu"}
         description={
-          labSubTab === "quality" ? "Từ câu hỏi bóng đá đến bằng chứng trong dữ liệu: xem sự khác biệt, tìm mối liên hệ và hiểu giới hạn của từng kết luận." : isExpert
-            ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
-            : "Kiểm chứng xem AI dự đoán có đáng tin không và yếu tố nào thực sự quyết định thắng thua."
+          labSubTab === "quality"
+            ? "Từ câu hỏi bóng đá đến bằng chứng trong dữ liệu: xem sự khác biệt, tìm mối liên hệ và hiểu giới hạn của từng kết luận."
+            : labSubTab === "performance"
+              ? isExpert
+                ? `Theo dõi cổng kiểm chứng thực chiến sau khóa cổng và bộ kiểm định chuẩn Pipeline (${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test — 1 nguồn KPI & Calibration chính thức, kèm tùy chọn đối chiếu Live 4a).`
+                : `Theo dõi tiến độ cổng kiểm chứng thực tế và xem độ chính xác trên bộ kiểm định lịch sử duy nhất (${nTest ? nTest.toLocaleString() : "hàng trăm"} trận) ở ngay bên dưới.`
+              : isExpert
+                ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
+                : "Kiểm chứng xem AI dự đoán có đáng tin không và yếu tố nào thực sự quyết định thắng thua."
         }
         badges={<Badge tone="info">{labSubTab === "quality" ? "Phân tích dữ liệu" : testBadgeText}</Badge>}
         rightSlot={
@@ -85,6 +91,23 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
         {labSubTab === "performance" ? (
           <>
             <TrackRecordGateCard />
+            <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4">
+              <div>
+                <h2 className="text-sm font-bold text-ink">
+                  {isExpert
+                    ? `Bộ kiểm định chuẩn Pipeline (${nTest ? `${nTest.toLocaleString()} trận Test` : "Tập Test"})`
+                    : `Độ chính xác trên tập kiểm thử lịch sử (${nTest ? `${nTest.toLocaleString()} trận` : "Tập Test"})`}
+                </h2>
+                <p className="text-xs text-ink-muted">
+                  {isExpert
+                    ? "1 nguồn KPI hiệu năng, biểu đồ Calibration và danh sách trận kiểm định chính thức của hệ thống."
+                    : "1 bộ KPI hiệu năng, biểu đồ hiệu chỉnh và từng trận kiểm thử lịch sử của AI."}
+                </p>
+              </div>
+              <Badge tone="neutral" size="sm">
+                {isExpert ? "Nguồn kiểm định chuẩn" : "Kiểm định lịch sử"}
+              </Badge>
+            </div>
             <EvaluationView meta={meta} />
           </>
         ) : null}

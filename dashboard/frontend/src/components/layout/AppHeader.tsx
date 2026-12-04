@@ -5,6 +5,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Activity,
   BookOpen,
+  ChevronDown,
   ClipboardCheck,
   Moon,
   RefreshCw,
@@ -157,6 +158,12 @@ export function AppHeader({
           {TABS.map((tab, idx) => {
             const Icon = tab.icon;
             const current = activeTab === tab.id;
+            const compactLabel =
+              tab.id === "readiness"
+                ? audienceMode === "expert"
+                  ? "Readiness"
+                  : "Kiểm định"
+                : tab.shortLabel;
             return (
               <button
                 key={tab.id}
@@ -173,8 +180,8 @@ export function AppHeader({
                 className="lab-nav-btn"
               >
                 <Icon size={14} className={current ? "text-positive-ink shrink-0" : "shrink-0"} />
-                <span className="hidden xl:inline">{tab.label}</span>
-                <span className="xl:hidden">{tab.shortLabel}</span>
+                <span className="hidden 2xl:inline">{tab.label}</span>
+                <span className="2xl:hidden">{compactLabel}</span>
                 {tab.id === "readiness" && readinessDotClass ? (
                   <span
                     aria-hidden="true"
@@ -186,22 +193,29 @@ export function AppHeader({
           })}
         </nav>
 
-        <div className="lab-header-controls ml-auto flex items-center gap-2 shrink-0">
+        <div className="lab-header-controls ml-auto flex items-center gap-1.5 2xl:gap-2 shrink-0">
           {showSeasonSelect ? (
-            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs leading-none">
-              <span className="text-ink-muted hidden md:inline leading-none">Mùa</span>
-              <select
-                aria-label="Chọn mùa giải"
-                value={seasons.includes(season) ? season : (seasons[0] ?? "")}
-                onChange={(e) => setSeason(e.target.value)}
-                className="h-full bg-transparent font-mono font-semibold text-ink outline-none cursor-pointer leading-none"
-              >
-                {seasons.map((s) => (
-                  <option key={s} value={s} className="bg-surface text-ink">
-                    {s}
-                  </option>
-                ))}
-              </select>
+            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs leading-normal">
+              <span className="text-ink-muted hidden md:inline leading-normal">Mùa</span>
+              <span className="relative inline-flex items-center">
+                <select
+                  aria-label="Chọn mùa giải"
+                  value={seasons.includes(season) ? season : (seasons[0] ?? "")}
+                  onChange={(e) => setSeason(e.target.value)}
+                  className="appearance-none bg-transparent pr-4 py-1 font-mono font-semibold text-ink outline-none cursor-pointer leading-normal"
+                >
+                  {seasons.map((s) => (
+                    <option key={s} value={s} className="bg-surface text-ink">
+                      {s}
+                    </option>
+                  ))}
+                </select>
+                <ChevronDown
+                  size={12}
+                  aria-hidden="true"
+                  className="pointer-events-none absolute right-0 text-ink-muted"
+                />
+              </span>
             </label>
           ) : (
             <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-[11.5px] font-mono text-ink-muted leading-none">
@@ -222,10 +236,10 @@ export function AppHeader({
                 : "Nạp lại dữ liệu mới nhất"
             }
             aria-label="Làm mới dữ liệu"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium leading-none text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer transition-colors"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs font-medium leading-none text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer transition-colors"
           >
             <RefreshCw size={13} className={refreshing || isSyncing ? "animate-spin text-positive-ink" : ""} />
-            <span className="hidden xl:inline">
+            <span className="hidden 2xl:inline">
               {refreshing || isSyncing ? "Đang nạp" : "Làm mới"}
             </span>
           </button>
@@ -236,7 +250,7 @@ export function AppHeader({
             onClick={toggleAudienceMode}
             title="Chuyển ngôn ngữ Phổ thông (dễ hiểu) hoặc Chuyên sâu KHDL (đầy đủ ký hiệu toán học)"
             aria-pressed={audienceMode === "expert"}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 2xl:px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
               audienceMode === "expert"
                 ? "border-info-border bg-info-bg text-info-ink"
                 : "border-hairline bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -256,7 +270,7 @@ export function AppHeader({
                 ? "Đóng chế độ kể chuyện dữ liệu"
                 : "Mở chế độ kể chuyện dữ liệu"
             }
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
+            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 2xl:px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
               storyOpen
                 ? "border-positive-border bg-positive-bg text-positive-ink"
                 : "border-hairline bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -271,7 +285,7 @@ export function AppHeader({
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium leading-none text-ink hover:bg-subtle cursor-pointer"
+            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs font-medium leading-none text-ink hover:bg-subtle cursor-pointer"
           >
             {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
             <span className="hidden md:inline">{theme === "dark" ? "Sáng" : "Tối"}</span>

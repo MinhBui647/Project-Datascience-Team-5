@@ -121,11 +121,11 @@ export function IssuesBoardTable({
       {(q8Item || k1Item) ? (
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
           {q8Item ? (
-            <div className="rounded-xl border border-info-border bg-info-bg/30 px-4 py-3.5 flex items-start gap-3">
+            <div className="rounded-xl border border-info-border bg-info-bg/30 px-4 py-3.5 flex items-start gap-3 min-w-0">
               <div className="mt-0.5 shrink-0 rounded-lg border border-info-border bg-surface p-1.5 text-info-ink">
                 <RefreshCw size={16} />
               </div>
-              <div className="space-y-1 min-w-0">
+              <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-ink">
                     Q8
@@ -137,7 +137,7 @@ export function IssuesBoardTable({
                     Understat ngừng từ 11/2026 → dùng FotMob xG
                   </span>
                 </div>
-                <p className="text-xs text-ink-secondary leading-relaxed">
+                <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
                   {q8Item.detail}
                 </p>
               </div>
@@ -145,11 +145,11 @@ export function IssuesBoardTable({
           ) : null}
 
           {k1Item ? (
-            <div className="rounded-xl border border-warning-border bg-warning-bg/30 px-4 py-3.5 flex items-start gap-3">
+            <div className="rounded-xl border border-warning-border bg-warning-bg/30 px-4 py-3.5 flex items-start gap-3 min-w-0">
               <div className="mt-0.5 shrink-0 rounded-lg border border-warning-border bg-surface p-1.5 text-warning-ink">
                 <Activity size={16} />
               </div>
-              <div className="space-y-1 min-w-0">
+              <div className="space-y-1 min-w-0 flex-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="font-mono text-xs font-bold text-ink">
                     K1
@@ -161,7 +161,7 @@ export function IssuesBoardTable({
                     {k1Item.title}
                   </span>
                 </div>
-                <p className="text-xs text-ink-secondary leading-relaxed">
+                <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
                   {k1Item.detail} — {k1Item.action}
                 </p>
               </div>
@@ -170,11 +170,11 @@ export function IssuesBoardTable({
         </div>
       ) : null}
 
-      <div className="dash-card">
+      <div className="dash-card overflow-hidden">
         <div className="dash-card-header">
-          <div>
-            <h2 className="dash-card-title flex items-center gap-2">
-              <AlertCircle size={16} className="text-ink-muted" />
+          <div className="min-w-0">
+            <h2 className="dash-card-title flex flex-wrap items-center gap-2">
+              <AlertCircle size={16} className="text-ink-muted shrink-0" />
               <span>Bảng điều phối vấn đề kiểm định (Issues Board)</span>
               <Badge size="sm" tone="neutral">
                 {filteredItems.length} / {issues.items.length} mục
@@ -186,7 +186,7 @@ export function IssuesBoardTable({
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2.5">
+          <div className="flex flex-wrap items-center gap-2 max-w-full">
             <SegmentedControl
               ariaLabel="Lọc theo mức độ vấn đề"
               value={severityFilter}
@@ -194,14 +194,14 @@ export function IssuesBoardTable({
               options={SEVERITY_OPTIONS}
             />
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
-              <Filter size={13} />
+            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
+              <Filter size={13} className="shrink-0" />
               <span className="sr-only">Lọc theo người phụ trách</span>
               <select
                 aria-label="Lọc theo người phụ trách"
                 value={ownerFilter}
                 onChange={(e) => setOwnerFilter(e.target.value)}
-                className="h-8 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
+                className="h-8 max-w-full rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
               >
                 <option value="ALL">Phụ trách: Tất cả</option>
                 {ownerOptions.map((owner) => (
@@ -212,13 +212,13 @@ export function IssuesBoardTable({
               </select>
             </label>
 
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted">
+            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
               <span className="sr-only">Lọc theo mô-đun</span>
               <select
                 aria-label="Lọc theo mô-đun"
                 value={moduleFilter}
                 onChange={(e) => setModuleFilter(e.target.value)}
-                className="h-8 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
+                className="h-8 max-w-full rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
               >
                 <option value="ALL">Mô-đun: Tất cả</option>
                 {moduleOptions.map((mod) => (
@@ -249,120 +249,209 @@ export function IssuesBoardTable({
             onReset={resetFilters}
           />
         ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="border-b border-hairline bg-subtle/50 text-[11px] text-ink-muted">
-                  <th className="py-2.5 px-4 text-left font-semibold whitespace-nowrap">
-                    Mã
-                  </th>
-                  <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                    Mức độ
-                  </th>
-                  <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                    Phụ trách / Báo
-                  </th>
-                  <th className="py-2.5 px-3 text-left font-semibold whitespace-nowrap">
-                    Mô-đun
-                  </th>
-                  <th className="py-2.5 px-4 text-left font-semibold min-w-[260px]">
-                    Tiêu đề &amp; Chi tiết
-                  </th>
-                  <th className="py-2.5 px-4 text-left font-semibold min-w-[240px]">
-                    Hành động &amp; Điều kiện đóng
-                  </th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-hairline/70">
-                {filteredItems.map((item) => {
-                  const keyMeta = getKeyIssueMeta(item.code);
-                  return (
-                    <tr
-                      key={`${item.code}-${item.owner}`}
-                      className={cn(
-                        "align-top transition-colors hover:bg-subtle/40",
-                        keyMeta?.rowCls,
-                      )}
-                    >
-                      <td className="py-3 px-4 whitespace-nowrap">
-                        <span className="font-mono text-xs font-bold text-ink">
-                          {item.code}
+          <>
+            {/* Mobile Stacked Card List (< 768px, zero horizontal scroll at 390px) */}
+            <div className="md:hidden divide-y divide-hairline">
+              {filteredItems.map((item) => {
+                const keyMeta = getKeyIssueMeta(item.code);
+                return (
+                  <article
+                    key={`mobile-${item.code}-${item.owner}`}
+                    className={cn("p-4 space-y-2.5 min-w-0", keyMeta?.rowCls)}
+                  >
+                    {/* Dòng 1: Mã + Mức độ + Phụ trách */}
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="font-mono text-xs font-bold text-ink">
+                        {item.code}
+                      </span>
+                      <Badge size="sm" tone={getSeverityTone(item.severity)}>
+                        {item.severity}
+                      </Badge>
+                      <Badge size="sm" tone="neutral">
+                        {item.owner || "—"}
+                      </Badge>
+                      {item.notify.length > 0 ? (
+                        <span className="text-[11px] text-ink-muted">
+                          Báo: {item.notify.join(", ")}
                         </span>
-                      </td>
+                      ) : null}
+                    </div>
 
-                      <td className="py-3 px-3 whitespace-nowrap">
-                        <Badge size="sm" tone={getSeverityTone(item.severity)}>
-                          {item.severity}
-                        </Badge>
-                      </td>
-
-                      <td className="py-3 px-3 whitespace-nowrap space-y-1">
-                        <div>
-                          <Badge size="sm" tone="neutral">
-                            {item.owner || "—"}
+                    {/* Dòng 2: Tiêu đề + Chi tiết */}
+                    <div className="space-y-1 min-w-0">
+                      <div className="flex flex-wrap items-center gap-1.5">
+                        <span className="text-xs font-semibold text-ink">
+                          {item.title}
+                        </span>
+                        {keyMeta ? (
+                          <Badge
+                            size="sm"
+                            tone={keyMeta.tone}
+                            className="whitespace-normal"
+                          >
+                            {keyMeta.tag}
                           </Badge>
-                        </div>
-                        {item.notify.length > 0 ? (
-                          <div className="text-[11px] text-ink-muted">
-                            Báo: {item.notify.join(", ")}
-                          </div>
                         ) : null}
-                      </td>
-
-                      <td className="py-3 px-3">
-                        <div className="flex flex-wrap gap-1 max-w-[140px]">
-                          {item.modules.length > 0 ? (
-                            item.modules.map((mod) => (
-                              <Badge
-                                key={`${item.code}-${mod}`}
-                                size="sm"
-                                tone="neutral"
-                              >
-                                {mod}
-                              </Badge>
-                            ))
-                          ) : (
-                            <span className="text-ink-muted">—</span>
-                          )}
-                        </div>
-                      </td>
-
-                      <td className="py-3 px-4 space-y-1.5">
-                        <div className="flex flex-wrap items-center gap-1.5">
-                          <span className="font-semibold text-ink">
-                            {item.title}
-                          </span>
-                          {keyMeta ? (
-                            <Badge size="sm" tone={keyMeta.tone}>
-                              {keyMeta.tag}
+                      </div>
+                      {item.modules.length > 0 ? (
+                        <div className="flex flex-wrap gap-1 pt-0.5">
+                          {item.modules.map((mod) => (
+                            <Badge
+                              key={`mobile-${item.code}-${mod}`}
+                              size="sm"
+                              tone="neutral"
+                            >
+                              {mod}
                             </Badge>
-                          ) : null}
+                          ))}
                         </div>
-                        <p className="text-ink-secondary leading-relaxed">
-                          {item.detail}
-                        </p>
-                      </td>
+                      ) : null}
+                      <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
+                        {item.detail}
+                      </p>
+                    </div>
 
-                      <td className="py-3 px-4 space-y-1.5">
-                        <div className="text-ink-secondary leading-relaxed">
-                          <span className="font-semibold text-ink">
-                            Hành động:{" "}
+                    {/* Dòng 3: Hành động & Điều kiện đóng */}
+                    <div className="pt-2 border-t border-hairline/60 space-y-1 text-xs min-w-0">
+                      <div className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
+                        <span className="font-semibold text-ink">
+                          Hành động:{" "}
+                        </span>
+                        {item.action || "—"}
+                      </div>
+                      <div className="text-[11.5px] text-ink-muted leading-relaxed break-words [overflow-wrap:anywhere]">
+                        <span className="font-semibold text-ink-secondary">
+                          Đạt khi:{" "}
+                        </span>
+                        {item.done_when || "—"}
+                      </div>
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+
+            {/* Desktop Fixed-Layout Table (fits 100% inside 1440px without right-edge overflow) */}
+            <div className="hidden md:block">
+              <table className="w-full table-fixed text-xs">
+                <thead>
+                  <tr className="border-b border-hairline bg-subtle/50 text-[11px] text-ink-muted">
+                    <th className="w-[58px] py-2.5 px-3 text-left font-semibold">
+                      Mã
+                    </th>
+                    <th className="w-[82px] py-2.5 px-2.5 text-left font-semibold">
+                      Mức độ
+                    </th>
+                    <th className="w-[110px] py-2.5 px-2.5 text-left font-semibold">
+                      Phụ trách / Báo
+                    </th>
+                    <th className="w-[115px] py-2.5 px-2.5 text-left font-semibold">
+                      Mô-đun
+                    </th>
+                    <th className="py-2.5 px-3.5 text-left font-semibold">
+                      Tiêu đề &amp; Chi tiết
+                    </th>
+                    <th className="py-2.5 px-3.5 text-left font-semibold">
+                      Hành động &amp; Điều kiện đóng
+                    </th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-hairline/70">
+                  {filteredItems.map((item) => {
+                    const keyMeta = getKeyIssueMeta(item.code);
+                    return (
+                      <tr
+                        key={`${item.code}-${item.owner}`}
+                        className={cn(
+                          "align-top transition-colors hover:bg-subtle/40",
+                          keyMeta?.rowCls,
+                        )}
+                      >
+                        <td className="py-3 px-3">
+                          <span className="font-mono text-xs font-bold text-ink">
+                            {item.code}
                           </span>
-                          {item.action || "—"}
-                        </div>
-                        <div className="text-[11.5px] text-ink-muted leading-relaxed">
-                          <span className="font-semibold text-ink-secondary">
-                            Đạt khi:{" "}
-                          </span>
-                          {item.done_when || "—"}
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
-          </div>
+                        </td>
+
+                        <td className="py-3 px-2.5">
+                          <Badge size="sm" tone={getSeverityTone(item.severity)}>
+                            {item.severity}
+                          </Badge>
+                        </td>
+
+                        <td className="py-3 px-2.5 space-y-1">
+                          <div>
+                            <Badge size="sm" tone="neutral">
+                              {item.owner || "—"}
+                            </Badge>
+                          </div>
+                          {item.notify.length > 0 ? (
+                            <div className="text-[11px] text-ink-muted break-words">
+                              Báo: {item.notify.join(", ")}
+                            </div>
+                          ) : null}
+                        </td>
+
+                        <td className="py-3 px-2.5">
+                          <div className="flex flex-wrap gap-1">
+                            {item.modules.length > 0 ? (
+                              item.modules.map((mod) => (
+                                <Badge
+                                  key={`${item.code}-${mod}`}
+                                  size="sm"
+                                  tone="neutral"
+                                  className="max-w-full whitespace-normal break-all"
+                                >
+                                  {mod}
+                                </Badge>
+                              ))
+                            ) : (
+                              <span className="text-ink-muted">—</span>
+                            )}
+                          </div>
+                        </td>
+
+                        <td className="py-3 px-3.5 space-y-1.5 min-w-0">
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="font-semibold text-ink">
+                              {item.title}
+                            </span>
+                            {keyMeta ? (
+                              <Badge
+                                size="sm"
+                                tone={keyMeta.tone}
+                                className="whitespace-normal"
+                              >
+                                {keyMeta.tag}
+                              </Badge>
+                            ) : null}
+                          </div>
+                          <p className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
+                            {item.detail}
+                          </p>
+                        </td>
+
+                        <td className="py-3 px-3.5 space-y-1.5 min-w-0">
+                          <div className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
+                            <span className="font-semibold text-ink">
+                              Hành động:{" "}
+                            </span>
+                            {item.action || "—"}
+                          </div>
+                          <div className="text-[11.5px] text-ink-muted leading-relaxed break-words [overflow-wrap:anywhere]">
+                            <span className="font-semibold text-ink-secondary">
+                              Đạt khi:{" "}
+                            </span>
+                            {item.done_when || "—"}
+                          </div>
+                        </td>
+                      </tr>
+                    );
+                  })}
+                </tbody>
+              </table>
+            </div>
+          </>
         )}
       </div>
     </section>

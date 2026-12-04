@@ -51,6 +51,35 @@ function getConditionTone(condition: string | null | undefined, verdict: string 
   return "positive" as const;
 }
 
+function formatStyleReadinessLabel(
+  condition: string | null | undefined,
+  verdict: string | null | undefined,
+  isExpert: boolean,
+): string {
+  if (isExpert) {
+    return `Readiness: ${condition ?? verdict ?? "Khóa Trục 2 theo Readiness"}`;
+  }
+  const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
+  if (txt.includes("fail") || txt.includes("block")) {
+    return "Dữ liệu chưa đạt chuẩn";
+  }
+  if (
+    txt.includes("pass_with_warnings") ||
+    txt.includes("warn") ||
+    txt.includes("conditional") ||
+    txt.includes("cảnh báo") ||
+    txt.includes("khóa") ||
+    txt.includes("0.505") ||
+    Boolean(condition)
+  ) {
+    return "Dữ liệu đã kiểm tra · Có lưu ý";
+  }
+  if (txt.includes("pass") || txt.includes("ready") || txt.trim() === "ok") {
+    return "Dữ liệu đạt chuẩn";
+  }
+  return "Dữ liệu đã kiểm tra · Có lưu ý";
+}
+
 export function StyleProfilePanel({
   data: propData,
   isLoading: propLoading,
@@ -157,9 +186,10 @@ export function StyleProfilePanel({
           const profileHtml = row.profile
             ? `<div style="margin-top:4px;font-size:11px;color:${palette.textSecondary}">${escapeHtml(row.profile)}</div>`
             : "";
+          const axisLabel = isExpert ? "Điểm Trục 1 (axis1)" : "Xu hướng lối chơi";
           return `
             <div style="font-weight:700;margin-bottom:3px">${escapeHtml(row.team)}</div>
-            <div>Điểm Trục 1 (axis1): <strong style="font-family:${CHART_FONT_MONO}">${row.axis1 >= 0 ? "+" : ""}${row.axis1.toFixed(2)}</strong></div>
+            <div>${escapeHtml(axisLabel)}: <strong style="font-family:${CHART_FONT_MONO}">${row.axis1 >= 0 ? "+" : ""}${row.axis1.toFixed(2)}</strong></div>
             <div>Số trận phân tích: <strong style="font-family:${CHART_FONT_MONO}">${row.n_matches}</strong></div>
             ${profileHtml}
           `;
@@ -170,7 +200,9 @@ export function StyleProfilePanel({
         type: "value",
         min: -bound,
         max: bound,
-        name: "Trục 1 (axis1) — Phổ lối chơi 1D: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)",
+        name: isExpert
+          ? "Trục 1 (axis1) — Phổ lối chơi 1D: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)"
+          : "Xu hướng lối chơi: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)",
         nameLocation: "middle",
         nameGap: 26,
         nameTextStyle: {
@@ -197,7 +229,7 @@ export function StyleProfilePanel({
       },
       series: [
         {
-          name: "Phổ lối chơi 1D (axis1)",
+          name: isExpert ? "Phổ lối chơi 1D (axis1)" : "Xu hướng lối chơi",
           type: "scatter",
           data: orderedPoints.map((p) => p.point),
           markLine: {
@@ -219,7 +251,7 @@ export function StyleProfilePanel({
         },
       ],
     };
-  }, [axis1Rows, activeRow?.team, theme, palette]);
+  }, [axis1Rows, activeRow?.team, theme, palette, isExpert]);
 
   // Keep a lookup matching the exact point order used in spectrumOption
   const spectrumTeamOrder = useMemo(() => {
@@ -297,10 +329,14 @@ export function StyleProfilePanel({
             ? `<div style="margin-top:2px;font-size:11px;color:${palette.textMuted}">Mã chỉ số: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(metric.key)}</span></div>`
             : "";
 
+          const zLabel = isExpert
+            ? "Z-score (so với nhóm cùng tầm Elo)"
+            : "Mức chênh lệch so với đội ngang tầm";
+
           return `
             <div style="font-weight:700;margin-bottom:4px">${escapeHtml(metric.label)}</div>
             <div>CLB: <strong>${escapeHtml(activeRow.team)}</strong></div>
-            <div>Z-score (so với nhóm cùng tầm Elo): <strong style="color:${zColor};font-family:${CHART_FONT_MONO}">${sign}${metric.z_score.toFixed(2)}</strong></div>
+            <div>${escapeHtml(zLabel)}: <strong style="color:${zColor};font-family:${CHART_FONT_MONO}">${sign}${metric.z_score.toFixed(2)}</strong></div>
             <div>Thứ hạng giải đấu: <strong style="font-family:${CHART_FONT_MONO}">${rankStr}</strong></div>
             ${expertNote}
           `;
@@ -311,7 +347,9 @@ export function StyleProfilePanel({
         type: "value",
         min: -xBound,
         max: xBound,
-        name: "Z-score so với nhóm cùng tầm Elo",
+        name: isExpert
+          ? "Z-score so với nhóm cùng tầm Elo"
+          : "Mức chênh lệch so với đội ngang tầm",
         nameLocation: "middle",
         nameGap: 24,
         nameTextStyle: {
@@ -343,7 +381,7 @@ export function StyleProfilePanel({
       },
       series: [
         {
-          name: "Z-score lối chơi",
+          name: isExpert ? "Z-score lối chơi" : "Mức chênh lệch so với đội ngang tầm",
           type: "bar",
           barWidth: 14,
           data: barData,
@@ -390,8 +428,11 @@ export function StyleProfilePanel({
     );
   }
 
-  const conditionText =
-    data.style_condition ?? data.readiness_verdict ?? "Khóa Trục 2 theo Readiness";
+  const conditionBadgeLabel = formatStyleReadinessLabel(
+    data.style_condition,
+    data.readiness_verdict,
+    isExpert,
+  );
 
   return (
     <div className="space-y-5">
@@ -400,24 +441,34 @@ export function StyleProfilePanel({
           <div>
             <div className="flex flex-wrap items-center gap-2">
               <Compass size={16} className="text-info-mark shrink-0" />
-              <h3 className="dash-card-title">Phổ phong cách thi đấu 1D (axis1)</h3>
+              <h3 className="dash-card-title">
+                {isExpert
+                  ? "Phổ phong cách thi đấu 1D (axis1)"
+                  : "Xu hướng lối chơi (Trực diện ↔ Kiểm soát)"}
+              </h3>
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
                 className="inline-flex items-center gap-1 cursor-pointer group"
-                title="Nhảy tới tab Readiness để xem kiểm định ổn định PCA"
+                title={
+                  data.style_condition
+                    ? `${data.style_condition} — Mở tab Readiness để xem chi tiết`
+                    : "Nhảy tới tab Readiness để xem kiểm định ổn định PCA"
+                }
               >
                 <Badge
                   tone={getConditionTone(data.style_condition, data.readiness_verdict)}
                   size="sm"
                 >
-                  Readiness: {conditionText}
+                  {conditionBadgeLabel}
                   <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
             </div>
             <p className="dash-card-subtitle mt-0.5">
-              Vị trí 20 CLB trên trục đặc trưng duy nhất đạt chuẩn ổn định (axis1). Bấm vào điểm bất kỳ để đổi CLB phân tích.
+              {isExpert
+                ? "Vị trí 20 CLB trên trục đặc trưng duy nhất đạt chuẩn ổn định (axis1). Bấm vào điểm bất kỳ để đổi CLB phân tích."
+                : "Vị trí 20 CLB trên chiều phân tích xu hướng lối chơi đã đạt độ ổn định tin cậy. Bấm vào điểm bất kỳ để đổi CLB."}
             </p>
           </div>
 
@@ -439,22 +490,33 @@ export function StyleProfilePanel({
           <div className="rounded-xl border border-warning-border bg-warning-bg/55 px-4 py-3 text-xs text-warning-ink flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-start gap-2.5">
               <Lock size={15} className="shrink-0 mt-0.5" />
-              <div>
-                <div className="font-semibold">
-                  Chỉ hiển thị 1 trục duy nhất (axis1) — Trục 2 đã bị khóa
+              {isExpert ? (
+                <div>
+                  <div className="font-semibold">
+                    Chỉ hiển thị 1 trục duy nhất (axis1) — Trục 2 đã bị khóa
+                  </div>
+                  <p className="opacity-90 mt-0.5">
+                    Kiểm định độ ổn định liên mùa của Trục 2 đạt{" "}
+                    <strong className="font-mono">0.505 &lt; 0.7</strong> (dưới ngưỡng tin cậy tối thiểu), do đó hệ thống chủ động khóa biểu đồ 2D để tránh diễn giải sai lệch lối chơi.
+                  </p>
                 </div>
-                <p className="opacity-90 mt-0.5">
-                  Kiểm định độ ổn định liên mùa của Trục 2 đạt{" "}
-                  <strong className="font-mono">0.505 &lt; 0.7</strong> (dưới ngưỡng tin cậy tối thiểu), do đó hệ thống chủ động khóa biểu đồ 2D để tránh diễn giải sai lệch lối chơi.
-                </p>
-              </div>
+              ) : (
+                <div>
+                  <div className="font-semibold">
+                    Giới hạn phạm vi phân tích để đảm bảo độ tin cậy
+                  </div>
+                  <p className="opacity-90 mt-0.5">
+                    Chỉ hiển thị 1 chiều phân tích đã đạt độ ổn định tin cậy; chiều thứ 2 tạm ẩn để tránh suy diễn sai lệch
+                  </p>
+                </div>
+              )}
             </div>
             <button
               type="button"
               onClick={() => setActiveTab("readiness")}
               className="rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-subtle cursor-pointer shrink-0"
             >
-              Xem kiểm định tại Tab Readiness →
+              {isExpert ? "Xem kiểm định tại Tab Readiness →" : "Xem tình trạng dữ liệu →"}
             </button>
           </div>
 
@@ -463,12 +525,16 @@ export function StyleProfilePanel({
               option={spectrumOption}
               height={220}
               onEvents={spectrumEvents}
-              ariaLabel="Biểu đồ phổ phong cách 1D axis1 của 20 câu lạc bộ"
+              ariaLabel="Biểu đồ phổ xu hướng lối chơi 1D của 20 câu lạc bộ"
             />
           ) : (
             <EmptyState
-              title="Trục axis1 hiện chưa khả dụng"
-              description="Không có CLB nào đủ ngưỡng usable_axes = 1 trong dữ liệu hiện tại."
+              title={isExpert ? "Trục axis1 hiện chưa khả dụng" : "Chiều phân tích lối chơi hiện chưa khả dụng"}
+              description={
+                isExpert
+                  ? "Không có CLB nào đủ ngưỡng usable_axes = 1 trong dữ liệu hiện tại."
+                  : "Chưa đủ dữ liệu đạt độ ổn định để hiển thị xu hướng lối chơi."
+              }
             />
           )}
         </div>
@@ -481,16 +547,24 @@ export function StyleProfilePanel({
               <SlidersHorizontal size={16} className="text-positive-mark shrink-0" />
               <div>
                 <h4 className="dash-card-title">
-                  13 chỉ số phong cách của {activeRow.team} (Z-Score)
+                  {isExpert
+                    ? `13 chỉ số phong cách của ${activeRow.team} (Z-Score)`
+                    : `13 chỉ số phong cách của ${activeRow.team} (Mức chênh lệch so với đội ngang tầm)`}
                 </h4>
                 <p className="dash-card-subtitle">
-                  So sánh lệch chuẩn so với nhóm đội cùng tầm Elo (Xanh: vượt chuẩn z ≥ 0 · Tím: dưới chuẩn z &lt; 0)
+                  {isExpert
+                    ? "So sánh lệch chuẩn so với nhóm đội cùng tầm Elo (Xanh: vượt chuẩn z ≥ 0 · Tím: dưới chuẩn z < 0)"
+                    : "So sánh mức chênh lệch so với đội ngang tầm (Xanh: cao hơn mức chung · Tím: thấp hơn mức chung)"}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 text-[11px]">
-              <Badge tone="positive" size="sm">z ≥ 0</Badge>
-              <Badge tone="info" size="sm">z &lt; 0</Badge>
+              <Badge tone="positive" size="sm">
+                {isExpert ? "z ≥ 0" : "Cao hơn mức chung"}
+              </Badge>
+              <Badge tone="info" size="sm">
+                {isExpert ? "z < 0" : "Thấp hơn mức chung"}
+              </Badge>
             </div>
           </div>
 
@@ -499,7 +573,7 @@ export function StyleProfilePanel({
               <EChartBase
                 option={zScoreOption}
                 height={420}
-                ariaLabel={`Biểu đồ 13 chỉ số Z-score phong cách thi đấu của ${activeRow.team}`}
+                ariaLabel={`Biểu đồ 13 chỉ số phong cách thi đấu của ${activeRow.team}`}
               />
             ) : (
               <EmptyState
@@ -518,7 +592,9 @@ export function StyleProfilePanel({
                 <div>
                   <h4 className="dash-card-title">Giống đội nào trong lịch sử</h4>
                   <p className="dash-card-subtitle">
-                    Đối chiếu vector 13 chỉ số phong cách ({activeRow.n_matches} trận mùa {activeRow.season})
+                    {isExpert
+                      ? `Đối chiếu vector 13 chỉ số phong cách (${activeRow.n_matches} trận mùa ${activeRow.season})`
+                      : `Đối chiếu 13 chỉ số lối chơi qua ${activeRow.n_matches} trận mùa ${activeRow.season}`}
                   </p>
                 </div>
               </div>
@@ -539,7 +615,7 @@ export function StyleProfilePanel({
                   <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider">
                     <History size={13} /> Mẫu hình tương đồng nhất
                   </span>
-                  {activeRow.similar_distance !== null ? (
+                  {isExpert && activeRow.similar_distance !== null ? (
                     <span className="font-mono text-ink-secondary">
                       Khoảng cách d = {activeRow.similar_distance.toFixed(2)}
                     </span>
@@ -567,7 +643,9 @@ export function StyleProfilePanel({
 
               {activeRow.axis1 !== null ? (
                 <div className="flex items-center justify-between rounded-xl border border-hairline bg-subtle/40 px-3.5 py-2.5 text-xs">
-                  <span className="text-ink-muted">Tọa độ Trục 1 (axis1)</span>
+                  <span className="text-ink-muted">
+                    {isExpert ? "Tọa độ Trục 1 (axis1)" : "Chỉ số xu hướng lối chơi"}
+                  </span>
                   <span className="font-mono font-bold text-ink">
                     {activeRow.axis1 >= 0 ? "+" : ""}
                     {activeRow.axis1.toFixed(2)}

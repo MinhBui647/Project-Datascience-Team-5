@@ -222,6 +222,36 @@
     }
   }
 
+  @media (max-width: 1480px) {
+    .lab-header-inner {
+      padding: 0 20px;
+      gap: 14px;
+    }
+    .lab-nav {
+      gap: 12px;
+    }
+    .lab-nav-btn {
+      gap: 5px;
+      font-size: 12.5px;
+      padding: 0 2px;
+    }
+  }
+
+  @media (max-width: 1280px) {
+    .lab-header-inner {
+      padding: 0 16px;
+      gap: 12px;
+    }
+    .lab-nav {
+      gap: 10px;
+    }
+    .lab-nav-btn {
+      gap: 4px;
+      font-size: 12.5px;
+      padding: 0 1px;
+    }
+  }
+
   @media (max-width: 1120px) {
     .lab-header-inner {
       flex-wrap: wrap;

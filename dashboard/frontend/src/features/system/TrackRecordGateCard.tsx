@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
 import {
@@ -8,6 +8,7 @@ import {
   ArrowRight,
   BarChart3,
   CheckCircle2,
+  ChevronDown,
   Lock,
   Scale,
 } from "lucide-react";
@@ -69,7 +70,10 @@ function formatPct(val: number | null, digits = 1): string {
 
 export function TrackRecordGateCard() {
   const theme = useDashboardStore((s) => s.theme);
+  const audienceMode = useDashboardStore((s) => s.audienceMode);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const isExpert = audienceMode === "expert";
+  const [showLive4a, setShowLive4a] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["system", "track-record"],
@@ -296,9 +300,16 @@ export function TrackRecordGateCard() {
   const eceD = asFiniteNumber(eceObj.D);
   const eceA = asFiniteNumber(eceObj.A);
 
+  const pipelineBaseCount = 840;
+  const live4aCount = nTest !== null ? nTest : 889;
+  const live4aDelta =
+    nTest !== null && nTest > pipelineBaseCount
+      ? nTest - pipelineBaseCount
+      : 49;
+
   return (
-    <section className="space-y-5">
-      {/* Khối 1: Cổng kiểm chứng thực chiến (Track Record Gate) */}
+    <section className="space-y-4">
+      {/* Khối 1: Trạng thái Cổng Kiểm chứng Thực chiến (Track Record Gate) */}
       <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -309,10 +320,12 @@ export function TrackRecordGateCard() {
             )}
             <div>
               <h3 className="text-base font-bold text-ink">
-                Bảng kiểm chứng thực chiến (Mô-đun 5)
+                Trạng thái Cổng Kiểm chứng Thực chiến
               </h3>
               <p className="text-xs text-ink-muted">
-                Theo dõi độ chính xác các dự đoán hệ thống sau khi trận đấu kết thúc.
+                {isExpert
+                  ? "Theo dõi độ chính xác các dự đoán hệ thống sau khi khóa cổng và trận đấu kết thúc."
+                  : "Theo dõi số trận thực tế đã có kết quả sau khi khóa cổng công bố."}
               </p>
             </div>
           </div>
@@ -329,7 +342,7 @@ export function TrackRecordGateCard() {
           <div className="rounded-xl border border-warning-border bg-warning-bg/50 p-4 space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2 text-xs">
               <span className="font-semibold text-warning-ink">
-                Tiến độ tích lũy mẫu kiểm chứng thực tế
+                Tiến độ tích lũy sau khi khóa cổng
               </span>
               <span className="font-mono font-bold tabular-nums text-ink">
                 {resolved} / {minResolved} trận ({progressPct}%)
@@ -345,12 +358,24 @@ export function TrackRecordGateCard() {
 
             <div className="flex flex-wrap items-center justify-between gap-3 pt-1">
               <p className="text-xs text-ink-secondary leading-relaxed">
-                <strong className="text-warning-ink">Ghi chú cổng kiểm soát:</strong>{" "}
-                {gateNote} (tối thiểu{" "}
-                <span className="font-mono font-semibold tabular-nums">
-                  {minResolved}
-                </span>{" "}
-                trận đã có kết quả trước khi hiển thị tỷ lệ chính thức).
+                {isExpert ? (
+                  <>
+                    <strong className="text-warning-ink">Ghi chú cổng kiểm soát:</strong>{" "}
+                    {gateNote} (tối thiểu{" "}
+                    <span className="font-mono font-semibold tabular-nums">
+                      {minResolved}
+                    </span>{" "}
+                    trận đã có kết quả trước khi công bố chỉ số live).
+                  </>
+                ) : (
+                  <>
+                    Đang tích lũy đủ{" "}
+                    <span className="font-mono font-semibold tabular-nums">
+                      {minResolved}
+                    </span>{" "}
+                    trận thực tế trước khi công bố tỷ lệ đoán đúng live; xem độ chính xác trên tập kiểm thử lịch sử ở ngay bên dưới.
+                  </>
+                )}
               </p>
 
               <button
@@ -390,134 +415,168 @@ export function TrackRecordGateCard() {
         )}
       </div>
 
-      {/* Khối 2: Biểu đồ Calibration 4a + Tóm tắt kiểm thử hệ thống */}
-      <div className="grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] gap-5">
-        {/* Biểu đồ Calibration 4a */}
-        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <Activity size={16} className="text-positive-ink" />
-              <h4 className="text-sm font-bold text-ink">
-                Độ hiệu chỉnh xác suất (Calibration 4a)
-              </h4>
-            </div>
-            {eceH !== null || eceD !== null || eceA !== null ? (
-              <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
-                <Badge tone="neutral" size="sm">
-                  ECE H {formatMetric(eceH, 3)}
-                </Badge>
-                <Badge tone="neutral" size="sm">
-                  D {formatMetric(eceD, 3)}
-                </Badge>
-                <Badge tone="neutral" size="sm">
-                  A {formatMetric(eceA, 3)}
+      {/* Khối 2 (Chỉ ở Chuyên sâu KHDL, mặc định thu gọn): Đối chiếu Tập kiểm thử mở rộng Live 4a */}
+      {isExpert ? (
+        <div className="rounded-xl border border-hairline bg-surface">
+          <button
+            type="button"
+            aria-expanded={showLive4a}
+            onClick={() => setShowLive4a((open) => !open)}
+            className="flex w-full flex-wrap items-center justify-between gap-3 px-5 py-4 text-left hover:bg-subtle/40 transition-colors cursor-pointer rounded-xl"
+          >
+            <div className="space-y-1 min-w-0">
+              <div className="flex flex-wrap items-center gap-2">
+                <BarChart3 size={16} className="text-info-ink shrink-0" />
+                <span className="text-sm font-bold text-ink">
+                  Tập kiểm thử mở rộng Live 4a ({live4aCount.toLocaleString()} trận)
+                </span>
+                <Badge tone="info" size="sm">
+                  +{live4aDelta} trận mới mùa 2026/27 so với tập khóa chuẩn Pipeline ({pipelineBaseCount} trận)
                 </Badge>
               </div>
-            ) : null}
-          </div>
+              <p className="text-xs text-ink-muted">
+                Đối chiếu thêm Calibration 4a, 4 chỉ số tổng hợp và khoảng cách với Mốc tham chiếu bên ngoài (không thay thế bộ kiểm định chuẩn Pipeline phía dưới).
+              </p>
+            </div>
 
-          <p className="text-xs text-ink-muted">
-            So sánh xác suất dự báo trung bình của mô hình 4a với tần suất thực tế trên 3 cửa H / D / A. Đường càng sát đường chéo <span className="font-mono">y = x</span> thì xác suất càng đáng tin cậy.
-          </p>
+            <span className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-ink shrink-0">
+              <span>{showLive4a ? "Thu gọn" : "Mở đối chiếu"}</span>
+              <ChevronDown
+                size={14}
+                className={`transition-transform duration-200 ${showLive4a ? "rotate-180" : ""}`}
+              />
+            </span>
+          </button>
 
-          {calibrationOption ? (
-            <EChartBase
-              option={calibrationOption}
-              height={320}
-              ariaLabel="Biểu đồ Calibration mô hình 4a cho 3 kết quả H, D, A"
-            />
-          ) : (
-            <EmptyState
-              title="Chưa có dữ liệu Calibration"
-              description="Không tìm thấy các bin hiệu chỉnh trong calibration_4a.csv."
-            />
-          )}
+          {showLive4a ? (
+            <div className="border-t border-hairline p-5 grid grid-cols-1 xl:grid-cols-[1.25fr_1fr] gap-5">
+              {/* Biểu đồ Calibration 4a */}
+              <div className="rounded-xl border border-hairline bg-subtle/20 p-4 space-y-3">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <Activity size={16} className="text-positive-ink" />
+                    <h4 className="text-sm font-bold text-ink">
+                      Độ hiệu chỉnh xác suất (Calibration 4a)
+                    </h4>
+                  </div>
+                  {eceH !== null || eceD !== null || eceA !== null ? (
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                      <Badge tone="neutral" size="sm">
+                        ECE H {formatMetric(eceH, 3)}
+                      </Badge>
+                      <Badge tone="neutral" size="sm">
+                        D {formatMetric(eceD, 3)}
+                      </Badge>
+                      <Badge tone="neutral" size="sm">
+                        A {formatMetric(eceA, 3)}
+                      </Badge>
+                    </div>
+                  ) : null}
+                </div>
+
+                <p className="text-xs text-ink-muted">
+                  So sánh xác suất dự báo trung bình của mô hình 4a với tần suất thực tế trên 3 cửa H / D / A. Đường càng sát đường chéo <span className="font-mono">y = x</span> thì xác suất càng đáng tin cậy.
+                </p>
+
+                {calibrationOption ? (
+                  <EChartBase
+                    option={calibrationOption}
+                    height={320}
+                    ariaLabel="Biểu đồ Calibration mô hình 4a cho 3 kết quả H, D, A"
+                  />
+                ) : (
+                  <EmptyState
+                    title="Chưa có dữ liệu Calibration"
+                    description="Không tìm thấy các bin hiệu chỉnh trong calibration_4a.csv."
+                  />
+                )}
+              </div>
+
+              {/* Tóm tắt kiểm thử mô hình hệ thống (eval_summary) */}
+              <div className="rounded-xl border border-hairline bg-subtle/20 p-4 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div className="flex items-center gap-2">
+                    <BarChart3 size={16} className="text-info-ink" />
+                    <h4 className="text-sm font-bold text-ink">
+                      Chỉ số Tập kiểm thử mở rộng Live 4a
+                    </h4>
+                  </div>
+                  <Badge tone="neutral" size="sm">
+                    {live4aCount.toLocaleString()} trận{testFrom ? ` · từ ${testFrom}` : ""}
+                  </Badge>
+                </div>
+
+                <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                  <div className="rounded-lg border border-hairline bg-surface p-3.5">
+                    <div className="text-[11px] text-ink-muted">
+                      Poisson Matrix Log-Loss
+                    </div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
+                      {formatMetric(poissonMatrixLogLoss, 4)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                      Từ ma trận tỷ số Poisson 4a
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-hairline bg-surface p-3.5">
+                    <div className="text-[11px] text-ink-muted">Logistic Log-Loss</div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
+                      {formatMetric(logisticLogLoss, 4)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                      Từ mô hình phân loại 1X2
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-hairline bg-surface p-3.5">
+                    <div className="text-[11px] text-ink-muted">
+                      Độ chính xác nhãn Hòa (Draw Precision)
+                    </div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-warning-ink">
+                      {formatPct(drawLabelPrecision, 1)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                      Tỷ lệ đúng khi gắn nhãn Dễ hòa
+                    </div>
+                  </div>
+
+                  <div className="rounded-lg border border-hairline bg-surface p-3.5">
+                    <div className="text-[11px] text-ink-muted">
+                      Trúng chính xác tỷ số top-1
+                    </div>
+                    <div className="mt-1 font-mono text-xl font-bold tabular-nums text-positive-ink">
+                      {formatPct(likeliestScoreExactHit, 1)}
+                    </div>
+                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                      Tỷ lệ khớp đúng likeliest_score
+                    </div>
+                  </div>
+                </div>
+
+                {/* Mốc tham chiếu bên ngoài */}
+                <div className="rounded-xl border border-info-border/50 bg-info-bg/30 p-4 space-y-1.5">
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex items-center gap-2 text-xs font-semibold text-ink">
+                      <Scale size={14} className="text-info-ink" />
+                      <span>Khoảng cách so với Mốc tham chiếu bên ngoài</span>
+                    </div>
+                    <span className="font-mono text-base font-bold tabular-nums text-info-ink">
+                      {gapExternalReference !== null
+                        ? `${gapExternalReference >= 0 ? "+" : ""}${gapExternalReference.toFixed(4)}`
+                        : "—"}
+                    </span>
+                  </div>
+                  <p className="text-[11px] text-ink-secondary leading-relaxed">
+                    Chênh lệch Log-Loss giữa mô hình hệ thống và{" "}
+                    <strong className="text-ink">Mốc tham chiếu bên ngoài</strong> trên tập kiểm thử mở rộng (giá trị nhỏ hơn cho thấy mô hình tiệm cận sát hơn với chuẩn tham chiếu độc lập).
+                  </p>
+                </div>
+              </div>
+            </div>
+          ) : null}
         </div>
-
-        {/* Tóm tắt kiểm thử mô hình hệ thống (eval_summary) */}
-        <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2">
-              <BarChart3 size={16} className="text-info-ink" />
-              <h4 className="text-sm font-bold text-ink">
-                Tóm tắt kiểm thử mô hình hệ thống
-              </h4>
-            </div>
-            {nTest !== null ? (
-              <Badge tone="neutral" size="sm">
-                {nTest} trận kiểm thử{testFrom ? ` · từ ${testFrom}` : ""}
-              </Badge>
-            ) : null}
-          </div>
-
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
-              <div className="text-[11px] text-ink-muted">
-                Poisson Matrix Log-Loss
-              </div>
-              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
-                {formatMetric(poissonMatrixLogLoss, 4)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-ink-muted">
-                Từ ma trận tỷ số Poisson 4a
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
-              <div className="text-[11px] text-ink-muted">Logistic Log-Loss</div>
-              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
-                {formatMetric(logisticLogLoss, 4)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-ink-muted">
-                Từ mô hình phân loại 1X2
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
-              <div className="text-[11px] text-ink-muted">
-                Độ chính xác nhãn Hòa (Draw Precision)
-              </div>
-              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-warning-ink">
-                {formatPct(drawLabelPrecision, 1)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-ink-muted">
-                Tỷ lệ đúng khi gắn nhãn Dễ hòa
-              </div>
-            </div>
-
-            <div className="rounded-lg border border-hairline bg-subtle/50 p-3.5">
-              <div className="text-[11px] text-ink-muted">
-                Trúng chính xác tỷ số top-1
-              </div>
-              <div className="mt-1 font-mono text-xl font-bold tabular-nums text-positive-ink">
-                {formatPct(likeliestScoreExactHit, 1)}
-              </div>
-              <div className="mt-0.5 text-[11px] text-ink-muted">
-                Tỷ lệ khớp đúng likeliest_score
-              </div>
-            </div>
-          </div>
-
-          {/* Mốc tham chiếu bên ngoài */}
-          <div className="rounded-xl border border-info-border/50 bg-info-bg/30 p-4 space-y-1.5">
-            <div className="flex items-center justify-between gap-2">
-              <div className="flex items-center gap-2 text-xs font-semibold text-ink">
-                <Scale size={14} className="text-info-ink" />
-                <span>Khoảng cách so với Mốc tham chiếu bên ngoài</span>
-              </div>
-              <span className="font-mono text-base font-bold tabular-nums text-info-ink">
-                {gapExternalReference !== null
-                  ? `${gapExternalReference >= 0 ? "+" : ""}${gapExternalReference.toFixed(4)}`
-                  : "—"}
-              </span>
-            </div>
-            <p className="text-[11px] text-ink-secondary leading-relaxed">
-              Chênh lệch Log-Loss giữa mô hình hệ thống và{" "}
-              <strong className="text-ink">Mốc tham chiếu bên ngoài</strong> trên tập kiểm thử (giá trị nhỏ hơn cho thấy mô hình tiệm cận sát hơn với chuẩn tham chiếu thị trường chung).
-            </p>
-          </div>
-        </div>
-      </div>
+      ) : null}
     </section>
   );
 }

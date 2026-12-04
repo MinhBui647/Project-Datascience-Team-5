@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { AlertTriangle, CalendarClock } from "lucide-react";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import { PageHeader } from "@/components/layout/PageHeader";
@@ -26,6 +27,18 @@ import { ScheduleDifficultyPanel } from "@/features/system/ScheduleDifficultyPan
 import { StyleProfilePanel } from "@/features/system/StyleProfilePanel";
 import type { EdaVenue } from "@/types/eda";
 
+export type OverviewSubTab = "race_sim" | "club_strength" | "eda_history";
+
+function formatReadinessShort(verdict: string | null | undefined, isExpert: boolean): string {
+  if (!verdict) return isExpert ? "N/A" : "Chưa kiểm định";
+  if (isExpert) return verdict;
+  const v = verdict.toUpperCase();
+  if (v === "PASS_WITH_WARNINGS" || v.includes("WARN")) return "Dữ liệu đã kiểm tra · Có lưu ý";
+  if (v === "PASS" || v === "READY" || v === "OK") return "Dữ liệu đạt chuẩn";
+  if (v.includes("FAIL") || v.includes("BLOCK")) return "Dữ liệu chưa đạt chuẩn";
+  return verdict;
+}
+
 export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
@@ -33,22 +46,25 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const selectedClub = useDashboardStore((s) => s.selectedClub);
   const setSelectedClub = useDashboardStore((s) => s.setSelectedClub);
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
+  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
   const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
   const [venue, setVenue] = useState<EdaVenue>("all");
-  const [systemView, setSystemView] = useState<"sim" | "strength_schedule" | "style">("sim");
+  const [overviewTab, setOverviewTab] = useState<OverviewSubTab>("race_sim");
   const [bottomView, setBottomView] = useState<"tactical" | "compare">("tactical");
+
+  const isExpert = audienceMode === "expert";
 
   const seasonSimQuery = useQuery({
     queryKey: ["system", "season-simulation"],
     queryFn: () => forecastApi.getSystemSeasonSimulation(),
-    enabled: systemView === "sim",
+    enabled: overviewTab === "race_sim",
     staleTime: 60_000,
   });
 
   const clubIntelQuery = useQuery({
     queryKey: ["system", "club-intel"],
     queryFn: () => forecastApi.getSystemClubIntel(),
-    enabled: systemView === "strength_schedule" || systemView === "style",
+    enabled: overviewTab === "club_strength",
     staleTime: 60_000,
   });
 
@@ -62,7 +78,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
     queryKey: ["tactical-league-map", season],
     queryFn: () => forecastApi.getLeagueTacticalMap(season),
     placeholderData: keepPreviousData,
-    enabled: Boolean(season || meta?.latest_season),
+    enabled: Boolean(season || meta?.latest_season) && overviewTab === "club_strength",
   });
 
   const edaQuery = useQuery({
@@ -89,7 +105,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
     queryKey: ["club-detail", selectedClub, season],
     queryFn: () => forecastApi.getClubDetail(selectedClub, season),
     placeholderData: keepPreviousData,
-    enabled: Boolean(selectedClub),
+    enabled: Boolean(selectedClub) && overviewTab === "club_strength",
   });
 
   if (overviewQuery.isLoading && !overviewQuery.data) {
@@ -110,6 +126,9 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const seasonRange = meta?.first_season && meta?.latest_season
     ? `${meta.first_season} – ${meta.latest_season}`
     : "Đang tải phạm vi dữ liệu";
+  const latestMatchDate = meta?.latest_match_date ?? null;
+  const simAsOf = seasonSimQuery.data?.data_as_of ?? null;
+  const simDateMismatch = Boolean(simAsOf && latestMatchDate && simAsOf !== latestMatchDate);
 
   return (
     <div className="space-y-5">
@@ -128,10 +147,37 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
         >
           Khám phá EDA
         </button>
-        <a href="#eda-seasons" className="text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xu hướng mùa giải</a>
-        <a href="#eda-scores" className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Bản đồ tỷ số</a>
-        <a href="#eda-club" className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Kiểm soát bóng &amp; cơ hội</a>
-        <a href="#eda-advanced" onClick={() => setBottomView("compare")} className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">So sánh CLB</a>
+        <a
+          href="#eda-seasons"
+          onClick={() => setOverviewTab("eda_history")}
+          className="text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          Xu hướng mùa giải
+        </a>
+        <a
+          href="#eda-scores"
+          onClick={() => setOverviewTab("eda_history")}
+          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          Bản đồ tỷ số
+        </a>
+        <a
+          href="#eda-club"
+          onClick={() => setOverviewTab("club_strength")}
+          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          Kiểm soát bóng &amp; cơ hội
+        </a>
+        <a
+          href="#eda-advanced"
+          onClick={() => {
+            setOverviewTab("club_strength");
+            setBottomView("compare");
+          }}
+          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+        >
+          So sánh CLB
+        </a>
       </nav>
 
       <RuledKpiStrip
@@ -167,95 +213,166 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
         ]}
       />
 
-      {explorerQuery.isError ? <ErrorBanner message={(explorerQuery.error as Error).message} onRetry={() => explorerQuery.refetch()} /> : null}
-      {explorerQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
-      {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching} className="space-y-5">
-        {explorerQuery.isPlaceholderData ? <p className="text-xs text-ink-muted" role="status">Đang cập nhật biểu đồ theo bộ lọc…</p> : null}
-        <SeasonEdaStory eda={explorerQuery.data} selectedSeason={data.season} theme={theme} />
-        <ScoreDistributionEda data={explorerQuery.data} theme={theme} />
-      </div> : null}
-
-      <SeasonRaceChart
-        season={data.season}
-        standings={data.standings}
-        trajectories={data.trajectories}
-        selectedClub={selectedClub}
-        onSelectClub={setSelectedClub}
-        theme={theme}
-        audienceMode={audienceMode}
-      />
-
-      <StandingsTable
-        season={data.season}
-        rows={data.standings}
-        selectedClub={selectedClub}
-        onSelectClub={setSelectedClub}
-        onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
-        audienceMode={audienceMode}
-      />
-
-      <section id="system-modules" className="space-y-4 scroll-mt-6">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-            Hệ thống Phân tích Mùa giải &amp; CLB (6 Mô-đun)
-          </span>
-          <div className="max-w-[calc(100vw-3rem)] overflow-x-auto">
-            <SegmentedControl<"sim" | "strength_schedule" | "style">
-              ariaLabel="Chọn góc nhìn Hệ thống Phân tích Mùa giải & CLB"
-              value={systemView}
-              onChange={setSystemView}
-              options={[
-                { value: "sim", label: "Mô phỏng BXH & Nhiệt 20×20" },
-                { value: "strength_schedule", label: "Sức mạnh thật & Lịch 5 trận" },
-                { value: "style", label: "Hồ sơ phong cách (Trục 1)" },
-              ]}
-            />
-          </div>
+      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-hairline pb-3">
+        <div className="max-w-full overflow-x-auto">
+          <SegmentedControl<OverviewSubTab>
+            ariaLabel="Chọn phân khu Toàn cảnh Mùa giải"
+            value={overviewTab}
+            onChange={setOverviewTab}
+            options={[
+              { value: "race_sim", label: "Đua vô địch & Mô phỏng" },
+              { value: "club_strength", label: "Thực lực & Phong cách CLB" },
+              { value: "eda_history", label: "Xu hướng EDA 27 mùa" },
+            ]}
+          />
         </div>
-
-        {systemView === "sim" ? (
-          <div className="space-y-5">
-            <SeasonSimulationPanel
-              data={seasonSimQuery.data}
-              isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
-              error={seasonSimQuery.error}
-              onRetry={() => void seasonSimQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-            <RankProbabilityHeatmap
-              data={seasonSimQuery.data}
-              isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
-              error={seasonSimQuery.error}
-              onRetry={() => void seasonSimQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-          </div>
+        {latestMatchDate ? (
+          <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted tabular-nums">
+            <CalendarClock size={13} className="shrink-0" />
+            Dữ liệu trận đấu mới nhất: <strong className="font-mono text-ink-secondary">{latestMatchDate}</strong>
+          </span>
         ) : null}
+      </div>
 
-        {systemView === "strength_schedule" ? (
-          <div className="space-y-5">
-            <TrueStrengthPanel
-              data={clubIntelQuery.data}
-              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
-              error={clubIntelQuery.error}
-              onRetry={() => void clubIntelQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-            <ScheduleDifficultyPanel
-              data={clubIntelQuery.data}
-              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
-              error={clubIntelQuery.error}
-              onRetry={() => void clubIntelQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-          </div>
-        ) : null}
+      {overviewTab === "race_sim" ? (
+        <div className="space-y-5">
+          <StandingsTable
+            season={data.season}
+            rows={data.standings}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+            onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
+            audienceMode={audienceMode}
+          />
 
-        {systemView === "style" ? (
+          <SeasonRaceChart
+            season={data.season}
+            standings={data.standings}
+            trajectories={data.trajectories}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+            theme={theme}
+            audienceMode={audienceMode}
+          />
+
+          {seasonSimQuery.data?.available ? (
+            <div
+              role="status"
+              className={
+                simDateMismatch
+                  ? "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-warning-border bg-warning-bg/55 px-4 py-3 text-xs text-warning-ink"
+                  : "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary"
+              }
+            >
+              <div className="flex items-start gap-2.5">
+                {simDateMismatch ? (
+                  <AlertTriangle size={15} className="shrink-0 mt-0.5" />
+                ) : (
+                  <CalendarClock size={15} className="shrink-0 mt-0.5 text-positive-mark" />
+                )}
+                <div>
+                  <span className="font-semibold">
+                    Dữ liệu mô phỏng Monte Carlo tính đến:{" "}
+                    <span className="font-mono">{simAsOf ?? latestMatchDate ?? "Không rõ"}</span>
+                  </span>
+                  {simDateMismatch ? (
+                    <span className="ml-1.5 opacity-90">
+                      (Bảng xếp hạng thực tế đã cập nhật đến{" "}
+                      <strong className="font-mono">{latestMatchDate}</strong> — mô phỏng chưa chạy lại theo vòng đấu mới nhất).
+                    </span>
+                  ) : null}
+                </div>
+              </div>
+              <div className="flex items-center gap-2">
+                {seasonSimQuery.data.readiness_verdict ? (
+                  <Badge
+                    tone={simDateMismatch ? "warning" : "neutral"}
+                    size="sm"
+                  >
+                    {formatReadinessShort(seasonSimQuery.data.readiness_verdict, isExpert)}
+                  </Badge>
+                ) : null}
+                <button
+                  type="button"
+                  onClick={() => setActiveTab("readiness")}
+                  className="text-[11px] font-semibold underline-offset-4 hover:underline cursor-pointer"
+                >
+                  Kiểm tra Readiness →
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <SeasonSimulationPanel
+            data={seasonSimQuery.data}
+            isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
+            error={seasonSimQuery.error}
+            onRetry={() => void seasonSimQuery.refetch()}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+          />
+
+          <RankProbabilityHeatmap
+            data={seasonSimQuery.data}
+            isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
+            error={seasonSimQuery.error}
+            onRetry={() => void seasonSimQuery.refetch()}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+          />
+        </div>
+      ) : null}
+
+      {overviewTab === "club_strength" ? (
+        <div className="space-y-5">
+          {clubIntelQuery.data?.available ? (
+            <div
+              role="status"
+              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary"
+            >
+              <div className="flex items-center gap-2">
+                <CalendarClock size={15} className="shrink-0 text-info-mark" />
+                <span>
+                  Phân tích thực lực &amp; phong cách CLB đồng bộ theo dữ liệu giải đấu
+                  {latestMatchDate ? (
+                    <>
+                      {" "}tính đến <strong className="font-mono text-ink">{latestMatchDate}</strong>
+                    </>
+                  ) : null}
+                  {isExpert && clubIntelQuery.data.generated_at ? (
+                    <span className="text-ink-muted"> · Xuất lúc {clubIntelQuery.data.generated_at}</span>
+                  ) : null}
+                </span>
+              </div>
+              {clubIntelQuery.data.readiness_verdict ? (
+                <Badge
+                  tone={clubIntelQuery.data.readiness_verdict === "PASS" ? "positive" : "warning"}
+                  size="sm"
+                >
+                  {formatReadinessShort(clubIntelQuery.data.readiness_verdict, isExpert)}
+                </Badge>
+              ) : null}
+            </div>
+          ) : null}
+
+          <TrueStrengthPanel
+            data={clubIntelQuery.data}
+            isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+            error={clubIntelQuery.error}
+            onRetry={() => void clubIntelQuery.refetch()}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+          />
+
+          <ScheduleDifficultyPanel
+            data={clubIntelQuery.data}
+            isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+            error={clubIntelQuery.error}
+            onRetry={() => void clubIntelQuery.refetch()}
+            selectedClub={selectedClub}
+            onSelectClub={setSelectedClub}
+          />
+
           <StyleProfilePanel
             data={clubIntelQuery.data}
             isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
@@ -264,47 +381,61 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             selectedClub={selectedClub}
             onSelectClub={setSelectedClub}
           />
-        ) : null}
-      </section>
 
-      <HistoricalEdaCharts
-        clubDetail={clubQuery.data}
-        theme={theme}
-        audienceMode={audienceMode}
-        onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
-      />
+          <HistoricalEdaCharts
+            clubDetail={clubQuery.data}
+            theme={theme}
+            audienceMode={audienceMode}
+            onPredictClub={(team, opp) => predictWithClub(team, opp, data.season)}
+          />
 
-      {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching}>
-        {explorerQuery.isPlaceholderData ? <p className="mb-2 text-xs text-ink-muted" role="status">Đang cập nhật hồ sơ theo CLB, mùa và sân đã chọn…</p> : null}
-        <ClubPossessionEda data={explorerQuery.data} venue={venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} />
-      </div> : null}
+          {explorerQuery.isError ? <ErrorBanner message={(explorerQuery.error as Error).message} onRetry={() => explorerQuery.refetch()} /> : null}
+          {explorerQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
+          {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching}>
+            {explorerQuery.isPlaceholderData ? <p className="mb-2 text-xs text-ink-muted" role="status">Đang cập nhật hồ sơ theo CLB, mùa và sân đã chọn…</p> : null}
+            <ClubPossessionEda data={explorerQuery.data} venue={venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} />
+          </div> : null}
 
-      {meta ? (
-        <section id="eda-advanced" className="space-y-3 scroll-mt-6">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Phân tích nâng cao theo CLB</span>
-            <SegmentedControl
-              ariaLabel="Chọn góc nhìn phân tích nâng cao CLB"
-              value={bottomView}
-              onChange={setBottomView}
-              options={[
-                { value: "tactical", label: "Bản đồ Chiến thuật 20 CLB" },
-                { value: "compare", label: "So sánh CLB & EDA đa mùa" },
-              ]}
-            />
-          </div>
-          {bottomView === "tactical" ? <>
-            {tacticalMapQuery.isError ? <ErrorBanner message={(tacticalMapQuery.error as Error).message} onRetry={() => tacticalMapQuery.refetch()} /> : null}
-            <TacticalMapPanel
-              data={tacticalMapQuery.data}
-              isLoading={tacticalMapQuery.isLoading && !tacticalMapQuery.data}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-              theme={theme}
-              audienceMode={audienceMode}
-            />
-          </> : <ClubComparisonPanel seasons={meta.seasons} clubs={meta.clubs} theme={theme} audienceMode={audienceMode} />}
-        </section>
+          {meta ? (
+            <section id="eda-advanced" className="space-y-3 scroll-mt-6">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">Phân tích nâng cao theo CLB</span>
+                <SegmentedControl
+                  ariaLabel="Chọn góc nhìn phân tích nâng cao CLB"
+                  value={bottomView}
+                  onChange={setBottomView}
+                  options={[
+                    { value: "tactical", label: "Bản đồ Chiến thuật 20 CLB" },
+                    { value: "compare", label: "So sánh CLB & EDA đa mùa" },
+                  ]}
+                />
+              </div>
+              {bottomView === "tactical" ? <>
+                {tacticalMapQuery.isError ? <ErrorBanner message={(tacticalMapQuery.error as Error).message} onRetry={() => tacticalMapQuery.refetch()} /> : null}
+                <TacticalMapPanel
+                  data={tacticalMapQuery.data}
+                  isLoading={tacticalMapQuery.isLoading && !tacticalMapQuery.data}
+                  selectedClub={selectedClub}
+                  onSelectClub={setSelectedClub}
+                  theme={theme}
+                  audienceMode={audienceMode}
+                />
+              </> : <ClubComparisonPanel seasons={meta.seasons} clubs={meta.clubs} theme={theme} audienceMode={audienceMode} />}
+            </section>
+          ) : null}
+        </div>
+      ) : null}
+
+      {overviewTab === "eda_history" ? (
+        <div className="space-y-5">
+          {explorerQuery.isError ? <ErrorBanner message={(explorerQuery.error as Error).message} onRetry={() => explorerQuery.refetch()} /> : null}
+          {explorerQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
+          {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching} className="space-y-5">
+            {explorerQuery.isPlaceholderData ? <p className="text-xs text-ink-muted" role="status">Đang cập nhật biểu đồ theo bộ lọc…</p> : null}
+            <SeasonEdaStory eda={explorerQuery.data} selectedSeason={data.season} theme={theme} />
+            <ScoreDistributionEda data={explorerQuery.data} theme={theme} />
+          </div> : null}
+        </div>
       ) : null}
     </div>
   );
