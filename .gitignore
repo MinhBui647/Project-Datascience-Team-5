@@ -43,7 +43,7 @@ data/*
 !data/00_master_entities/
 !data/README.md
 !data/dataset_audit_report.json
-outputs/
+/outputs/
 exports/
 test-artifacts/
 scratch/

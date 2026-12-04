@@ -194,7 +194,7 @@ def test_every_trained_module_has_metrics_weights_and_training_data():
         assert any((rg.MODELS / "training_data").glob(f"{k}.csv*"))
 
 
-@pytest.mark.skipif(not TRAINED, reason="run train.py first")
+@pytest.mark.skipif(not (TRAINED and HAS_DATA), reason="run readiness.py and train.py first")
 def test_match_model_only_uses_attributes_the_gate_allows():
     mf = json.loads((rg.MODELS / "model_features.json").read_text(encoding="utf-8"))
     reg = pd.read_csv(rg.READY / "feature_registry.csv", encoding="utf-8-sig")

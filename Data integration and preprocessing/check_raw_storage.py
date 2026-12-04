@@ -14,7 +14,8 @@ from pathlib import Path
 import requests
 
 PROJECT = Path(__file__).resolve().parent.parent
-RAW_STORAGE, OUT = PROJECT / "raw-storage", PROJECT / "data" / "clean" / "raw_storage_check.json"
+RAW_STORAGE = PROJECT / "raw-storage" if (PROJECT / "raw-storage").is_dir() else PROJECT
+OUT = PROJECT / "data" / "clean" / "raw_storage_check.json"
 sys.path.insert(0, str(RAW_STORAGE))
 from scripts.incremental.check_raw_updates import in_raw_scope            # noqa: E402
 from scripts.discovery.hf_manifest_v2 import detect_format, source_from_path, season_from_path  # noqa: E402

@@ -12,8 +12,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import readiness as rd  # noqa: E402
 
 CFG = rd.load_json(rd.READINESS_CONFIG)
-HAS_DATA = (rd.DATA_DIR / "features.csv").exists()
-needs_data = pytest.mark.skipif(not HAS_DATA, reason="data/clean not found")
+HAS_DATA = (rd.DATA_DIR / "features.csv").exists() and (rd.DATA_DIR / "feature_spec.csv").exists()
+needs_data = pytest.mark.skipif(not HAS_DATA, reason="data/clean v3 contract (feature_spec.csv) not found")
 
 
 def feature(**kw):

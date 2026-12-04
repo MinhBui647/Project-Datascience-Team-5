@@ -131,7 +131,7 @@
   },
 
   "track": {
-    "history_file": "Training ML/outputs/predictions_history.csv",
+    "history_file": "Training_ML_Hethong/outputs/predictions_history.csv",
     "min_resolved": 30
   },
 
@@ -215,10 +215,10 @@
            "action": "Hiển thị mô-đun kèm ghi chú điều kiện (cột 'Điều kiện' trong bảng mô-đun)",
            "done_when": "Mô-đun chuyển sang READY"},
     "M0": {"title": "Chưa có mô hình", "owner": "TV7", "notify": [], "modules": ["match"],
-           "action": "Chạy Training ML/train.py để có mô hình và model_features.json",
-           "done_when": "Có Training ML/models/model_features.json"},
+           "action": "Chạy Training_ML_Hethong/train.py để có mô hình và model_features.json",
+           "done_when": "Có Training_ML_Hethong/models/model_features.json"},
     "M1": {"title": "Mô hình đang dùng đặc trưng không còn được phép", "owner": "TV7", "notify": ["TV4"], "modules": ["match"],
-           "action": "Chạy lại Training ML/train.py (run_all.py tự làm): train.py chỉ lấy đặc trưng registry cho phép",
+           "action": "Chạy lại Training_ML_Hethong/train.py (run_all.py tự làm): train.py chỉ lấy đặc trưng registry cho phép",
            "done_when": "Lần chạy cổng sau không còn M1"},
     "M2": {"title": "Mô hình học trên dữ liệu cũ hơn hiện tại", "owner": "TV7", "notify": [], "modules": ["match"],
            "action": "Có trận mới so với lúc huấn luyện: chạy lại train.py khi muốn cập nhật mô hình (python run_all.py --train)",

@@ -18,7 +18,7 @@ it, and who has to fix what.
 
 Reads   data/clean/{matches.csv, features.csv, feature_spec.csv, source_manifest.json, qa_report.json,
                     source_freshness.json, cleaning_log.csv}, config/{data_contract,splits,readiness}.json,
-        docs/data_requests.csv, Training ML/models/model_features.json, Training ML/outputs/predictions_history.csv
+        docs/data_requests.csv, Training_ML_Hethong/models/model_features.json, Training_ML_Hethong/outputs/predictions_history.csv
 Writes  readiness/readiness_report.json   verdict + one block per module (status, attributes, evidence, waiting_on)
         readiness/feature_registry.csv    match-level attributes (4a): approved / conditional / rejected + evidence
         readiness/target_registry.csv     attributes of every module, long format (module, target, feature, ...)
@@ -65,7 +65,7 @@ CONFIG = PROJECT / "config"                # shared contracts: data_contract.jso
 READINESS_CONFIG = HERE / "config" / "readiness.json"   # the gate's own rules (thresholds, tests, owners)
 OUT = Path(os.environ.get("EPL_READINESS_OUT", HERE / "reports"))
 REQUESTS = PROJECT / "docs" / "data_requests.csv"
-MODEL_FEATURES = Path(os.environ.get("EPL_MODEL_FEATURES", PROJECT / "Training ML" / "models" / "model_features.json"))
+MODEL_FEATURES = Path(os.environ.get("EPL_MODEL_FEATURES", PROJECT / "Training_ML_Hethong" / "models" / "model_features.json"))
 LABELS = ["H", "D", "A"]
 SCHEMA_VERSION = 2
 
@@ -110,7 +110,7 @@ def psi(expected: pd.Series, actual: pd.Series, bins: int = 10) -> float:
 
 
 class ClipPercentile(BaseEstimator, TransformerMixin):
-    """Clip each column to the [1, 99] percentiles learnt on the training fold (same as Training ML/train.py)."""
+    """Clip each column to the [1, 99] percentiles learnt on the training fold (same as Training_ML_Hethong/train.py)."""
 
     def fit(self, X, y=None):
         X = np.asarray(X, dtype=float)

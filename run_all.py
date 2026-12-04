@@ -1,21 +1,21 @@
-"""Run the whole chain with one command: TV2 prepare -> TV4 readiness gate -> TV7 train (when needed) -> TV7 predict
--> TV7 system (Training_ML_Hethong: 6 modules for the web, train when the gate's decisions changed, then predict).
+"""Run the whole chain with one command: 1/4 TV2 prepare -> 2/4 TV4 readiness gate -> 3/4 TV7 system train (when needed) -> 4/4 TV7 system predict (Training_ML_Hethong: 6 modules for the web).
 
 Usage (project root):
-  python run_all.py                         pull new data, prepare, gate, train if needed, predict, system for the web
+  python run_all.py                         pull new data, prepare, gate, train system if needed, predict for the web
   python run_all.py --skip-prepare          start from the data already in data/clean
   python run_all.py --offline --now 2026-11-21T08:00     passed to run_prepare.py (offline test run)
-  python run_all.py --train                 always retrain (Training ML and Training_ML_Hethong)
+  python run_all.py --train                 always retrain Training_ML_Hethong
   python run_all.py --evaluate              also run Training_ML_Hethong/evaluate_system.py (~8 min; --quick-eval ~2 min)
-  python run_all.py --eda                   also regenerate the full EDA report (run_eda.py, ~30 s)
+  python run_all.py --eda                   also regenerate the full EDA report (reports/eda_matches_features/run_eda.py, ~30 s)
 Optional side branches (run after the main chain, on the fresh data/clean; they never change its exit code):
-  python run_all.py --check-raw             check_raw_storage.py: source files vs TV3 Raw Storage (needs raw-storage/ + internet, ~1-2 min)
-  python run_all.py --link                  Link Analysis: graph features gr_* (+ leakage selftest) and network figures (~20 s)
+  python run_all.py --check-raw             check_raw_storage.py: source files vs TV3 Raw Storage (needs scripts/raw_parser.py or raw-storage/ + internet, ~1-2 min)
+  python run_all.py --link                  Link Analysis (link_analysis/): graph features gr_* (+ leakage selftest) and network figures (~20 s)
   python run_all.py --link --link-eval      ... plus evaluate.py: model with / without gr_* (~25 min)
 Stops at the first stage that fails and says whose stage it is; at the end prints the issues per person
 (data/clean/readiness/ISSUES_TV*.md). Exit code: 0 ok, 1 a stage failed, 2 the readiness gate closed.
 """
 import json
+import shutil
 import subprocess
 import sys
 from pathlib import Path
@@ -24,15 +24,14 @@ import pandas as pd
 
 ROOT = Path(__file__).resolve().parent
 PREPARE = ROOT / "Data integration and preprocessing" / "run_prepare.py"
-EDA_DIR = ROOT / "EDA" / "reports" / "eda_matches_features"
+EDA_DIR = ROOT / "reports" / "eda_matches_features"
 READINESS_DIR = ROOT / "Readiness"
-TRAIN_DIR = ROOT / "Training ML"
 SYSTEM_DIR = ROOT / "Training_ML_Hethong"
 READY = ROOT / "data" / "clean" / "readiness"
 CLEAN = ROOT / "data" / "clean"
 RAW_CHECK = ROOT / "Data integration and preprocessing" / "check_raw_storage.py"
-RAW_STORAGE = ROOT / "raw-storage"
-LINK_DIR = ROOT / "Link Analysis" / "link_analysis"
+RAW_STORAGE = ROOT if (ROOT / "scripts" / "raw_parser.py").exists() else ROOT / "raw-storage"
+LINK_DIR = ROOT / "link_analysis"
 PREPARE_ARGS = {"--offline": 0, "--rebuild": 0, "--from-api": 0, "--now": 1}
 
 if hasattr(sys.stdout, "reconfigure"):
@@ -59,7 +58,7 @@ def side_branches(argv):
             report.append(("Đối chiếu Raw Storage (TV3)", "OK -> data/clean/raw_storage_check.json" if code == 0
                            else f"LỖI exit {code} (mạng / Hugging Face / raw-storage): luồng chính không bị ảnh hưởng"))
     if "--link" in argv and not LINK_DIR.is_dir():
-        report.append(("Link Analysis", "BỎ QUA: chưa clone repo Link Analysis vào 'Link Analysis/link_analysis/'"))
+        report.append(("Link Analysis", "BỎ QUA: chưa clone repo Link Analysis vào 'link_analysis/'"))
     elif "--link" in argv:
         matches, features = str(CLEAN / "matches.csv"), str(CLEAN / "features.csv")
         src = LINK_DIR / "src"
@@ -78,7 +77,7 @@ def side_branches(argv):
                 report.append(("Link Analysis", f"LỖI ở {script.name} (exit {code}); các bước Link Analysis sau bị bỏ qua"))
                 break
         else:
-            report.append(("Link Analysis", f"OK ({len(steps)} bước) -> Link Analysis/link_analysis/results/, figures/"
+            report.append(("Link Analysis", f"OK ({len(steps)} bước) -> link_analysis/results/, figures/"
                            + ("" if "--link-eval" in argv else "; thêm --link-eval để chạy lại đánh giá")))
     if report:
         print(f"\n{'=' * 78}\nNHÁNH PHỤ (không ảnh hưởng mã thoát của luồng chính)")
@@ -87,14 +86,15 @@ def side_branches(argv):
         print("=" * 78)
 
 
-def need_training():
-    mf = TRAIN_DIR / "models" / "model_features.json"
-    if "--train" in sys.argv or not mf.exists() or not (TRAIN_DIR / "models" / "models.joblib").exists():
-        return True
-    if (READY / "issues.csv").exists():
-        issues = pd.read_csv(READY / "issues.csv", encoding="utf-8-sig")
-        return bool(issues.code.isin(["M1", "CH"]).any())     # EDA says the model uses features no longer allowed
-    return False
+def sync_clean_dirs():
+    """Mirror top-level .csv/.json files from data/clean/ to clean/ so Dashboard stays synced with TV2."""
+    if not CLEAN.is_dir():
+        return
+    dst_dir = ROOT / "clean"
+    dst_dir.mkdir(parents=True, exist_ok=True)
+    for src in CLEAN.iterdir():
+        if src.is_file() and src.suffix.lower() in {".csv", ".json"}:
+            shutil.copy2(src, dst_dir / src.name)
 
 
 def summary():
@@ -122,10 +122,11 @@ def main():
         if a in PREPARE_ARGS:
             prep_args += argv[i:i + 1 + PREPARE_ARGS[a]]
     if "--skip-prepare" not in argv:
-        if run("1/6 Tích hợp & làm sạch", "TV2", PREPARE, prep_args):
+        if run("1/4 Tích hợp & làm sạch", "TV2", PREPARE, prep_args):
             print("\nDỪNG: run_prepare.py lỗi hoặc trượt kiểm tra (QA / hợp đồng dữ liệu): xem log phía trên. "
                   "Người sửa: TV2. Các bước sau (kể cả nhánh phụ) không chạy.")
             return 1
+        sync_clean_dirs()
     code = main_chain(argv)             # gate / train / predict; data/clean is valid whatever they return
     side_branches(argv)
     return code
@@ -135,7 +136,7 @@ def main_chain(argv):
     if "--eda" in argv and run("EDA báo cáo đầy đủ", "TV4", EDA_DIR / "run_eda.py"):
         print("\nDỪNG: run_eda.py lỗi. Người sửa: TV4.")
         return 1
-    gate = run("2/6 Cổng EDA readiness", "TV4", READINESS_DIR / "readiness.py")
+    gate = run("2/4 Cổng EDA readiness", "TV4", READINESS_DIR / "readiness.py")
     summary()
     if gate == 1:
         print("\nDỪNG: cổng EDA kết luận FAIL. Huấn luyện / dự đoán không chạy. Xem người sửa ở bảng trên.")
@@ -143,17 +144,6 @@ def main_chain(argv):
     if gate:
         print("\nDỪNG: readiness.py lỗi khi chạy. Người sửa: TV4.")
         return 1
-    if need_training():
-        code = run("3/6 Huấn luyện (Training ML)", "TV7", TRAIN_DIR / "train.py")
-        if code:
-            return code
-        run("2b/6 Cổng EDA (cập nhật phản hồi mô hình)", "TV4", READINESS_DIR / "readiness.py")
-    else:
-        print("\n# 3/6 Huấn luyện (Training ML): bỏ qua (mô hình hiện tại vẫn hợp lệ với registry; --train để ép huấn luyện lại)")
-    code = run("4/6 Dự đoán vòng tới (Training ML)", "TV7", TRAIN_DIR / "predict.py")
-    if code:
-        summary()
-        return code
     code = system_chain(argv)
     summary()
     return code
@@ -190,13 +180,13 @@ def system_chain(argv):
     retrain, why = need_system_training(argv)
     if retrain:
         print(f"\n# Huấn luyện lại hệ thống vì: {why}")
-        code = run("5/6 Huấn luyện hệ thống (6 mô-đun, ~15 phút)", "TV7", SYSTEM_DIR / "train.py")
+        code = run("3/4 Huấn luyện hệ thống (Training_ML_Hethong)", "TV7", SYSTEM_DIR / "train.py")
         if code:
-            print("\nDỪNG: Training_ML_Hethong/train.py lỗi. Người sửa: TV7. Kết quả của Training ML ở trên vẫn hợp lệ.")
+            print("\nDỪNG: Training_ML_Hethong/train.py lỗi. Người sửa: TV7.")
             return code
     else:
-        print("\n# 5/6 Huấn luyện hệ thống: bỏ qua (quyết định của cổng và trạng thái mô-đun không đổi; --train để ép)")
-    code = run("6/6 Dự đoán hệ thống cho web", "TV7", SYSTEM_DIR / "predict.py")
+        print("\n# 3/4 Huấn luyện hệ thống (Training_ML_Hethong): bỏ qua (quyết định của cổng và trạng thái mô-đun không đổi; --train để ép)")
+    code = run("4/4 Dự đoán hệ thống cho web", "TV7", SYSTEM_DIR / "predict.py")
     if code:
         print("\nDỪNG: Training_ML_Hethong/predict.py lỗi. Người sửa: TV7. TV6 vẫn đọc được outputs/ của lần chạy trước.")
         return code
