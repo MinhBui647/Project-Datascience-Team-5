@@ -1,7 +1,7 @@
 """Module 3. Độ khó lịch thi đấu - how hard the next 5 matches are.
 
 Difficulty of a 5-match window = mean Elo of the opponents, +home_adv when the team plays away, -home_adv at home
-(Readiness/config/readiness.json schedule.home_adv_elo = features.py). Same windows as the readiness check.
+(config/readiness.json schedule.home_adv_elo = features.py). Same windows as the readiness check.
 Model (weights the web shows as "điểm kỳ vọng"): linear regression  points in the window ~ own Elo + difficulty,
 learnt on train + dev windows; baseline = own Elo only. One test evaluation on the test-season windows.
 Serving: every club's next 5 upcoming matches -> difficulty, rank 1-20 (1 = hardest), expected points.
@@ -86,8 +86,10 @@ def predict(model: dict, data) -> pd.DataFrame:
                     "hardest_opponent": g.opp.iloc[int(np.argmax(eff.to_numpy()))]})
     d = pd.DataFrame(out)
     d["difficulty_rank"] = d.difficulty.rank(ascending=False, method="min").astype(int)      # 1 = hardest
-    d["expected_points"] = model["reg"].predict(d[["own_elo"]].rename(columns={"own_elo": "own"})
-                                                .assign(difficulty=d.difficulty)).round(1)
+    # the regression predicts the points of a FULL window of h matches; a club with fewer fixtures in the schedule
+    # (window not complete yet) gets the same rate over its own number of matches
+    full = model["reg"].predict(d[["own_elo"]].rename(columns={"own_elo": "own"}).assign(difficulty=d.difficulty))
+    d["expected_points"] = (full * d.n_matches / h).round(1)
     d["complete_window"] = d.n_matches >= h
     d["verdict"] = [f"Lịch {h} trận tới khó thứ {r}/{len(d)}" + ("" if ok else f" (mới có {n} trận trong lịch)")
                     for r, ok, n in zip(d.difficulty_rank, d.complete_window, d.n_matches)]
