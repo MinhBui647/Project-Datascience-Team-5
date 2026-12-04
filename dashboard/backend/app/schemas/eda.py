@@ -168,6 +168,34 @@ class EdaCorrelationCell(BaseModel):
     n_common: int
 
 
+class EdaEloOutcome(BaseModel):
+    label: str
+    n_matches: int
+    home_win_pct: float | None
+    draw_pct: float | None
+    away_win_pct: float | None
+    avg_goal_diff: float | None
+
+
+class EdaConditionalComparison(BaseModel):
+    feature: str
+    label: str
+    low_threshold: float
+    high_threshold: float
+    all_low_n: int
+    all_high_n: int
+    all_low_home_pct: float | None
+    all_high_home_pct: float | None
+    balanced_low_n: int
+    balanced_high_n: int
+    balanced_low_home_pct: float | None
+    balanced_high_home_pct: float | None
+    all_low_elo_mean: float | None
+    all_high_elo_mean: float | None
+    balanced_low_elo_mean: float | None
+    balanced_high_elo_mean: float | None
+
+
 class EdaFeaturesResponse(BaseModel):
     season: str
     snapshot_date: str | None
@@ -182,3 +210,5 @@ class EdaFeaturesResponse(BaseModel):
     catalogue_groups: list[EdaFeatureGroup] = Field(default_factory=list)
     correlation_features: list[EdaCorrelationFeature] = Field(default_factory=list)
     correlation_matrix: list[EdaCorrelationCell] = Field(default_factory=list)
+    elo_outcomes: list[EdaEloOutcome] = Field(default_factory=list)
+    conditional_comparisons: list[EdaConditionalComparison] = Field(default_factory=list)

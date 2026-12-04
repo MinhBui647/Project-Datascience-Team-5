@@ -147,6 +147,53 @@ def _rho(x: pd.Series, y: pd.Series) -> float | None:
     return clean_float(pairs.x.corr(pairs.y, method="spearman"), 4)
 
 
+def _elo_outcomes(data: pd.DataFrame, target: pd.Series) -> list[dict]:
+    """Describe observed outcomes in fixed pre-match home-minus-away Elo bands."""
+    elo = _num(data, "elo_diff")
+    eligible = elo.notna() & target.notna()
+    labels = ["≤ −100", "(−100; −25]", "(−25; 25]", "(25; 100]", "> 100"]
+    bands = pd.cut(elo, [-np.inf, -100, -25, 25, 100, np.inf], labels=labels, right=True)
+    rows = []
+    for label in labels:
+        values = target.loc[eligible & bands.eq(label)]
+        rows.append(dict(label=label, n_matches=len(values),
+            home_win_pct=clean_float(values.gt(0).mean() * 100, 2),
+            draw_pct=clean_float(values.eq(0).mean() * 100, 2),
+            away_win_pct=clean_float(values.lt(0).mean() * 100, 2),
+            avg_goal_diff=clean_float(values.mean(), 3)))
+    return rows
+
+
+def _conditional_comparisons(data: pd.DataFrame, target: pd.Series) -> tuple[list[dict], list[str]]:
+    """Reuse scoped tercile cuts before/after restricting the same rows by Elo."""
+    elo = _num(data, "elo_diff")
+    labels = {name: label for name, label, _ in FEATURES}
+    comparisons, notes = [], []
+    for name in ["diff_points5", "h2h_home_points", "diff_xg5"]:
+        values = _num(data, name)
+        eligible = elo.notna() & values.notna() & target.notna()
+        sample = values.loc[eligible]
+        if sample.empty:
+            notes.append(f"Chưa vẽ so sánh {labels[name]}: không có trận đồng thời đủ Elo, chỉ số này và tỷ số trong phạm vi đã chọn.")
+            continue
+        low, high = [float(value) for value in sample.quantile([1 / 3, 2 / 3])]
+        if low >= high:
+            notes.append(f"Chưa tách nhóm {labels[name]}: hai ngưỡng phân vị 1/3 và 2/3 trùng nhau ({low:g}); không tạo nhóm thấp/cao chồng lấn.")
+            continue
+        low_group = eligible & values.le(low)
+        high_group = eligible & values.ge(high)
+        balanced = elo.abs().le(50)
+        row = dict(feature=name, label=labels[name], low_threshold=low, high_threshold=high)
+        for scope, within in [("all", eligible), ("balanced", eligible & balanced)]:
+            for group, selected in [("low", low_group & within), ("high", high_group & within)]:
+                goals = target.loc[selected]
+                row[f"{scope}_{group}_n"] = int(selected.sum())
+                row[f"{scope}_{group}_home_pct"] = clean_float(goals.gt(0).mean() * 100, 2)
+                row[f"{scope}_{group}_elo_mean"] = clean_float(elo.loc[selected].mean(), 2)
+        comparisons.append(row)
+    return comparisons, notes
+
+
 def _evidence_number(value) -> str:
     number = clean_float(value)
     return "thiếu" if number is None else f"{number:g}"
@@ -424,17 +471,25 @@ def get_eda_features(store: DataStore, season: str | None = None,
             matrix.append(dict(x=x_name, y=y_name,
                 rho_available=_rho(x_values, y_values), n_available=int(available.sum()),
                 rho_common=_rho(x_values[common_pair], y_values[common_pair]), n_common=int(common_pair.sum())))
+    elo_outcomes = _elo_outcomes(data, target)
+    comparisons, comparison_notes = _conditional_comparisons(data, target)
     return EdaFeaturesResponse(season=season, snapshot_date=snapshot_date, n_matches=len(data),
         common_n=int(common_mask.sum()), groups=_feature_groups(records), features=records,
         total_candidates=metadata["total_candidates"], excluded_candidates=metadata["excluded_candidates"],
         catalogue=catalogue, catalogue_groups=_feature_groups(catalogue),
         correlation_features=correlation_features, correlation_matrix=matrix,
-        notes=["Spearman với hiệu số bàn thắng cùng trận: liên hệ đơn biến mang tính khám phá, không phải mức cải thiện mô hình.",
+        elo_outcomes=elo_outcomes, conditional_comparisons=comparisons,
+        notes=["Spearman mô tả liên hệ giữa chỉ số với hiệu số bàn thắng; tương quan không chứng minh quan hệ nhân quả.",
                "Mẫu riêng dùng n hợp lệ của từng biến; mẫu chung chỉ giữ trận đủ các biến đại diện, không yêu cầu đủ toàn bộ danh mục.",
                "Danh mục gồm toàn bộ ứng viên bóng đá trong metadata EDA; đã loại nhóm thị trường và không bổ sung biến mạng lưới gr_. Biến chưa có trong snapshot có độ phủ 0 và được đánh dấu không sẵn có.",
                "Ma trận 8 biến có hai mẫu: từng cặp dùng mọi trận đủ cả hai biến; mẫu chung dùng cùng tập trận của các biến đại diện. n được trả riêng ở từng ô.",
+               "Elo là thước đo sức mạnh tự tính từ kết quả EPL trước trận, không phải sức mạnh quan sát trực tiếp; các dải Elo cố định dùng chênh lệch chủ nhà trừ đội khách.",
+               "So sánh thấp/cao dùng các trận đồng thời đủ Elo, chỉ số được xét và tỷ số. Ngưỡng phân vị 1/3 và 2/3 được tính một lần trong phạm vi đã chọn: thấp ≤ ngưỡng 1/3, cao ≥ ngưỡng 2/3; giữ nguyên khi giới hạn |chênh Elo| ≤ 50.",
+               "Giới hạn hai đội gần Elo chỉ thêm bối cảnh mô tả; khác biệt còn lại không xác nhận tác động nhân quả. Mỗi nhóm có n và Elo trung bình riêng; nhóm không có trận trả tỷ lệ trống.",
                "Chuỗi phong độ là biến phi số: có đo độ phủ nhưng không tính Spearman hoặc mã hóa thứ tự W/D/L tùy ý.",
                "Độ phủ nhóm là trung bình tỷ lệ có dữ liệu của các biến trong nhóm, không phải tỷ lệ trận đủ cả nhóm.",
-               "Chỉ dùng đặc trưng trước trận theo thiết kế; EDA này chưa xác nhận thời điểm công bố nguồn hoặc chống rò rỉ cho mọi biến.",
+               "Điểm5, bàn ghi/thua5 và xG5 là trung bình trên tối đa 5 trận EPL có số liệu, không phải tổng 5 trận; số trận thắng/hòa/thua là số đếm. Số quan sát hợp lệ có thể khác nhau giữa chỉ số.",
+               "Lịch sử phong độ có thể đi qua mùa và đã cũ khi đội trở lại EPL; không mặc nhiên tương đương phong độ gần nhất trên mọi đấu trường.",
+               "Các cột lịch sử được thiết kế từ thông tin trước trận; thống kê cùng trận chỉ là nhãn mô tả trong EDA, không gán ngược thành thông tin đã biết trước giờ bóng lăn. Thời điểm công bố nguồn chưa được xác nhận ở đây.",
                "Khoảng cách EPL không phải thời gian nghỉ trên mọi đấu trường; hiệu số bàn thua/thứ hạng có chiều diễn giải ngược.",
-               "Xác nhận giá trị bổ sung bằng kiểm định theo thời gian và ablation trên cùng mẫu, thay vì chọn theo tương quan cao nhất."])
+               *comparison_notes])

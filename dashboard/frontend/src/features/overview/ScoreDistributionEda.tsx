@@ -17,8 +17,13 @@ import type { EdaExplorerResponse } from "@/types/eda";
 export function ScoreDistributionEda({ data, theme }: { data: EdaExplorerResponse; theme: "dark" | "light" }) {
   const palette = useMemo(() => getLabPalette(theme), [theme]);
   const [examplesOpen, setExamplesOpen] = useState(false);
+  const seasonMatches = data.goal_distribution.reduce((sum, row) => sum + row.count, 0);
+  const mostFrequentGoals = data.goal_distribution.length ? data.goal_distribution.reduce((a, b) => a.count > b.count ? a : b) : null;
+  const tiedGoalModes = mostFrequentGoals ? data.goal_distribution.filter(row => row.count === mostFrequentGoals.count).length : 0;
+  const zeroGoalsCount = data.goal_distribution.find(row => row.goals === 0)?.count ?? 0;
+  const share = (count: number) => seasonMatches ? (100 * count / seasonMatches).toLocaleString("vi-VN", { maximumFractionDigits: 1 }) : "0";
   const highScoringCount = data.goal_distribution.filter((row) => row.goals >= 7).reduce((sum, row) => sum + row.count, 0);
-  const highScoringPct = data.total_matches ? highScoringCount / data.total_matches * 100 : 0;
+  const highScoringPct = seasonMatches ? highScoringCount / seasonMatches * 100 : 0;
   const examplesQuery = useQuery({
     queryKey: ["eda-diagnostics", data.season, ...(data.snapshot_date ? [data.snapshot_date] : [])],
     queryFn: () => forecastApi.getEdaDiagnostics({ season: data.season, snapshot_date: data.snapshot_date ?? undefined }),
@@ -51,14 +56,15 @@ export function ScoreDistributionEda({ data, theme }: { data: EdaExplorerRespons
     };
     return { heatmap, distribution };
   }, [data, theme, palette]);
-  const most = data.score_cells.length ? data.score_cells.reduce((a, b) => a.count > b.count ? a : b) : null;
+  const most = seasonMatches > 0 && data.score_cells.length ? data.score_cells.reduce((a, b) => a.count > b.count ? a : b) : null;
+  const tiedScoreModes = most ? data.score_cells.filter(row => row.count === most.count).length : 0;
   return <section id="eda-scores" className="dash-card scroll-mt-6">
-    <div className="dash-card-header flex-wrap gap-3"><div><h3 className="dash-card-title">Kết quả thường gặp trong mùa {data.season}</h3><p className="dash-card-subtitle">Toàn giải trong mùa đang chọn · cùng mẫu cho cả hai biểu đồ.</p></div>{most ? <Badge tone="info">Tỷ số phổ biến: {most.home_goals}–{most.away_goals} · {most.pct.toFixed(1)}%</Badge> : null}</div>
-    {data.score_cells.length ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 px-4 sm:px-5 py-4"><div className="min-w-0"><h4 className="text-xs font-semibold text-ink">Bản đồ tỷ số · số trận trên mỗi ô</h4><EChartBase option={options.heatmap} height={260} ariaLabel="Heatmap số trận theo tỷ số thực tế chủ nhà và đội khách" /></div><div className="min-w-0"><h4 className="text-xs font-semibold text-ink">Phân phối tổng bàn thắng</h4><EChartBase option={options.distribution} height={260} ariaLabel="Phân phối tỷ lệ trận theo tổng bàn thắng" /></div></div> : <EmptyState title="Chưa có tỷ số trong bộ lọc này" />}
+    <div className="dash-card-header flex-wrap gap-3"><div><h3 className="dash-card-title">Tỷ số và tổng bàn nào thường gặp ở {data.season === "all" ? "toàn bộ các mùa" : `mùa ${data.season}`}?</h3><p className="dash-card-subtitle">Toàn giải · {seasonMatches.toLocaleString("vi-VN")} trận có tỷ số trong bộ lọc · cùng mẫu cho cả hai biểu đồ.</p></div>{most ? <Badge tone="info">Tỷ số phổ biến: {most.home_goals}–{most.away_goals} · {share(most.count)}%</Badge> : null}</div>
+    {seasonMatches > 0 ? <div className="grid grid-cols-1 sm:grid-cols-2 gap-6 px-4 sm:px-5 py-4"><div className="min-w-0"><h4 className="text-xs font-semibold text-ink">Những tỷ số nào lặp lại nhiều nhất?</h4><EChartBase option={options.heatmap} height={260} ariaLabel="Heatmap số trận theo tỷ số thực tế chủ nhà và đội khách" />{most ? <p className="text-xs leading-relaxed text-ink-secondary">Tỷ số <strong className="font-semibold text-ink">{most.home_goals}–{most.away_goals}</strong> xuất hiện {most.count.toLocaleString("vi-VN")} lần ({share(most.count)}% trong {seasonMatches.toLocaleString("vi-VN")} trận){tiedScoreModes > 1 ? `, đồng hạng thường gặp nhất với ${tiedScoreModes - 1} tỷ số khác` : ", là tỷ số thường gặp nhất trong mẫu"}. Ô càng đậm biểu thị số trận càng nhiều.</p> : null}</div><div className="min-w-0"><h4 className="text-xs font-semibold text-ink">Phần lớn các trận có bao nhiêu bàn?</h4><EChartBase option={options.distribution} height={260} ariaLabel="Phân phối tỷ lệ trận theo tổng bàn thắng" />{mostFrequentGoals && seasonMatches > 0 ? <p className="text-xs leading-relaxed text-ink-secondary">Tổng <strong className="font-semibold text-ink">{mostFrequentGoals.goals} bàn</strong> là {tiedGoalModes > 1 ? "một trong những mức thường gặp nhất" : "mức thường gặp nhất"}, chiếm {share(mostFrequentGoals.count)}%. Trận không có bàn thắng chiếm {share(zeroGoalsCount)}% ({zeroGoalsCount.toLocaleString("vi-VN")} trận); nhóm từ 7 bàn chiếm {share(highScoringCount)}% ({highScoringCount.toLocaleString("vi-VN")} trận), cùng tính trên {seasonMatches.toLocaleString("vi-VN")} trận.</p> : null}</div></div> : <EmptyState title="Chưa có tỷ số trong bộ lọc này" />}
     {highScoringCount > 0 ? (
       <details open={examplesOpen} onToggle={(event) => setExamplesOpen(event.currentTarget.open)} className="group border-t border-hairline px-4 sm:px-5">
         <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-2 py-3 text-xs [&::-webkit-details-marker]:hidden">
-          <span className="text-ink-secondary"><strong className="font-semibold text-ink">{highScoringCount.toLocaleString("vi-VN")} trận có từ 7 bàn thắng</strong><span className="ml-2">({highScoringPct.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% số trận trong mùa)</span></span>
+          <span className="text-ink-secondary"><strong className="font-semibold text-ink">{highScoringCount.toLocaleString("vi-VN")} trận có từ 7 bàn thắng</strong><span className="ml-2">({highScoringPct.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% số trận trong bộ lọc)</span></span>
           <span className="inline-flex items-center gap-1.5 font-medium text-info-ink">Xem các trận<ChevronDown size={14} className="transition-transform group-open:rotate-180 motion-reduce:transition-none" aria-hidden="true" /></span>
         </summary>
         {examplesOpen ? <div className="border-t border-hairline pb-3">
@@ -82,6 +88,6 @@ export function ScoreDistributionEda({ data, theme }: { data: EdaExplorerRespons
         </div> : null}
       </details>
     ) : null}
-    <div className="dash-card-footer"><span>Heatmap càng đậm: tỷ số càng thường gặp. Đây là kết quả quan sát, không phải xác suất dự đoán.</span></div>
+    <div className="dash-card-footer"><span>Ngưỡng từ 7 bàn dùng để xem phần đuôi phân phối và các trận minh họa; tổng bàn cao không tự động có nghĩa dữ liệu sai. Các tỷ lệ chỉ mô tả những trận đã có trong bộ lọc.</span></div>
   </section>;
 }

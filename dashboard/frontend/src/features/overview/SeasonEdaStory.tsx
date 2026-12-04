@@ -20,7 +20,14 @@ export function SeasonEdaStory({ eda, selectedSeason, theme }: {
   const completeSeasons = useMemo(() => eda.seasons.filter(s => s.complete).map(s => s.season), [eda]);
   const rows = useMemo(() => eda.seasons.filter(s => sample === "all" || completeSeasons.includes(s.season)), [eda, sample, completeSeasons]);
   const highest = rows.length ? rows.reduce((a, b) => a.avg_total_goals > b.avg_total_goals ? a : b) : null;
+  const lowest = rows.length ? rows.reduce((a, b) => a.avg_total_goals < b.avg_total_goals ? a : b) : null;
   const lowestAdv = rows.length ? rows.reduce((a, b) => a.home_adv_pct < b.home_adv_pct ? a : b) : null;
+  const highestAdv = rows.length ? rows.reduce((a, b) => a.home_adv_pct > b.home_adv_pct ? a : b) : null;
+  const covid = rows.find(row => row.season === "2020/21");
+  const selectedRow = eda.seasons.find(row => row.season === selectedSeason);
+  const incompleteCount = rows.filter(row => !row.complete).length;
+  const sampleLabel = sample === "complete" ? "mùa đủ trận" : "mùa có dữ liệu";
+  const signed = (value: number) => `${value > 0 ? "+" : ""}${value.toFixed(1)}`;
   const total = rows.reduce((n, r) => n + r.n_matches, 0);
   const weightedGoals = total ? rows.reduce((n, r) => n + r.avg_total_goals * r.n_matches, 0) / total : 0;
 
@@ -39,26 +46,27 @@ export function SeasonEdaStory({ eda, selectedSeason, theme }: {
     };
     const highlight = rows.some(r => r.season === selectedSeason) ? { silent: true, symbol: "none", lineStyle: { color: palette.borderStrong, type: "dashed" as const }, label: { show: false }, data: [{ xAxis: selectedSeason }] } : undefined;
     const goals: EChartsOption = { ...base, series: [
-      { name: "Tổng bàn / trận", type: "line", data: rows.map(r => r.avg_total_goals), symbolSize: 5, lineStyle: { width: 2.6 }, itemStyle: { color: palette.emerald }, markLine: highlight },
+      { name: "Tổng bàn / trận", type: "line", data: rows.map(r => ({ value: r.avg_total_goals, symbol: r.complete ? "circle" : "emptyCircle", itemStyle: { color: r.complete ? palette.emerald : palette.amber } })), symbolSize: 5, lineStyle: { width: 2.6 }, itemStyle: { color: palette.emerald }, markLine: highlight },
       { name: "Bàn chủ nhà", type: "line", data: rows.map(r => r.avg_home_goals), symbol: "none", lineStyle: { width: 1.5, type: "dashed" }, itemStyle: { color: palette.violet } },
       { name: "Bàn đội khách", type: "line", data: rows.map(r => r.avg_away_goals), symbol: "none", lineStyle: { width: 1.5, type: "dotted" }, itemStyle: { color: palette.amber } },
     ] };
     const advantage: EChartsOption = { ...base,
       yAxis: { type: "value", name: "Điểm phần trăm", nameTextStyle: { color: palette.textMuted, fontSize: 10 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 }, splitLine: { lineStyle: { color: palette.hairline } } },
-      series: [{ name: "Chủ thắng − khách thắng", type: "bar", barMaxWidth: 18, itemStyle: { color: palette.emerald, borderRadius: [3, 3, 0, 0] }, data: rows.map(r => ({ value: r.home_adv_pct, itemStyle: { color: r.home_adv_pct < 0 ? palette.rose : !completeSeasons.includes(r.season) ? palette.amber : palette.emerald, opacity: r.season === selectedSeason ? 1 : 0.7 } })), markLine: { silent: true, symbol: "none", lineStyle: { color: palette.textMuted, type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } }],
+      series: [{ name: "Chủ thắng − khách thắng", type: "bar", barMaxWidth: 18, itemStyle: { color: palette.emerald, borderRadius: [3, 3, 0, 0] }, data: rows.map(r => ({ value: r.home_adv_pct, itemStyle: { color: !r.complete ? palette.amber : r.home_adv_pct < 0 ? palette.rose : palette.emerald, opacity: r.season === selectedSeason ? 1 : 0.7 } })), markLine: { silent: true, symbol: "none", lineStyle: { color: palette.textMuted, type: "dashed" }, label: { show: false }, data: [{ yAxis: 0 }] } }],
     };
     return { goals, advantage };
-  }, [rows, theme, palette, selectedSeason, completeSeasons]);
+  }, [rows, theme, palette, selectedSeason]);
 
   return <section id="eda-seasons" className="dash-card overflow-hidden scroll-mt-6" aria-labelledby="season-eda-title">
     <div className="dash-card-header gap-3 flex-wrap">
       <div>
         <div className="flex items-center gap-2 mb-1"><Badge tone="positive">EDA · Toàn cảnh giải đấu</Badge><span className="text-[11px] text-ink-muted">Premier League</span></div>
         <h2 id="season-eda-title" className="text-xl font-semibold tracking-tight text-ink">Giải đấu thay đổi như thế nào?</h2>
-        <p className="dash-card-subtitle">Đọc nhịp ghi bàn và lợi thế sân nhà qua từng mùa; đường đứt đánh dấu mùa đang chọn.</p>
+        <p className="dash-card-subtitle">Đọc nhịp ghi bàn và chênh lệch tỷ lệ thắng nhà–khách trên cùng {rows.length} {sampleLabel}; đường đứt đánh dấu mùa đang chọn nếu có trong mẫu.</p>
       </div>
       <SegmentedControl ariaLabel="Mẫu so sánh xu hướng" value={sample} onChange={setSample} options={[{ value: "complete", label: "Mùa đủ trận" }, { value: "all", label: "Tất cả mùa" }]} />
     </div>
+    {sample === "complete" && selectedRow && !selectedRow.complete ? <p className="border-b border-hairline px-5 py-3 text-xs leading-relaxed text-warning-ink">Mùa {selectedRow.season} hiện có {selectedRow.n_matches}/{selectedRow.expected_matches} trận, chưa được đưa vào hai biểu đồ khi chọn “Mùa đủ trận”. Chuyển sang “Tất cả mùa” để xem phần dữ liệu này.</p> : null}
     {rows.length ? <>
       <div className="grid grid-cols-1 sm:grid-cols-3 border-b border-hairline divide-y sm:divide-y-0 sm:divide-x divide-hairline">
         <div className="px-5 py-4"><div className="flex items-center gap-2 text-xs text-ink-muted"><ChartNoAxesCombined size={14} />Nhịp ghi bàn toàn mẫu</div><p className="mt-2 font-mono text-3xl tabular-nums tracking-tight text-ink">{weightedGoals.toFixed(2)}<span className="ml-2 font-sans text-xs text-ink-muted">bàn / trận</span></p><p className="mt-1 text-xs text-ink-muted">{total.toLocaleString("vi-VN")} trận · {rows.length} mùa</p></div>
@@ -66,10 +74,10 @@ export function SeasonEdaStory({ eda, selectedSeason, theme }: {
         <div className="px-5 py-4"><div className="flex items-center gap-2 text-xs text-ink-muted"><ArrowDownRight size={14} />Lợi thế sân nhà thấp nhất</div><p className={`mt-2 font-mono text-3xl tabular-nums tracking-tight ${(lowestAdv?.home_adv_pct ?? 0) < 0 ? "text-negative-ink" : "text-info-ink"}`}>{lowestAdv?.home_adv_pct.toFixed(1)}<span className="ml-2 font-sans text-xs text-ink-muted">điểm %</span></p><p className="mt-1 text-xs text-ink-muted">{lowestAdv?.season} · tỷ lệ thắng nhà trừ khách</p></div>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-6 px-4 sm:px-5 py-5">
-        <div className="min-w-0"><h3 className="text-sm font-semibold text-ink">01 / Nhịp ghi bàn</h3><p className="mt-1 text-xs text-ink-muted">Cùng thước đo bàn / trận, so sánh trực tiếp giữa các mùa.</p><EChartBase option={options.goals} height={310} ariaLabel="Xu hướng tổng bàn, bàn nhà và bàn khách theo mùa" /></div>
-        <div className="min-w-0"><h3 className="text-sm font-semibold text-ink">02 / Sân nhà có còn là lợi thế?</h3><p className="mt-1 text-xs text-ink-muted">Cột âm: đội khách thắng nhiều hơn chủ nhà trong mùa đó.</p><EChartBase option={options.advantage} height={310} ariaLabel="Chênh lệch tỷ lệ thắng sân nhà và sân khách theo mùa" /></div>
+        <div className="min-w-0"><h3 className="text-sm font-semibold text-ink">Mùa nào có nhiều bàn thắng hơn?</h3><p className="mt-1 text-xs text-ink-muted">Tổng bàn, bàn nhà và bàn khách đều tính trên số trận của từng mùa.</p><EChartBase option={options.goals} height={310} ariaLabel="Xu hướng tổng bàn, bàn nhà và bàn khách theo mùa" />{lowest && highest ? <p className="text-xs leading-relaxed text-ink-secondary">Trong {rows.length} {sampleLabel}, mức trung bình nằm từ <strong className="font-semibold text-ink">{lowest.avg_total_goals.toFixed(2)} bàn/trận ở {lowest.season}</strong> đến <strong className="font-semibold text-ink">{highest.avg_total_goals.toFixed(2)} ở {highest.season}</strong>. Chênh lệch hai mốc là {(highest.avg_total_goals - lowest.avg_total_goals).toFixed(2)} bàn/trận; hai cực trị này chưa cho thấy số bàn tăng đều qua thời gian.</p> : null}</div>
+        <div className="min-w-0"><h3 className="text-sm font-semibold text-ink">Sân nhà có còn là lợi thế?</h3><p className="mt-1 text-xs text-ink-muted">Cột âm: đội khách thắng nhiều hơn chủ nhà trong mùa đó.</p><EChartBase option={options.advantage} height={310} ariaLabel="Chênh lệch tỷ lệ thắng sân nhà và sân khách theo mùa" />{lowestAdv && highestAdv ? <p className="text-xs leading-relaxed text-ink-secondary">Chênh lệch nhà–khách dao động từ <strong className="font-semibold text-ink">{signed(lowestAdv.home_adv_pct)} điểm % ở {lowestAdv.season}</strong> đến <strong className="font-semibold text-ink">{signed(highestAdv.home_adv_pct)} ở {highestAdv.season}</strong>.{covid ? ` Riêng mùa COVID 2020/21, chủ nhà thắng ${covid.home_win_pct.toFixed(1)}%, khách thắng ${covid.away_win_pct.toFixed(1)}% (chênh ${signed(covid.home_adv_pct)} điểm %).` : ""} Biểu đồ chưa tách riêng ảnh hưởng của khán giả, lịch thi đấu và sức mạnh các đội.</p> : null}</div>
       </div>
     </> : <EmptyState title="Chưa có mùa đủ trận trong mẫu này" description="Chọn tất cả mùa để xem dữ liệu hiện có." onReset={() => setSample("all")} resetLabel="Xem tất cả mùa" />}
-    <div className="dash-card-footer flex-wrap gap-2"><span>{sample === "complete" ? "Mùa đủ: 20 CLB · 380 trận · mỗi CLB 38 trận." : "Cột cam: mùa chưa đủ trận; mức trung bình có thể chưa đại diện cả mùa."}</span><span>Mô tả quan sát; chưa xác định quan hệ nhân quả.</span></div>
+    <div className="dash-card-footer flex-wrap gap-2"><span>{sample === "complete" ? "Mùa đủ: 20 CLB · 380 trận · mỗi CLB 38 trận." : `${incompleteCount} mùa chưa đủ trận được giữ trong mẫu; điểm và cột cam giúp nhận diện, mức trung bình có thể chưa đại diện cả mùa.`}</span><span>Những khác biệt trên mô tả dữ liệu đã quan sát, chưa xác định nguyên nhân.</span></div>
   </section>;
 }

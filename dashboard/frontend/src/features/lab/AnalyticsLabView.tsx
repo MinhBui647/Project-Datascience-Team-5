@@ -15,6 +15,7 @@ import { EdaDataQualityView } from "@/features/pipeline/EdaDataQualityView";
 import { DataQualityView } from "@/features/pipeline/DataQualityView";
 import { EdaFeatureGroups } from "./EdaFeatureGroups";
 import { EdaHighlights } from "./EdaHighlights";
+import { EdaRelationships } from "./EdaRelationships";
 import type { MetaResponse } from "@/types/forecast";
 
 export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
@@ -38,13 +39,13 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Độ tin cậy AI & Góc Khoa học Dữ liệu"
+        title={labSubTab === "quality" ? "Khám phá dữ liệu Ngoại hạng Anh" : "Độ tin cậy AI & Góc Khoa học Dữ liệu"}
         description={
-          isExpert
+          labSubTab === "quality" ? "Từ câu hỏi bóng đá đến bằng chứng trong dữ liệu: xem sự khác biệt, tìm mối liên hệ và hiểu giới hạn của từng kết luận." : isExpert
             ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
             : "Kiểm chứng xem AI dự đoán có đáng tin không và yếu tố nào thực sự quyết định thắng thua."
         }
-        badges={<Badge tone="info">{testBadgeText}</Badge>}
+        badges={<Badge tone="info">{labSubTab === "quality" ? "Phân tích dữ liệu" : testBadgeText}</Badge>}
         rightSlot={
           <div className="max-w-[calc(100vw-3rem)]">
           <SegmentedControl
@@ -76,6 +77,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
         {labSubTab === "quality" ? (
           <>
             <EdaHighlights />
+            <EdaRelationships />
             <EdaDataQualityView />
             <EdaFeatureGroups />
             <div className="border-t border-hairline pt-4">

@@ -75,7 +75,7 @@ export function EdaDataQualityView() {
         })),
       }],
       media: [
-        { query: { maxWidth: 500 }, option: { grid: { left: 101 }, yAxis: { axisLabel: { width: 94, fontSize: 10 } }, series: [{ label: { show: false } }], dataZoom: [{ start: 65, end: 100 }] } },
+        { query: { maxWidth: 760 }, option: { grid: { left: 101 }, yAxis: { axisLabel: { width: 94, fontSize: 10 } }, series: [{ label: { show: false } }], dataZoom: [{ start: 65, end: 100 }] } },
       ],
     };
   }, [data, palette, season, theme]);

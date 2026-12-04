@@ -11,7 +11,10 @@ import { EmptyState } from "@/components/ui/EmptyState";
 
 const number = (n: number) => n.toLocaleString("vi-VN");
 const signed = (n: number | null) => n === null ? "—" : `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
-const shortLabels: Record<string, string> = { elo_diff: "Elo", diff_points5: "Điểm 5", diff_ppg: "Điểm/trận", diff_goals_for5: "Bàn 5", diff_xg5: "xG 5", diff_possession5: "Giữ bóng", position_diff: "Thứ hạng", h2h_home_points: "Đối đầu" };
+const shortLabels: Record<string, string> = { elo_diff: "Elo", diff_points5: "Điểm TB", diff_ppg: "Điểm/trận mùa", diff_goals_for5: "Bàn ghi TB", diff_xg5: "xG TB", diff_possession5: "Giữ bóng TB", position_diff: "Thứ hạng", h2h_home_points: "Đối đầu" };
+const descriptiveCaution = (text: string) => text
+  .replace("Chuỗi không phải biến số; cần mã hóa có chủ đích nếu dùng trong mô hình.", "Chuỗi mô tả kết quả và không được tính hệ số tương quan.")
+  .replace("; không mặc định dùng đồng thời cả ba cột trong mô hình.", "; ba cột có quan hệ đại số với nhau.");
 
 export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesResponse; sample: "available" | "common" }) {
   const theme = useDashboardStore((s) => s.theme);
@@ -20,6 +23,7 @@ export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesRespons
   const [search, setSearch] = useState("");
   const [group, setGroup] = useState("all");
   const [page, setPage] = useState(0);
+  const [correlationOpen, setCorrelationOpen] = useState(false);
   const groups = useMemo(() => data.catalogue_groups ?? [], [data.catalogue_groups]);
   const catalogue = useMemo(() => data.catalogue ?? [], [data.catalogue]);
   const effectiveGroup = groups.some((row) => row.group === group) ? group : "all";
@@ -66,25 +70,25 @@ export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesRespons
 
   if (!catalogue.length) return null;
   return <div className="space-y-6 border-t border-hairline pt-5">
-    <div className="grid min-w-0 grid-cols-1 gap-7 xl:grid-cols-2">
+    <div className="min-w-0 space-y-5">
       <div className="min-w-0">
         <h4 className="text-sm font-semibold text-ink">Nhóm nào có đủ dữ liệu để phân tích?</h4>
-        <p className="mt-1 text-xs leading-relaxed text-ink-muted">Thanh càng dài, nhóm càng ít thiếu dữ liệu. Màu vàng đánh dấu độ phủ dưới 80% để bạn lưu ý khi chọn biến.</p>
+        <p className="mt-1 text-xs leading-relaxed text-ink-muted">Thanh càng dài, nhóm càng ít thiếu dữ liệu. Màu vàng đánh dấu độ phủ dưới 80% để lưu ý sự khác nhau về số trận quan sát.</p>
         <EChartBase option={coverageOption} height={Math.max(390, groups.length * 30 + 40)} ariaLabel="Độ phủ trung bình của toàn bộ nhóm đặc trưng bóng đá" />
-        <p className="text-[11px] leading-relaxed text-ink-muted">Trung bình độ phủ của từng biến trong nhóm; không phải tỷ lệ trận có đủ cả nhóm. Đây là mức độ đầy đủ, không phải chất lượng dự báo.</p>
+        <p className="text-[11px] leading-relaxed text-ink-muted">Mỗi biến được đối chiếu với {number(data.n_matches)} trận đang chọn. Thanh là trung bình độ phủ của từng biến trong nhóm; tỷ lệ trận có đủ đồng thời cả nhóm có thể thấp hơn.</p>
       </div>
-      <div className="min-w-0 xl:border-l xl:border-hairline xl:pl-6">
-        <h4 className="text-sm font-semibold text-ink">Những chỉ số nào có thể trùng thông tin?</h4>
+      <details className="min-w-0 border-t border-hairline pt-4" onToggle={(event) => setCorrelationOpen(event.currentTarget.open)}>
+        <summary className="cursor-pointer text-sm font-semibold text-ink">Xem ma trận liên hệ giữa {axes.length} chỉ số đại diện</summary>
         <p className="mt-1 text-xs leading-relaxed text-ink-muted">Mỗi ô so sánh một cặp chỉ số. Giá trị gần +1 hoặc −1 cho thấy chúng có xu hướng biến động cùng nhau hoặc ngược nhau rõ rệt.</p>
-        {usableCells.length ? <EChartBase option={correlationOption} height={390} ariaLabel="Ma trận tương quan giữa tám đặc trưng đại diện, chỉ hiển thị mỗi cặp một lần" /> : <div className="py-8"><EmptyState title="Chưa đủ dữ liệu để so sánh từng cặp" description="Chuyển sang Dữ liệu sẵn có hoặc chọn mùa khác." /></div>}
-        {strongest ? <p className="mt-3 border-l-2 border-info-mark pl-3 text-xs leading-relaxed text-ink-secondary"><strong className="text-ink">Cặp liên hệ rõ nhất trong 8 biến đang xem: </strong>{shortLabels[strongest.x]} và {shortLabels[strongest.y]} ({signed(sample === "common" ? strongest.rho_common : strongest.rho_available)}). Hãy kiểm tra thông tin bổ sung trước khi đưa cả hai vào mô hình.</p> : null}
-        <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">{sample === "common" ? `Dùng cùng ${number(data.common_n)} trận đủ 17 biến đại diện.` : "Mỗi ô dùng những trận có cả hai chỉ số; số trận có thể khác nhau, xem trong tooltip."} Ô không hiển thị gồm các cặp lặp lại, tự so sánh hoặc chưa tính được hệ số.</p>
-      </div>
+        {correlationOpen ? usableCells.length ? <EChartBase option={correlationOption} height={390} ariaLabel="Ma trận tương quan giữa các chỉ số đại diện, chỉ hiển thị mỗi cặp một lần" /> : <div className="py-8"><EmptyState title="Chưa đủ dữ liệu để so sánh từng cặp" description="Chuyển sang Dữ liệu sẵn có hoặc chọn mùa khác." /></div> : null}
+        {strongest ? <p className="mt-3 border-l-2 border-info-mark pl-3 text-xs leading-relaxed text-ink-secondary"><strong className="text-ink">Một cặp có độ lớn hệ số cao trong {axes.length} chỉ số đang xem: </strong>{shortLabels[strongest.x]} và {shortLabels[strongest.y]} ({signed(sample === "common" ? strongest.rho_common : strongest.rho_available)}). Hai chỉ số biến động gần nhau trong mẫu; hệ số này chưa cho biết chúng đo cùng một nội dung hay tác động lẫn nhau.</p> : null}
+        <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">{sample === "common" ? `Dùng cùng ${number(data.common_n)} trận đủ ${data.features.length} biến đại diện.` : "Mỗi ô dùng những trận có cả hai chỉ số; số trận có thể khác nhau, xem trong tooltip."} Ô không hiển thị gồm các cặp lặp lại, tự so sánh hoặc chưa tính được hệ số. Các chỉ số TB gần đây được tính từ tối đa 5 trận EPL trước, không phải tổng của 5 trận.</p>
+      </details>
     </div>
 
-    <div className="border-t border-hairline pt-5">
-      <h4 className="text-sm font-semibold text-ink">Khám phá toàn bộ danh mục đặc trưng bóng đá</h4>
-      <p className="mt-1 text-xs leading-relaxed text-ink-muted">{catalogue.length} đặc trưng thuộc {groups.length} nhóm, đối chiếu từ danh mục ứng viên trong báo cáo. Các cột định danh và nhãn kết quả không được tính là đặc trưng.</p>
+    <details className="border-t border-hairline pt-5">
+      <summary className="cursor-pointer text-sm font-semibold text-ink">Tra cứu {catalogue.length} trường dữ liệu bóng đá · {groups.length} nhóm</summary>
+      <p className="mt-2 text-xs leading-relaxed text-ink-muted">Tìm tên, mã và định nghĩa trong danh mục đầy đủ. Các cột định danh và nhãn kết quả được tách khỏi danh mục này.</p>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row">
         <label className="flex min-w-0 flex-1 items-center gap-2 rounded-md border border-hairline-strong bg-subtle px-3 py-2"><Search size={15} className="shrink-0 text-ink-muted" /><input aria-label="Tìm đặc trưng" placeholder="Tìm tên, mã hoặc nội dung đặc trưng…" value={search} onChange={(event) => { setSearch(event.target.value); setPage(0); }} className="min-w-0 w-full bg-transparent text-xs text-ink outline-none" /></label>
         <select aria-label="Nhóm trong danh mục đặc trưng" value={effectiveGroup} onChange={(event) => { setGroup(event.target.value); setPage(0); }} className="min-w-0 rounded-md border border-hairline-strong bg-subtle px-3 py-2 text-xs text-ink sm:max-w-64"><option value="all">Tất cả {groups.length} nhóm</option>{groups.map((row) => <option key={row.group} value={row.group}>{row.group} ({row.n_features})</option>)}</select>
@@ -93,14 +97,14 @@ export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesRespons
         {filtered.slice(currentPage * 12, currentPage * 12 + 12).map((row) => <details key={row.feature} className="group py-3">
           <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 rounded-sm focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-current">
             <div className="min-w-0 flex-1 basis-48"><p className="text-xs font-medium text-ink">{row.label}</p><p className="mt-1 text-[11px] text-ink-muted">{row.group}{expert ? ` · ${row.feature}` : ""}</p></div>
-            <div className="flex shrink-0 items-center gap-5 text-right font-mono tabular-nums"><div><p className="text-xs text-ink">{row.coverage_pct.toFixed(1)}%</p><p className="mt-1 font-sans text-[10px] text-ink-muted">{number(row.n_valid)} trận</p></div><div className="w-16"><p className="text-xs text-info-ink">{row.numeric ? signed(row.rho_goal_diff) : "Chuỗi"}</p><p className="mt-1 font-sans text-[10px] text-ink-muted">{row.numeric ? "Liên hệ" : "Mô tả"}</p></div></div>
+            <div className="flex shrink-0 items-center gap-5 text-right font-mono tabular-nums"><div><p className="text-xs text-ink">{row.coverage_pct.toFixed(1)}%</p><p className="mt-1 font-sans text-[10px] text-ink-muted">{number(row.n_valid)} / {number(data.n_matches)} trận</p></div><div className="w-16"><p className="text-xs text-info-ink">{row.numeric ? signed(row.rho_goal_diff) : "Chuỗi"}</p><p className="mt-1 font-sans text-[10px] text-ink-muted">{row.numeric ? "Liên hệ" : "Mô tả"}</p></div></div>
           </summary>
-          <div className="mt-3 space-y-2 border-l-2 border-hairline-strong pl-3 text-xs leading-relaxed text-ink-secondary"><p>{row.definition}</p><p><strong>Mã biến:</strong> <span className="break-all font-mono">{row.feature}</span></p>{row.decision ? <p><strong>Gợi ý từ báo cáo:</strong> {row.decision}</p> : null}{row.caution ? <p><strong>Khi sử dụng:</strong> {row.caution}</p> : null}{!row.available ? <p>Chưa có cột này trong bảng dữ liệu đang nạp.</p> : null}</div>
+          <div className="mt-3 space-y-2 border-l-2 border-hairline-strong pl-3 text-xs leading-relaxed text-ink-secondary"><p>{row.definition}</p><p><strong>Mã biến:</strong> <span className="break-all font-mono">{row.feature}</span></p>{row.caution ? <p><strong>Lưu ý khi diễn giải:</strong> {descriptiveCaution(row.caution)}</p> : null}{!row.available ? <p>Chưa có cột này trong bảng dữ liệu đang nạp.</p> : null}</div>
         </details>)}
       </div>
       {!filtered.length ? <p className="py-6 text-sm text-ink-muted">Không tìm thấy đặc trưng phù hợp. Thử đổi từ khóa hoặc nhóm.</p> : null}
       <div className="mt-3 flex flex-wrap items-center justify-between gap-3 border-t border-hairline pt-3 text-xs text-ink-muted"><span>{filtered.length ? `${currentPage * 12 + 1}–${Math.min((currentPage + 1) * 12, filtered.length)}` : "0"} / {filtered.length} đặc trưng</span><div className="flex gap-2"><button type="button" disabled={currentPage === 0} onClick={() => setPage(currentPage - 1)} className="rounded-md border border-hairline-strong px-3 py-1.5 text-ink-secondary disabled:opacity-40">Trang trước</button><button type="button" disabled={(currentPage + 1) * 12 >= filtered.length} onClick={() => setPage(currentPage + 1)} className="rounded-md border border-hairline-strong px-3 py-1.5 text-ink-secondary disabled:opacity-40">Trang sau</button></div></div>
-      <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">Hệ số trong danh mục dùng dữ liệu hợp lệ riêng của từng biến, so với hiệu số bàn cùng trận; số mẫu khác nhau nên không dùng bảng này để kết luận biến nào tốt nhất. Bấm vào tên để xem định nghĩa và lưu ý.</p>
-    </div>
+      <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">Hệ số trong danh mục được tính giữa cột số và hiệu số bàn chủ nhà − đội khách, dùng các trận hợp lệ riêng của từng cột. Số mẫu có thể khác nhau. Nhãn H/D/A và chuỗi W/D/L không được mã hóa thành số để tính hệ số. Bấm vào tên để xem định nghĩa và lưu ý.</p>
+    </details>
   </div>;
 }

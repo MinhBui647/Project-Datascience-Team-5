@@ -3,7 +3,7 @@
 import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
-import { ArrowUpRight, FlaskConical } from "lucide-react";
+import { FlaskConical } from "lucide-react";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import { EChartBase } from "@/components/charts/EChartBase";
@@ -18,6 +18,19 @@ import { EdaFeatureCatalogue } from "./EdaFeatureCatalogue";
 type SampleMode = "available" | "common";
 const number = (n: number) => n.toLocaleString("vi-VN");
 const signed = (n: number | null) => n === null ? "—" : `${n > 0 ? "+" : ""}${n.toFixed(3)}`;
+const historyLabels: Record<string, string> = {
+  diff_points5: "Chênh lệch điểm trung bình/trận gần đây",
+  diff_goals_for5: "Chênh lệch bàn ghi trung bình/trận gần đây",
+  diff_goals_against5: "Chênh lệch bàn thua trung bình/trận gần đây",
+  diff_xg5: "Chênh lệch xG trung bình/trận gần đây",
+  diff_xga5: "Chênh lệch xG đối phương trung bình/trận gần đây",
+  diff_shots_on_target5: "Chênh lệch sút trúng đích trung bình/trận gần đây",
+  diff_big_chances5: "Chênh lệch cơ hội lớn trung bình/trận gần đây",
+  diff_possession5: "Chênh lệch kiểm soát bóng trung bình gần đây",
+  diff_box_touches5: "Chênh lệch chạm bóng vòng cấm trung bình/trận gần đây",
+  diff_xgot5: "Chênh lệch xGOT trung bình/trận gần đây",
+};
+const label = (row: { feature: string; label: string }) => historyLabels[row.feature] ?? row.label;
 
 export function EdaFeatureGroups() {
   const season = useDashboardStore((s) => s.season);
@@ -43,7 +56,7 @@ export function EdaFeatureGroups() {
     const shown = features.slice(0, 8);
     const labels: Record<string, string> = {
       elo_diff: "Sức mạnh Elo", position_diff: "Thứ hạng",
-      diff_points5: "Điểm 5 trận", diff_goals_for5: "Bàn ghi 5 trận", diff_goals_against5: "Bàn thua 5 trận",
+      diff_points5: "Chênh điểm TB", diff_goals_for5: "Chênh bàn ghi TB", diff_goals_against5: "Chênh bàn thua TB",
       diff_ppg: "Điểm / trận", diff_xg5: "xG gần đây", diff_xga5: "xGA gần đây",
       diff_shots_on_target5: "Sút trúng đích", diff_big_chances5: "Cơ hội lớn",
       diff_possession5: "Kiểm soát bóng", diff_box_touches5: "Chạm vòng cấm", diff_xgot5: "xGOT gần đây",
@@ -59,7 +72,7 @@ export function EdaFeatureGroups() {
         formatter: (params: unknown) => {
           const row = shown[(params as { dataIndex: number }).dataIndex];
           if (!row) return "";
-          return `<strong>${escapeHtml(row.label)}</strong><br/>${escapeHtml(row.group)}<br/>Hệ số liên hệ: ${signed(value(row))}<br/>${sample === "common" ? `Cùng mẫu n=${number(data.common_n)}` : `Mẫu riêng n=${number(row.n_valid)}`}<br/>Độ phủ toàn mùa: ${row.coverage_pct.toFixed(1)}%${isExpert ? `<br/>${escapeHtml(row.feature)}` : ""}`;
+          return `<strong>${escapeHtml(label(row))}</strong><br/>${escapeHtml(row.group)}<br/>Liên hệ với hiệu số bàn nhà−khách: ${signed(value(row))}<br/>${sample === "common" ? `Cùng mẫu n=${number(data.common_n)}` : `Mẫu riêng n=${number(row.n_valid)}`} / ${number(data.n_matches)} trận đang chọn<br/>Độ phủ trong phạm vi đang chọn: ${row.coverage_pct.toFixed(1)}%${isExpert ? `<br/>${escapeHtml(row.feature)}` : ""}`;
         },
       },
       grid: { top: 10, left: 119, right: 38, bottom: 48 },
@@ -86,9 +99,13 @@ export function EdaFeatureGroups() {
 
   if (query.isLoading) return <LoadingSkeleton variant="overview" />;
   if (query.isError && !data) return <ErrorBanner message={(query.error as Error).message} onRetry={() => query.refetch()} />;
-  if (!data?.features.length) return <EmptyState title="Chưa có đặc trưng trước trận để khám phá" description="Chọn một mùa khác hoặc kiểm tra bảng đặc trưng của pipeline." />;
+  if (!data?.features.length) return <EmptyState title="Chưa có chỉ số trước trận để khám phá" description="Chọn một mùa khác để xem những chỉ số hiện có." />;
 
-  const leading = features[0];
+  const coefficient = (row: typeof features[number]) => (sample === "common" ? row.rho_common : row.rho_goal_diff) ?? 0;
+  const positive = features.find((row) => coefficient(row) > 0);
+  const negative = features.find((row) => coefficient(row) < 0);
+  const nPositive = features.filter((row) => coefficient(row) > 0).length;
+  const nNegative = features.filter((row) => coefficient(row) < 0).length;
 
   return (
     <section className="dash-card" aria-busy={query.isFetching}>
@@ -98,7 +115,7 @@ export function EdaFeatureGroups() {
           <h3 className="dash-card-title">Các yếu tố liên hệ với hiệu số bàn ra sao?</h3>
           <p className="dash-card-subtitle">Danh mục {number(data.catalogue?.length ?? data.features.length)} đặc trưng bóng đá · {data.catalogue_groups?.length ?? data.groups.length} nhóm · Mùa {data.season}</p>
         </div>
-        <Badge tone="info">{isExpert ? "EDA · Không phải feature importance" : "Khám phá mối liên hệ"}</Badge>
+        <Badge tone="info">{isExpert ? "EDA · Liên hệ đơn biến" : "Khám phá mối liên hệ"}</Badge>
       </div>
 
       <div className="dash-card-body space-y-4">
@@ -109,19 +126,21 @@ export function EdaFeatureGroups() {
 
         <div className="grid min-w-0 grid-cols-1 gap-5 xl:grid-cols-[1.2fr_0.8fr]">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-medium text-ink">So sánh {data.features.length} biến đại diện với hiệu số bàn</span><span className="font-mono text-[10px] text-ink-muted">{sample === "common" ? `Mẫu chung n=${number(data.common_n)}` : `Tối đa n=${number(data.n_matches)}`}</span></div>
+            <div className="flex flex-wrap items-center justify-between gap-2 text-xs"><span className="font-medium text-ink">Liên hệ với hiệu số bàn nhà − khách</span><span className="font-mono text-[10px] text-ink-muted">{sample === "common" ? `Mẫu chung n=${number(data.common_n)} / ${number(data.n_matches)}` : `Tối đa n=${number(data.n_matches)}`}</span></div>
             {option ? <EChartBase option={option} height={330} ariaLabel="Biểu đồ thanh so sánh chiều và độ lớn liên hệ của tối đa tám đặc trưng với hiệu số bàn thắng" /> : <EmptyState title={sample === "common" ? "Chưa đủ trận có đầy đủ các chỉ số" : "Chưa đủ dữ liệu để xem mối liên hệ"} description="Một số chỉ số chỉ được thu thập từ các mùa gần đây. Bạn có thể chuyển sang dữ liệu sẵn có của từng chỉ số hoặc chọn mùa khác." />}
-            <p className="text-[11px] leading-relaxed text-ink-muted">Thanh xanh: cùng chiều; thanh tím: ngược chiều với hiệu số bàn. Đây là 8 chỉ số liên hệ rõ nhất trong {data.features.length} biến đại diện đang chọn, chưa phải kết quả chọn biến cho mô hình. Danh mục đầy đủ nằm bên dưới.</p>
+            <p className="text-[11px] leading-relaxed text-ink-muted">Thanh xanh: cùng chiều; thanh tím: ngược chiều với hiệu số bàn chủ nhà − đội khách. Hiển thị tối đa 8 biến có độ lớn hệ số cao nhất trong {features.length} biến tính được ở bộ lọc hiện tại.</p>
+            <p className="mt-2 text-[11px] leading-relaxed text-ink-muted">Các chỉ số gần đây là trung bình trên tối đa 5 trận EPL trước đó, có thể ít hơn 5 trận; không phải tổng điểm hay tổng bàn của 5 trận.</p>
           </div>
 
           <div className="min-w-0 border-t border-hairline pt-4 xl:border-t-0 xl:border-l xl:pl-5 xl:pt-0">
-            <div className="flex items-center justify-between gap-2"><h4 className="text-xs font-semibold text-ink">Các chỉ số có liên hệ rõ nhất</h4><ArrowUpRight size={15} className="text-info-ink" /></div>
-            {leading ? <div className="mt-3 border-l-2 border-info-mark pl-3"><p className="text-xs font-medium text-ink">{leading.label}</p><p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">{leading.group} · Độ phủ {leading.coverage_pct.toFixed(1)}% · {isExpert ? "Spearman ρ" : "Hệ số liên hệ"} <span className="font-mono text-info-ink">{signed(sample === "common" ? leading.rho_common : leading.rho_goal_diff)}</span></p></div> : null}
-            <div className="mt-4 divide-y divide-hairline">
-              {features.slice(0, 6).map((row, index) => <div key={row.feature} className="flex items-center gap-3 py-2.5">
-                <span className="w-4 shrink-0 font-mono text-[10px] text-ink-muted">{String(index + 1).padStart(2, "0")}</span>
-                <div className="min-w-0 flex-1"><p className="text-[11px] leading-snug text-ink">{row.label}</p>{isExpert ? <p className="mt-0.5 break-all font-mono text-[9px] text-ink-muted">{row.feature}</p> : null}</div>
-                <div className="shrink-0 text-right font-mono tabular-nums"><p className="text-xs text-info-ink">{signed(sample === "common" ? row.rho_common : row.rho_goal_diff)}</p><p className="mt-0.5 text-[9px] text-ink-muted">{row.coverage_pct.toFixed(1)}% phủ</p></div>
+            <h4 className="text-xs font-semibold text-ink">Mẫu dữ liệu cho thấy điều gì?</h4>
+            <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Trong {features.length} biến tính được, {nPositive} biến có liên hệ cùng chiều và {nNegative} biến có liên hệ ngược chiều với hiệu số bàn.</p>
+            <div className="mt-4 space-y-4">
+              {[positive, negative].filter((row) => row !== undefined).map((row) => <div key={row.feature} className={`border-l-2 pl-3 ${coefficient(row) > 0 ? "border-positive-mark" : "border-info-mark"}`}>
+                <p className="text-xs font-medium leading-relaxed text-ink">{label(row)}</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-secondary">{isExpert ? "Spearman ρ" : "Hệ số liên hệ"} <span className="font-mono tabular-nums">{signed(coefficient(row))}</span> · {number(sample === "common" ? data.common_n : row.n_valid)} / {number(data.n_matches)} trận.</p>
+                <p className="mt-1 text-[11px] leading-relaxed text-ink-muted">Khi chỉ số này cao hơn, hiệu số bàn nhà − khách có xu hướng {coefficient(row) > 0 ? "cao hơn" : "thấp hơn"} trong mẫu đã quan sát. Đây là chiều liên hệ, không có nghĩa mọi trận đều diễn ra như vậy.</p>
+                {isExpert ? <p className="mt-1 break-all font-mono text-[9px] text-ink-muted">{row.feature}</p> : null}
               </div>)}
             </div>
           </div>
@@ -141,7 +160,8 @@ export function EdaFeatureGroups() {
       </div>
 
       <div className="dash-card-footer block space-y-1 leading-relaxed">
-        <p className="text-ink-secondary"><strong>EDA giúp tìm ra điều đáng kiểm chứng.</strong> Hai chỉ số đi cùng nhau chưa có nghĩa chỉ số này gây ra chỉ số kia. Muốn biết một yếu tố có giúp dự đoán tốt hơn hay không, cần kiểm tra mô hình trên các trận chưa dùng để huấn luyện.</p>
+        <p className="text-ink-secondary"><strong>Các hệ số mô tả mẫu đã quan sát.</strong> Chúng chưa cho biết quan hệ nhân quả hoặc yếu tố nào có tác động riêng khi sức mạnh đối thủ, mùa giải và sân đấu cùng thay đổi.</p>
+        <p>Tương quan chỉ tính cho cột số với hiệu số bàn chủ nhà − đội khách. Nhãn H/D/A và chuỗi W/D/L không được gán mã số thứ tự để tính hệ số.</p>
         <details><summary className="cursor-pointer font-medium hover:text-ink">Cách tính và những điều cần lưu ý</summary><div className="mt-2 space-y-1.5">{data.notes.map((note) => <p key={note}>{note}</p>)}</div></details>
       </div>
     </section>

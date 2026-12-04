@@ -57,6 +57,19 @@ export interface EdaFeaturesResponse {
     x: string; y: string; rho_available: number | null; n_available: number;
     rho_common: number | null; n_common: number;
   }[];
+  elo_outcomes?: EdaEloOutcome[];
+  conditional_comparisons?: EdaConditionalComparison[];
+}
+export interface EdaEloOutcome {
+  label: string; n_matches: number; home_win_pct: number | null; draw_pct: number | null;
+  away_win_pct: number | null; avg_goal_diff: number | null;
+}
+export interface EdaConditionalComparison {
+  feature: string; label: string; low_threshold: number; high_threshold: number;
+  all_low_n: number; all_high_n: number; all_low_home_pct: number | null; all_high_home_pct: number | null;
+  balanced_low_n: number; balanced_high_n: number; balanced_low_home_pct: number | null; balanced_high_home_pct: number | null;
+  all_low_elo_mean: number | null; all_high_elo_mean: number | null;
+  balanced_low_elo_mean: number | null; balanced_high_elo_mean: number | null;
 }
 export interface EdaCatalogueFeature extends EdaFeatureRow {
   numeric: boolean; definition: string; decision: string; caution: string; available: boolean;
