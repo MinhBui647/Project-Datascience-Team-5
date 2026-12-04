@@ -214,7 +214,8 @@ FILES: dict[str, dict] = {
                     "opponents": ("chuỗi", "Các đối thủ kèm (nhà) / (khách)."),
                     "hardest_opponent": ("chuỗi", "Đối thủ khó nhất trong cửa sổ."),
                     "difficulty_rank": ("1–20", "1 = lịch khó nhất."),
-                    "expected_points": ("điểm", "Điểm kỳ vọng trong cửa sổ (hồi quy theo Elo bản thân + độ khó)."),
+                    "expected_points": ("điểm", "Điểm kỳ vọng trong các trận của cửa sổ (hồi quy theo Elo bản thân + độ khó; "
+                                                "cửa sổ chưa đủ 5 trận thì tính theo số trận n_matches)."),
                     "complete_window": ("True / False", "Đủ 5 trận hay chưa."),
                     "verdict": ("chuỗi", "Kết luận bằng lời.")},
     },
@@ -232,7 +233,8 @@ FILES: dict[str, dict] = {
                     "name": ("chuỗi", "Tên cầu thủ."), "position": ("GK / DEF / MID / FWD", "Vị trí."),
                     "p_start": ("xác suất 0–1", "Xác suất đá chính, đã tính chấn thương: Out = 0, Doubtful × hệ số "
                                                 "(≈ 0,8)."),
-                    "rank_in_club": ("1–n", "Thứ tự trong đội theo p_start."),
+                    "rank_in_club": ("1–n", "1–11 = đội hình dự kiến (thủ môn có p_start cao nhất + 10 cầu thủ khác có p_start "
+                                             "cao nhất, theo p_start), từ 12 trở đi = các cầu thủ còn lại theo p_start."),
                     "status": ("chuỗi", "chắc chắn đá chính (p_start ≥ ngưỡng, đúng ~90%) | dự kiến đá chính (bỏ ngỏ) "
                                         "| dự bị / ít khả năng | vắng mặt (chấn thương / treo giò)."),
                     "availability": ("chuỗi", "ok | bỏ ngỏ (Doubtful) | chấn thương | treo giò."),
