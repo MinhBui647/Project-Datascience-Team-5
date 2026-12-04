@@ -27,21 +27,30 @@ export function TestPredictionsTable({
   const [team, setTeam] = useState("");
   const [debouncedTeam, setDebouncedTeam] = useState("");
   const [sort, setSort] = useState("log_loss_desc");
-  const [page, setPage] = useState(0);
+  const [pagination, setPagination] = useState({ outcome, page: 0 });
+  // A global outcome change can come from Story Mode as well as this table.
+  // Adjust during render so the new filter never requests the previous page.
+  if (pagination.outcome !== outcome) {
+    setPagination({ outcome, page: 0 });
+  }
+  const page = pagination.outcome === outcome ? pagination.page : 0;
+  const setPage = (next: number | ((currentPage: number) => number)) => {
+    setPagination((current) => ({
+      outcome,
+      page: typeof next === "function"
+        ? next(current.outcome === outcome ? current.page : 0)
+        : next,
+    }));
+  };
   const limit = 15;
 
   useEffect(() => {
     if (!team) {
-      setDebouncedTeam("");
       return;
     }
     const t = window.setTimeout(() => setDebouncedTeam(team), 250);
     return () => window.clearTimeout(t);
   }, [team]);
-
-  useEffect(() => {
-    setPage(0);
-  }, [outcome]);
 
   const query = useQuery({
     queryKey: ["test-predictions", season, debouncedTeam, outcome, sort, page],
@@ -62,9 +71,11 @@ export function TestPredictionsTable({
   const totalPages = data ? Math.max(1, Math.ceil(data.total / limit)) : 1;
   const safePage = Math.min(page, Math.max(0, totalPages - 1));
 
-  useEffect(() => {
-    if (page !== safePage) setPage(safePage);
-  }, [page, safePage]);
+  // Ignore the previous query's placeholder count while a new page loads.
+  // If fresh results shrink, retry the last available page before committing UI.
+  if (data && !query.isPlaceholderData && page !== safePage) {
+    setPagination({ outcome, page: safePage });
+  }
 
   const resetFilters = () => {
     setSeason("all");
@@ -99,6 +110,7 @@ export function TestPredictionsTable({
               value={team}
               onChange={(e) => {
                 setTeam(e.target.value);
+                if (!e.target.value) setDebouncedTeam("");
                 setPage(0);
               }}
               placeholder="Lọc tên CLB..."
@@ -110,6 +122,7 @@ export function TestPredictionsTable({
                 aria-label="Xóa tên CLB"
                 onClick={() => {
                   setTeam("");
+                  setDebouncedTeam("");
                   setPage(0);
                 }}
                 className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"

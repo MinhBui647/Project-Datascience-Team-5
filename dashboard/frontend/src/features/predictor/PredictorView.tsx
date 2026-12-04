@@ -147,14 +147,11 @@ export function PredictorView({
     whatIf.goalsHome !== 0 ||
     whatIf.goalsAway !== 0;
 
-  // Debounce slider values by 120ms, but flush immediately when reset to zero
-  const [debouncedWhatIf, setDebouncedWhatIf] = useState(whatIf);
+  // Reset applies immediately; slider changes wait 120ms before requesting a prediction.
+  const [delayedWhatIf, setDelayedWhatIf] = useState(whatIf);
+  const debouncedWhatIf = whatIfDirty ? delayedWhatIf : whatIf;
   useEffect(() => {
-    if (!whatIfDirty) {
-      setDebouncedWhatIf(whatIf);
-      return;
-    }
-    const timer = setTimeout(() => setDebouncedWhatIf(whatIf), 120);
+    const timer = setTimeout(() => setDelayedWhatIf(whatIf), whatIfDirty ? 120 : 0);
     return () => clearTimeout(timer);
   }, [whatIf, whatIfDirty]);
 

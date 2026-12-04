@@ -14,12 +14,14 @@ from typing import Any
 import joblib
 import pandas as pd
 
+from .config import CLEAN_DIR, LINK_DIR, MODELING_DIR
+
 # Import modeling classes BEFORE joblib.load so custom transformers like ClipPercentile resolve
 from modeling.preprocessing import ClipPercentile  # noqa: F401
 from modeling.poisson_dc import matrix_to_hda, predict_lams, score_matrix  # noqa: F401
 from modeling.models import proba_HDA  # noqa: F401
 
-from .config import CLEAN_DIR, LINK_DIR, MODELING_DIR
+
 
 
 # Explicit mapping for all 46 clubs in clean/matches.csv -> PNG logo filename (or None for styled crest)

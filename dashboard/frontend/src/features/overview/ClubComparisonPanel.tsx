@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQueries, useQuery } from "@tanstack/react-query";
 import type { EChartsOption } from "echarts";
 import { Plus, X } from "lucide-react";
 import { forecastApi } from "@/lib/api";
@@ -9,17 +9,20 @@ import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   SERIES_PALETTE,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
 import { ClubCrest } from "@/components/ui/ClubCrest";
-import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { EmptyState } from "@/components/ui/EmptyState";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { ClubInfo } from "@/types/forecast";
+import type { EdaVenue } from "@/types/eda";
 
-type CompareMetric = "form5" | "elo";
+type CompareMetric = "form5" | "elo" | "possession" | "xg";
 
 export function ClubComparisonPanel({
   seasons,
@@ -32,7 +35,7 @@ export function ClubComparisonPanel({
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
-  const palette = getLabPalette(theme);
+  const palette = useMemo(() => getLabPalette(theme), [theme]);
   const isExpert = audienceMode === "expert";
 
   const ascSeasons = useMemo(() => [...seasons].sort(), [seasons]);
@@ -47,7 +50,8 @@ export function ClubComparisonPanel({
   const [seasonFrom, setSeasonFrom] = useState<string>(defaultFrom);
   const [seasonTo, setSeasonTo] = useState<string>(defaultTo);
   const [metric, setMetric] = useState<CompareMetric>("form5");
-
+  const [venue, setVenue] = useState<EdaVenue>("all");
+  const isEdaMetric = metric === "possession" || metric === "xg";
   const effectiveFrom = ascSeasons.includes(seasonFrom) ? seasonFrom : defaultFrom;
   const effectiveTo = ascSeasons.includes(seasonTo) ? seasonTo : defaultTo;
 
@@ -64,9 +68,39 @@ export function ClubComparisonPanel({
     queryFn: () =>
       forecastApi.getClubsCompare(selectedTeams, effectiveFrom, effectiveTo),
     placeholderData: keepPreviousData,
-    enabled:
-      selectedTeams.length > 0 && Boolean(effectiveFrom && effectiveTo),
+    enabled: selectedTeams.length > 0 && Boolean(effectiveFrom && effectiveTo),
   });
+
+  const edaQueries = useQueries({ queries: selectedTeams.map(team => ({
+    queryKey: ["eda-explorer", "all", team, venue],
+    queryFn: () => forecastApi.getEdaExplorer({ season: "all", team, venue }),
+    staleTime: 60_000,
+    enabled: isEdaMetric,
+  })) });
+
+  const edaSeries = useMemo(() => edaQueries.map((q, i) => ({ team: selectedTeams[i], rows: (q.data?.possession_by_season ?? []).filter(r => r.season >= effectiveFrom && r.season <= effectiveTo && (venue === "all" || r.venue === venue)) })), [edaQueries, selectedTeams, effectiveFrom, effectiveTo, venue]);
+
+  const edaOption = useMemo<EChartsOption | null>(() => {
+    if (!isEdaMetric) return null;
+    const seasons = ascSeasons.filter(s => s >= effectiveFrom && s <= effectiveTo);
+    return {
+      tooltip: { ...getLabTooltipStyle(theme), trigger: "axis", formatter: (params: unknown) => {
+        const points = params as { axisValue?: string; seriesName?: string; data?: { value: number | null; n: number } }[];
+        if (!Array.isArray(points)) return "";
+        return `<strong>${escapeHtml(points[0]?.axisValue)}</strong><br/>` + points.map(p => `${escapeHtml(p.seriesName)}: ${p.data?.value == null ? "—" : escapeHtml(p.data.value.toFixed(metric === "possession" ? 1 : 2)) + (metric === "possession" ? "%" : "")} · n=${escapeHtml(p.data?.n ?? 0)}`).join("<br/>");
+      } },
+      legend: { top: 0, type: "scroll", textStyle: { color: palette.textSecondary, fontSize: 11 } },
+      grid: { top: 45, left: 48, right: 18, bottom: 50 },
+      xAxis: { type: "category", data: seasons, axisLabel: { rotate: 35, interval: Math.max(0, Math.ceil(seasons.length / 10) - 1), color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 } },
+      yAxis: { type: "value", min: 0, max: metric === "possession" ? 100 : undefined, name: metric === "possession" ? "Kiểm soát bóng (%)" : isExpert ? "xG / trận ghép cặp" : "Bàn kỳ vọng / trận", nameTextStyle: { color: palette.textMuted, fontSize: 10 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 }, splitLine: { lineStyle: { color: palette.hairline } } },
+      series: edaSeries.map((s, i) => ({ name: s.team, type: "line", connectNulls: false, symbolSize: 6, itemStyle: { color: SERIES_PALETTE[i % SERIES_PALETTE.length] }, lineStyle: { width: 2.4 }, data: seasons.map(season => {
+        const rows = s.rows.filter(r => r.season === season && (metric === "possession" ? r.possession : r.xg) !== null);
+        const n = rows.reduce((sum, r) => sum + (metric === "possession" ? r.n_valid : r.n_paired), 0);
+        const sum = rows.reduce((sum, r) => sum + (metric === "possession" ? (r.possession ?? 0) * r.n_valid : (r.xg ?? 0) * r.n_paired), 0);
+        return { value: n ? sum / n : null, n };
+      }) })),
+    };
+  }, [isEdaMetric, ascSeasons, effectiveFrom, effectiveTo, metric, theme, palette, isExpert, edaSeries]);
 
   const chartOption = useMemo<EChartsOption | null>(() => {
     const data = compareQuery.data;
@@ -164,14 +198,14 @@ export function ClubComparisonPanel({
   };
 
   return (
-    <div className="dash-card">
-      <div className="dash-card-header">
+    <section id="eda-compare" className="dash-card scroll-mt-6">
+      <div className="dash-card-header flex-wrap gap-3">
         <div>
           <h3 className="dash-card-title">
-            So sánh phong độ &amp; Elo nhiều CLB theo thời gian
+            Đặt các CLB trên cùng một thước đo
           </h3>
           <p className="dash-card-subtitle">
-            Đối chiếu tối đa 4 CLB qua khoảng mùa giải tùy chọn (trượt 5 trận gần nhất hoặc chỉ số Elo trước trận)
+            Dùng chung cặp đội và khoảng mùa cho phong độ, sức mạnh, kiểm soát bóng và chất lượng cơ hội.
           </p>
         </div>
 
@@ -182,6 +216,8 @@ export function ClubComparisonPanel({
           options={[
             { value: "form5", label: "Phong độ 5 trận" },
             { value: "elo", label: isExpert ? "Elo theo thời gian" : "Sức mạnh Elo" },
+            { value: "possession", label: "Kiểm soát bóng" },
+            { value: "xg", label: isExpert ? "xG theo mùa" : "Bàn kỳ vọng" },
           ]}
         />
       </div>
@@ -277,7 +313,12 @@ export function ClubComparisonPanel({
           ) : null}
         </div>
 
-        {compareQuery.isError ? (
+        {isEdaMetric ? <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-ink-muted">Trung bình theo mùa · khoảng trống là chưa có số liệu.</p><SegmentedControl<EdaVenue> ariaLabel="Sân dùng chung khi so sánh EDA" value={venue} onChange={setVenue} options={[{ value: "all", label: "Cả hai sân" }, { value: "home", label: "Sân nhà" }, { value: "away", label: "Sân khách" }]} /></div> : null}
+
+        {isEdaMetric ? <>
+          {edaQueries.some(q => q.isError) ? <ErrorBanner message="Chưa tải được toàn bộ dữ liệu EDA để so sánh." onRetry={() => edaQueries.forEach(q => void q.refetch())} /> : edaQueries.some(q => q.isLoading) ? <LoadingSkeleton rows={2} /> : edaSeries.some(s => s.rows.some(r => (metric === "possession" ? r.possession : r.xg) !== null)) ? <EChartBase option={edaOption} height={300} ariaLabel={`So sánh ${metric === "possession" ? "kiểm soát bóng" : "xG"} giữa các CLB theo cùng khoảng mùa và sân`} /> : <EmptyState title="Chưa có số liệu trong khoảng mùa và sân này" description="Chọn giai đoạn gần đây hơn hoặc cả hai sân." />}
+          <p className="text-xs text-ink-muted">{metric === "xg" ? "xG được tính trên các trận đủ cả kiểm soát bóng và xG; số trận của từng đội hiện khi rê chuột. " : "Mỗi trung bình được gia quyền theo số trận có dữ liệu hợp lệ. "}Các mùa chưa đủ trận vẫn được giữ trong khoảng đã chọn.</p>
+        </> : compareQuery.isError ? (
           <ErrorBanner
             message={(compareQuery.error as Error).message}
             onRetry={() => compareQuery.refetch()}
@@ -292,6 +333,6 @@ export function ClubComparisonPanel({
           />
         )}
       </div>
-    </div>
+    </section>
   );
 }

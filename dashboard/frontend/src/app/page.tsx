@@ -15,7 +15,7 @@ import { LeagueOverviewView } from "@/features/overview/LeagueOverviewView";
 import { AnalyticsLabView } from "@/features/lab/AnalyticsLabView";
 
 const VALID_TABS = new Set<LabTab>(["predict", "overview", "lab"]);
-const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network"]);
+const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network", "quality"]);
 
 function isLabTab(val: string | null): val is LabTab {
   return val !== null && VALID_TABS.has(val as LabTab);
@@ -88,7 +88,8 @@ export default function HomePage() {
     applySearch(window.location.search, false);
     const snap = useDashboardStore.getState();
     prevNavRef.current = { tab: snap.activeTab, sub: snap.labSubTab };
-    setUrlReady(true);
+    // Let URL-driven store updates settle before enabling dependent queries.
+    const readyTimer = window.setTimeout(() => setUrlReady(true), 0);
 
     const handlePopState = () => {
       isPopStateRef.current = true;
@@ -96,7 +97,10 @@ export default function HomePage() {
     };
 
     window.addEventListener("popstate", handlePopState);
-    return () => window.removeEventListener("popstate", handlePopState);
+    return () => {
+      window.clearTimeout(readyTimer);
+      window.removeEventListener("popstate", handlePopState);
+    };
   }, []);
 
   // Keep URL query params synchronized with store state

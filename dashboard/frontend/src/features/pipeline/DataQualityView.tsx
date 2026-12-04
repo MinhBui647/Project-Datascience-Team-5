@@ -28,12 +28,12 @@ function buildPipelineStages(meta?: MetaResponse) {
     {
       stage: "Bước 1 · Làm sạch & Chống rò rỉ",
       owner: "TV2 · Bùi Anh Minh",
-      desc: `Kiểm tra hợp lệ toàn diện, chuẩn hóa ${clubsLabel} & trọng tài, khóa chặt rò rỉ dữ liệu tương lai.`,
+      desc: `Kiểm tra hợp lệ toàn diện, chuẩn hóa ${clubsLabel} & trọng tài, kiểm tra các quy tắc đặc trưng trước trận.`,
     },
     {
       stage: `Bước 2 · Khám phá ${seasonsLabel} (EDA)`,
       owner: "TV4 · Vũ Hoàng Dương",
-      desc: "Kiểm toán độc lập dữ liệu (0 lỗi), phát hiện bất thường mùa COVID và đề xuất các giả thuyết.",
+      desc: "Kiểm toán dữ liệu, khám phá biến động theo mùa và đề xuất các giả thuyết.",
     },
     {
       stage: "Bước 3 · Phân tích Mạng lưới CLB",
@@ -103,19 +103,19 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
           {
             label: "Kiểm tra chất lượng (QA)",
             value: `${data.passed} / ${data.checks}`,
-            sublabel: "100% bài kiểm tra hợp lệ & chống rò rỉ",
+            sublabel: "Số kiểm tra đạt trong báo cáo pipeline",
             tone: "emerald",
           },
           {
             label: "Số lỗi phát hiện",
             value: data.failed.length,
-            sublabel: "Không có rò rỉ dữ liệu tương lai",
+            sublabel: "Theo phạm vi kiểm tra tự động hiện có",
             tone: "emerald",
           },
           {
             label: "Lưu ý nguồn dữ liệu thô",
             value: data.warnings.length,
-            sublabel: "Thiếu 1 phần dữ liệu lịch sử 2003/04 & 2004/05",
+            sublabel: "Đọc cảnh báo nguồn trước khi diễn giải",
             tone: "amber",
           },
           {
@@ -135,7 +135,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
             <div>
               <h3 className="dash-card-title">Quy trình xử lý dữ liệu 6 bước (KHDL Nhóm 5)</h3>
               <p className="dash-card-subtitle">
-                Tất cả số liệu dự đoán đều chỉ đọc thông tin trước giờ bóng lăn
+                Các bước xử lý và phạm vi kiểm tra của pipeline
               </p>
             </div>
           </div>
@@ -191,8 +191,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
             {data.warnings.length > 0 ? (
               <div className="rounded-lg border border-warning-border bg-warning-bg px-3.5 py-2.5 text-xs text-warning-ink space-y-1">
                 <div className="font-semibold">Ghi chú dữ liệu lịch sử đã xác nhận:</div>
-                <div>• Mùa 2003/04 &amp; 2004/05 thiếu 45 trận trong nguồn gốc (còn 335 trận/mùa).</div>
-                <div>• Hiện đang giữa hai vòng đấu nên chưa có trận sắp đá bổ sung.</div>
+                {data.warnings.map((warning, index) => <p key={`${index}-${warning}`}>{warning}</p>)}
               </div>
             ) : null}
 

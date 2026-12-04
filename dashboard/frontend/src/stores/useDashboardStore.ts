@@ -4,7 +4,7 @@ import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
 export type LabTab = "predict" | "overview" | "lab";
-export type LabSubTab = "performance" | "diagnostics" | "network";
+export type LabSubTab = "performance" | "diagnostics" | "network" | "quality";
 export type AudienceMode = "general" | "expert";
 export type ThemeMode = "dark" | "light";
 export type StoryId = "title_clash" | "big_upset" | "covid_shock";

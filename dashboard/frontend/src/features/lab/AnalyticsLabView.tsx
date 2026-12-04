@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
@@ -10,6 +11,11 @@ import { EvaluationView } from "@/features/evaluation/EvaluationView";
 import { DeepDiagnosticsView } from "@/features/evaluation/DeepDiagnosticsView";
 import { HypothesisForestChart } from "@/features/evaluation/HypothesisForestChart";
 import { NetworkView } from "@/features/network/NetworkView";
+import { EdaDataQualityView } from "@/features/pipeline/EdaDataQualityView";
+import { DataQualityView } from "@/features/pipeline/DataQualityView";
+import { EdaFeatureGroups } from "./EdaFeatureGroups";
+import { EdaHighlights } from "./EdaHighlights";
+import { EdaRelationships } from "./EdaRelationships";
 import type { MetaResponse } from "@/types/forecast";
 
 export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
@@ -18,6 +24,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   const labSubTab = useDashboardStore((s) => s.labSubTab);
   const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
   const isExpert = audienceMode === "expert";
+  const [showPipeline, setShowPipeline] = useState(false);
 
   const evalQuery = useQuery({
     queryKey: ["evaluation-summary"],
@@ -32,14 +39,15 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   return (
     <div className="space-y-5">
       <PageHeader
-        title="Độ tin cậy AI & Góc Khoa học Dữ liệu"
+        title={labSubTab === "quality" ? "Khám phá dữ liệu Ngoại hạng Anh" : "Độ tin cậy AI & Góc Khoa học Dữ liệu"}
         description={
-          isExpert
+          labSubTab === "quality" ? "Từ câu hỏi bóng đá đến bằng chứng trong dữ liệu: xem sự khác biệt, tìm mối liên hệ và hiểu giới hạn của từng kết luận." : isExpert
             ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
             : "Kiểm chứng xem AI dự đoán có đáng tin không và yếu tố nào thực sự quyết định thắng thua."
         }
-        badges={<Badge tone="info">{testBadgeText}</Badge>}
+        badges={<Badge tone="info">{labSubTab === "quality" ? "Phân tích dữ liệu" : testBadgeText}</Badge>}
         rightSlot={
+          <div className="max-w-[calc(100vw-3rem)]">
           <SegmentedControl
             ariaLabel="Chọn mục con Độ tin cậy AI"
             value={labSubTab}
@@ -54,8 +62,10 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                 value: "network",
                 label: isExpert ? "Giả thuyết & Mạng lưới" : "Yếu tố quyết định & Bản đồ",
               },
+              { value: "quality", label: "EDA & Kiểm định dữ liệu" },
             ]}
           />
+          </div>
         }
       />
 
@@ -63,6 +73,21 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
         {labSubTab === "performance" ? <EvaluationView meta={meta} /> : null}
 
         {labSubTab === "diagnostics" ? <DeepDiagnosticsView meta={meta} /> : null}
+
+        {labSubTab === "quality" ? (
+          <>
+            <EdaHighlights />
+            <EdaRelationships />
+            <EdaDataQualityView />
+            <EdaFeatureGroups />
+            <div className="border-t border-hairline pt-4">
+              <button type="button" aria-expanded={showPipeline} onClick={() => setShowPipeline((show) => !show)} className="text-xs font-medium text-ink-secondary hover:text-ink">
+                {showPipeline ? "Thu gọn" : "Xem"} quy trình xử lý & kiểm tra tự động
+              </button>
+              {showPipeline ? <div className="mt-4"><DataQualityView meta={meta} /></div> : null}
+            </div>
+          </>
+        ) : null}
 
         {labSubTab === "network" ? (
           <>
