@@ -383,7 +383,7 @@ export function TrackRecordGateCard() {
                 onClick={() => setActiveTab("readiness")}
                 className="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer shrink-0"
               >
-                <span>Mở tab Readiness</span>
+                <span>Xem kiểm tra dữ liệu</span>
                 <ArrowRight size={13} />
               </button>
             </div>

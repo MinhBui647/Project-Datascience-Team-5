@@ -1,238 +1,169 @@
 "use client";
 
-import { AlertTriangle, ArrowRight, Clock, Sparkles } from "lucide-react";
-import { Badge, type BadgeTone } from "@/components/ui/Badge";
-import { cn } from "@/lib/cn";
+import type { ReactNode } from "react";
+import { ArrowRight, Check, ChevronDown, CircleHelp, TriangleAlert, X } from "lucide-react";
 import { useDashboardStore } from "@/stores/useDashboardStore";
-import type { ReadinessModuleItem } from "@/types/readiness";
+import type { ReadinessIssueItem, ReadinessModuleItem } from "@/types/readiness";
 
 const TARGET_TAB_LABEL: Record<ReadinessModuleItem["target_tab"], string> = {
-  predict: "Dự đoán",
-  overview: "Giải đấu & CLB",
-  lab: "Độ tin cậy AI",
+  predict: "Xem dự đoán",
+  overview: "Xem tổng quan",
+  lab: "Xem đánh giá dự đoán",
 };
 
-function getModuleStatusMeta(
-  status: string,
-  isExpert: boolean,
-): {
-  tone: BadgeTone;
-  label: string;
-} {
-  const normalized = status.trim().toUpperCase();
-  if (normalized === "READY") {
-    return { tone: "positive", label: "✅ Sẵn sàng" };
-  }
-  if (normalized === "READY_WITH_CONDITIONS") {
-    return {
-      tone: "warning",
-      label: isExpert ? "⚠️ Có điều kiện" : "⚠️ Có lưu ý",
-    };
-  }
-  return { tone: "negative", label: "⛔ Chưa sẵn sàng" };
+const MODULE_NAMES: Record<string, string> = {
+  strength: "Sức mạnh đội bóng",
+  style: "Lối chơi",
+  schedule: "Độ khó lịch đấu",
+  track: "Theo dõi dự đoán",
+};
+
+export function formatModuleName(module: ReadinessModuleItem): string {
+  return MODULE_NAMES[module.key] ?? module.name.replace(/^\d+[a-z]?\.\s*/i, "");
 }
 
-function formatModuleReason(
-  modKey: string,
-  reason: string,
-  isExpert: boolean,
-): string {
-  if (isExpert) return reason;
-  const lower = reason.toLowerCase();
+const STATUS_GROUPS = [
+  { code: "NOT_READY", label: "Chưa dùng được", icon: X, tone: "bg-negative-bg text-negative-ink" },
+  { code: "READY", label: "Dùng được", icon: Check, tone: "bg-positive-bg text-positive-ink" },
+  { code: "READY_WITH_CONDITIONS", label: "Có điều kiện", icon: TriangleAlert, tone: "bg-warning-bg text-warning-ink" },
+  { code: "UNKNOWN", label: "Chưa xác định", icon: CircleHelp, tone: "bg-subtle text-ink-secondary" },
+] as const;
 
-  if (lower.includes("train_from") || modKey === "strength") {
-    return "Một số chỉ số nâng cao chỉ áp dụng cho các mùa gần đây khi có đủ dữ liệu thống kê chi tiết.";
+function formatModuleReason(reason: string): string {
+  if (reason.includes("(train_from)")) {
+    return "Một số chỉ số chỉ dùng được từ mùa đầu tiên có đủ dữ liệu.";
   }
-  if (
-    lower.includes("trục 2") ||
-    lower.includes("hai nửa dữ liệu") ||
-    modKey === "style"
-  ) {
-    return "Tạm ẩn chiều lối chơi thứ 2 do chưa ổn định; trang web chỉ hiển thị chiều lối chơi chính và từng chỉ số riêng lẻ.";
+  if (reason.includes("dữ liệu bị chặn ở lớp toàn vẹn")) {
+    return "Dữ liệu chưa qua kiểm tra tính toàn vẹn.";
   }
-  if (
-    lower.includes("cần 30") ||
-    lower.includes("tỉ lệ đúng") ||
-    modKey === "track"
-  ) {
-    const matchCount = /(\d+)\s+dự đoán/i.exec(reason)?.[1];
-    return matchCount
-      ? `Chưa đủ 30 trận thực tế (hiện có ${matchCount}/30 trận đã có kết quả) nên tạm khóa bảng điểm chính xác live.`
-      : "Chưa đủ 30 trận thực tế nên tạm khóa bảng điểm chính xác live.";
+  if (reason.startsWith("không trục phong cách nào ổn định")) {
+    return "Chỉ hiện từng chỉ số vì chưa có trục lối chơi nào ổn định.";
   }
-  return reason;
+  const styleAxes = /^chỉ ((?:trục \d+(?:, )?)+) ổn định giữa hai nửa dữ liệu/.exec(reason);
+  if (styleAxes) {
+    return `Chỉ hiện ${styleAxes[1]} và các chỉ số riêng lẻ vì các trục còn lại thiếu ổn định.`;
+  }
+  const trackCounts = /(\d+) dự đoán đã có kết quả \(cần (\d+)\)/.exec(reason);
+  if (trackCounts) {
+    return `Có ${trackCounts[1]}/${trackCounts[2]} dự đoán đã có kết quả. Chưa đủ để công bố tỉ lệ đúng.`;
+  }
+  const text = reason.trim();
+  return text ? text.charAt(0).toLocaleUpperCase("vi-VN") + text.slice(1) : "";
 }
+
+function getRelatedIssue(
+  module: ReadinessModuleItem,
+  issues: ReadinessIssueItem[],
+): ReadinessIssueItem | undefined {
+  const explicitCodes = new Set(module.issue_codes.map((code) => code.trim().toUpperCase()));
+  const related = issues.filter((issue) =>
+    issue.code.trim() && (
+      explicitCodes.has(issue.code.trim().toUpperCase()) || issue.modules.includes(module.key)
+    ),
+  );
+  const explicit = related.find((issue) => explicitCodes.has(issue.code.trim().toUpperCase()));
+  const status = module.status.trim().toUpperCase();
+  if (status === "READY") return explicit;
+
+  const specific = related.find((issue) => issue.modules.length === 1);
+  const summaryCode = status === "NOT_READY" ? "W1" : "W2";
+  const summary = related.find((issue) => issue.code.trim().toUpperCase() === summaryCode);
+  return specific ?? summary ?? explicit ?? related[0];
+}
+
+const ACTION_CLASS = "inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-secondary hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink cursor-pointer";
 
 export function ModuleStatusGrid({
   modules,
+  selectedKey,
+  onSelect,
   onNavigateTab,
+  onViewIssue,
+  issues = [],
+  visualization,
 }: {
   modules: ReadinessModuleItem[];
+  selectedKey: string | null;
+  onSelect: (key: string | null) => void;
   onNavigateTab: (tab: ReadinessModuleItem["target_tab"]) => void;
+  onViewIssue: (code: string) => void;
+  issues?: ReadinessIssueItem[];
+  visualization?: ReactNode;
 }) {
-  const audienceMode = useDashboardStore((s) => s.audienceMode);
-  const isExpert = audienceMode === "expert";
+  const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
+  const groups = STATUS_GROUPS.map((status) => ({
+    ...status,
+    modules: modules.filter((module) => {
+      const code = module.status.trim().toUpperCase();
+      return status.code === "UNKNOWN"
+        ? !STATUS_GROUPS.some((group) => group.code === code && group.code !== "UNKNOWN")
+        : code === status.code;
+    }),
+  })).filter((group) => group.modules.length > 0);
+  const selected = modules.find((module) => module.key === selectedKey);
+  const selectedIssue = selected && getRelatedIssue(selected, issues);
+  const reasons = selected ? [...new Set(selected.reasons.map(formatModuleReason).filter(Boolean))] : [];
+
+  if (groups.length === 0) return <p className="text-sm text-ink-muted">Chưa có trạng thái tính năng.</p>;
 
   return (
-    <section aria-label="Trạng thái 6 mô-đun sản phẩm" className="space-y-3">
-      <div className="flex flex-wrap items-baseline justify-between gap-2">
-        <div>
-          <h2 className="text-base font-bold tracking-tight text-ink">
-            Trạng thái sẵn sàng 6 mô-đun
-          </h2>
-          <p className="text-xs text-ink-muted mt-0.5">
-            {isExpert
-              ? "Đánh giá điều kiện phát hành, danh sách đặc trưng đầu vào (tô nổi nhóm khuyên dùng) và liên kết chuyển thẳng tới mô-đun tương ứng."
-              : "Tình trạng hoạt động của 6 tính năng trên web, câu hỏi bóng đá tương ứng và lưu ý phạm vi sử dụng (nếu có)."}
-          </p>
-        </div>
+    <section aria-label="Trạng thái tính năng" className="dash-card">
+      <div className="grid gap-3 p-3 sm:grid-cols-[repeat(auto-fit,minmax(215px,1fr))] sm:p-4">
+        {groups.map(({ code, label, icon: Icon, tone, modules: features }) => (
+          <section key={code} aria-label={label} className={`rounded-lg p-3 sm:p-4 ${tone}`}>
+            <div className="mb-3 flex items-center gap-2">
+              <Icon size={18} aria-hidden="true" />
+              <h2 className="text-sm font-semibold">{label}</h2>
+              <span className="ml-auto font-mono text-2xl font-semibold leading-none tabular-nums">{features.length}</span>
+            </div>
+            <ul className="space-y-1.5">
+              {features.map((module) => {
+                const isSelected = selectedKey === module.key;
+                return (
+                  <li key={module.key}>
+                    <button
+                      type="button"
+                      aria-label={`${formatModuleName(module)}, ${label}`}
+                      aria-expanded={isSelected}
+                      aria-controls={isSelected ? "readiness-feature-detail" : undefined}
+                      onClick={() => onSelect(isSelected ? null : module.key)}
+                      className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isSelected ? "border-current bg-elevated" : "border-hairline bg-surface hover:bg-elevated"}`}
+                    >
+                      {formatModuleName(module)}
+                      <ChevronDown size={15} className={isSelected ? "shrink-0 rotate-180" : "shrink-0"} aria-hidden="true" />
+                    </button>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
       </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
-        {modules.map((mod) => {
-          const statusMeta = getModuleStatusMeta(mod.status, isExpert);
-          const recommendedSet = new Set(mod.recommended);
-          const recommendedCount = mod.features.filter((f) =>
-            recommendedSet.has(f),
-          ).length;
-
-          return (
-            <article
-              key={mod.key}
-              className="dash-card flex flex-col justify-between"
+      {selected ? (
+        <section id="readiness-feature-detail" aria-labelledby="readiness-selected-feature" className="space-y-3 border-t border-hairline p-4 sm:p-5">
+          <h2 id="readiness-selected-feature" className="text-base font-semibold text-ink">{formatModuleName(selected)}</h2>
+          {visualization ?? (
+            reasons.length > 0 ? (
+              <div className="space-y-1 text-sm text-ink-secondary">
+                {reasons.map((reason) => <p key={reason}>{reason}</p>)}
+              </div>
+            ) : null
+          )}
+          <div className="flex flex-wrap gap-2">
+            {selectedIssue ? (
+              <button type="button" className={ACTION_CLASS} onClick={() => onViewIssue(selectedIssue.code)}>Xem vấn đề</button>
+            ) : null}
+            <button
+              type="button"
+              className={ACTION_CLASS}
+              onClick={() => selected.target_tab === "lab" ? setLabSubTab("performance") : onNavigateTab(selected.target_tab)}
             >
-              <div>
-                <div className="px-4 py-3.5 border-b border-hairline flex items-start justify-between gap-2.5">
-                  <div className="min-w-0">
-                    <h3 className="text-sm font-semibold text-ink leading-snug">
-                      {mod.name}
-                    </h3>
-                    <p className="text-xs text-ink-muted mt-0.5 leading-relaxed">
-                      {mod.question}
-                    </p>
-                  </div>
-                  <Badge size="sm" tone={statusMeta.tone} className="shrink-0">
-                    {statusMeta.label}
-                  </Badge>
-                </div>
-
-                {(mod.reasons.length > 0 || isExpert) ? (
-                  <div className="p-4 space-y-3">
-                    {mod.reasons.length > 0 ? (
-                      <div className="rounded-lg border border-warning-border/70 bg-warning-bg/35 px-3 py-2 space-y-1">
-                        <div className="flex items-center gap-1.5 text-[11px] font-semibold text-warning-ink">
-                          <AlertTriangle size={12} />
-                          <span>
-                            {isExpert
-                              ? "Điều kiện / Lưu ý áp dụng"
-                              : "Lưu ý phạm vi sử dụng"}
-                          </span>
-                        </div>
-                        <ul className="space-y-1 text-xs text-ink-secondary list-disc pl-4">
-                          {mod.reasons.map((reason, idx) => (
-                            <li key={`${mod.key}-reason-${idx}`}>
-                              {formatModuleReason(mod.key, reason, isExpert)}
-                            </li>
-                          ))}
-                        </ul>
-                      </div>
-                    ) : null}
-
-                    {isExpert ? (
-                      <>
-                        <div className="space-y-1.5">
-                          <div className="flex items-center justify-between gap-2 text-[11px] text-ink-muted">
-                            <span className="font-medium">
-                              Đặc trưng sử dụng ({mod.features.length})
-                            </span>
-                            {recommendedCount > 0 ? (
-                              <span className="inline-flex items-center gap-1 text-positive-ink font-medium">
-                                <Sparkles size={11} />
-                                {recommendedCount} khuyên dùng
-                              </span>
-                            ) : null}
-                          </div>
-
-                          {mod.features.length > 0 ? (
-                            <div className="flex flex-wrap gap-1.5">
-                              {mod.features.map((feat) => {
-                                const isRec = recommendedSet.has(feat);
-                                return (
-                                  <span
-                                    key={`${mod.key}-${feat}`}
-                                    title={
-                                      isRec
-                                        ? "Đặc trưng trọng tâm được cổng kiểm định khuyên dùng"
-                                        : undefined
-                                    }
-                                    className={cn(
-                                      "inline-flex items-center gap-1 rounded-[5px] border px-1.5 py-0.5 font-mono text-[10.5px] leading-tight",
-                                      isRec
-                                        ? "border-positive-border bg-positive-bg text-positive-ink font-semibold"
-                                        : "border-neutral-border bg-neutral-bg text-ink-secondary",
-                                    )}
-                                  >
-                                    {isRec ? <Sparkles size={10} /> : null}
-                                    {feat}
-                                  </span>
-                                );
-                              })}
-                            </div>
-                          ) : (
-                            <div className="text-xs text-ink-muted italic">
-                              Không khai báo danh sách đặc trưng tĩnh (theo dõi
-                              lịch sử dự đoán).
-                            </div>
-                          )}
-                        </div>
-
-                        {mod.issue_codes.length > 0 ||
-                        mod.waiting_on.length > 0 ? (
-                          <div className="flex flex-wrap items-center gap-1.5 pt-1 border-t border-hairline/70">
-                            {mod.issue_codes.map((code) => (
-                              <Badge
-                                key={`${mod.key}-issue-${code}`}
-                                size="sm"
-                                tone="warning"
-                              >
-                                #{code}
-                              </Badge>
-                            ))}
-                            {mod.waiting_on.length > 0 ? (
-                              <span className="inline-flex items-center gap-1 text-[11px] text-ink-muted ml-auto">
-                                <Clock size={11} />
-                                Chờ: {mod.waiting_on.join(", ")}
-                              </span>
-                            ) : null}
-                          </div>
-                        ) : null}
-                      </>
-                    ) : null}
-                  </div>
-                ) : null}
-              </div>
-
-              <div className="dash-card-footer">
-                <span className="text-[11px] text-ink-muted">
-                  Tab đích:{" "}
-                  <strong className="text-ink-secondary font-medium">
-                    {TARGET_TAB_LABEL[mod.target_tab]}
-                  </strong>
-                </span>
-
-                <button
-                  type="button"
-                  onClick={() => onNavigateTab(mod.target_tab)}
-                  className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated hover:border-positive-border transition-colors cursor-pointer"
-                >
-                  <span>Mở mô-đun</span>
-                  <ArrowRight size={13} />
-                </button>
-              </div>
-            </article>
-          );
-        })}
-      </div>
+              {TARGET_TAB_LABEL[selected.target_tab]}
+              <ArrowRight aria-hidden="true" size={13} />
+            </button>
+          </div>
+        </section>
+      ) : null}
     </section>
   );
 }

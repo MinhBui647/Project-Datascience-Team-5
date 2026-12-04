@@ -1,459 +1,201 @@
 "use client";
 
-import { useMemo, useState } from "react";
-import { Activity, AlertCircle, Filter, RefreshCw, RotateCcw } from "lucide-react";
+import { useEffect, useId, useState } from "react";
+import { ChevronDown } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
-import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import { cn } from "@/lib/cn";
-import type { ReadinessIssueItem, ReadinessIssuesResponse } from "@/types/readiness";
+import type { ReadinessIssueItem, ReadinessIssuesResponse, ReadinessModuleItem } from "@/types/readiness";
+import { formatModuleName } from "./ModuleStatusGrid";
 
-type SeverityFilter = "ALL" | "BLOCK" | "WARN" | "INFO";
+const SEVERITY: Record<string, { label: string; tone: BadgeTone }> = {
+  BLOCK: { label: "Chặn sử dụng", tone: "negative" },
+  WARN: { label: "Cảnh báo", tone: "warning" },
+  INFO: { label: "Lưu ý", tone: "info" },
+};
 
-const DEFAULT_OWNERS = ["TV1", "TV2", "TV3", "TV4", "TV5", "TV6", "TV7"] as const;
+const ISSUE_TITLES: Record<string, string> = {
+  Q8: "Thay nguồn dữ liệu bàn thắng kỳ vọng",
+  S1: "Một số chỉ số thay đổi giữa các giai đoạn",
+  W1: "Tính năng chưa dùng được",
+  W2: "Điều kiện sử dụng tính năng",
+};
 
-const SEVERITY_OPTIONS: ReadonlyArray<{ value: SeverityFilter; label: string }> = [
-  { value: "ALL", label: "Tất cả" },
-  { value: "BLOCK", label: "BLOCK" },
-  { value: "WARN", label: "WARN" },
-  { value: "INFO", label: "INFO" },
-];
+type IssueSelection = { code: string } | null;
+type Filters = { severity: string; owner: string; module: string };
 
-function getSeverityTone(severity: string): BadgeTone {
-  const s = severity.trim().toUpperCase();
-  if (s === "BLOCK") return "negative";
-  if (s === "WARN") return "warning";
-  if (s === "INFO") return "info";
-  return "neutral";
+const DEFAULT_FILTERS: Filters = { severity: "", owner: "", module: "" };
+const SELECT_CLASS = "min-h-9 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const ALL_MODULES = "all";
+
+function issueId(prefix: string, code: string): string {
+  return `${prefix}-${encodeURIComponent(code.trim().toUpperCase())}`;
 }
 
-function getKeyIssueMeta(code: string): {
-  tag: string;
-  tone: BadgeTone;
-  rowCls: string;
-} | null {
-  const c = code.trim().toUpperCase();
-  if (c === "Q8") {
-    return {
-      tag: "Understat ngừng → FotMob xG",
-      tone: "info",
-      rowCls: "bg-info-bg/20",
-    };
-  }
-  if (c === "K1") {
-    return {
-      tag: "Cổng Live 15/30 trận",
-      tone: "warning",
-      rowCls: "bg-warning-bg/20",
-    };
-  }
-  return null;
+function IssueDetails({ issue }: { issue: ReadinessIssueItem }) {
+  const entries = [
+    ["Chi tiết", issue.detail],
+    ["Cách xử lý", issue.action],
+    ["Phụ trách", issue.owner],
+    ["Cần báo cho", issue.notify.join(", ")],
+    ["Bằng chứng", issue.evidence],
+    ["Hoàn tất khi", issue.done_when],
+    ["Mã vấn đề", issue.code],
+  ].filter(([, value]) => value);
+
+  return entries.length > 0 ? (
+    <dl className="grid gap-x-4 gap-y-1 px-4 pb-4 text-xs leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5">
+      {entries.map(([label, value]) => (
+        <div className="contents" key={label}>
+          <dt className="font-medium text-ink">{label}</dt>
+          <dd className="mb-1 text-ink-secondary [overflow-wrap:anywhere] sm:mb-0">{value}</dd>
+        </div>
+      ))}
+    </dl>
+  ) : (
+    <p className="px-4 pb-4 text-xs text-ink-muted sm:px-5">Báo cáo chưa có chi tiết cho mục này.</p>
+  );
 }
 
 export function IssuesBoardTable({
   issues,
+  modules = [],
+  issueSelection = null,
 }: {
   issues: ReadinessIssuesResponse;
+  modules?: ReadinessModuleItem[];
+  issueSelection?: IssueSelection;
 }) {
-  const [severityFilter, setSeverityFilter] = useState<SeverityFilter>("ALL");
-  const [ownerFilter, setOwnerFilter] = useState<string>("ALL");
-  const [moduleFilter, setModuleFilter] = useState<string>("ALL");
+  const listId = useId();
+  const [filterState, setFilterState] = useState({ selection: issueSelection, values: DEFAULT_FILTERS });
+  // Following a link opens the selected issue even when the previous filters excluded it.
+  const filters = filterState.selection === issueSelection ? filterState.values : DEFAULT_FILTERS;
 
-  const ownerOptions = useMemo(() => {
-    const merged = new Set<string>(DEFAULT_OWNERS);
-    for (const o of issues.owners) {
-      if (o.trim()) merged.add(o.trim());
+  const moduleNames = new Map(modules.map((module) => [module.key, formatModuleName(module)]));
+  const moduleLabel = (key: string) =>
+    key === ALL_MODULES ? "Tất cả tính năng" : moduleNames.get(key) ?? key;
+
+  const filteredItems = issues.items.filter((item) =>
+    (!filters.severity || item.severity.trim().toUpperCase() === filters.severity)
+    && (!filters.owner || item.owner === filters.owner)
+    && (!filters.module || item.modules.includes(filters.module)
+      || (filters.module !== ALL_MODULES && item.modules.includes(ALL_MODULES))),
+  );
+  const hasActiveFilter = Object.values(filters).some(Boolean);
+
+  function setFilter(key: keyof Filters, value: string) {
+    setFilterState({ selection: issueSelection, values: { ...filters, [key]: value } });
+  }
+
+  function resetFilters() {
+    setFilterState({ selection: issueSelection, values: DEFAULT_FILTERS });
+  }
+
+  useEffect(() => {
+    if (!issueSelection) return;
+    const details = document.getElementById(issueId(listId, issueSelection.code));
+    if (details instanceof HTMLDetailsElement) {
+      details.open = true;
+      details.querySelector("summary")?.focus({ preventScroll: true });
+      details.scrollIntoView({ block: "nearest" });
     }
-    return Array.from(merged);
-  }, [issues.owners]);
-
-  const moduleOptions = useMemo(
-    () => issues.modules.filter((m) => m.trim().length > 0),
-    [issues.modules],
-  );
-
-  const filteredItems = useMemo<ReadinessIssueItem[]>(() => {
-    return issues.items.filter((item) => {
-      if (
-        severityFilter !== "ALL" &&
-        item.severity.trim().toUpperCase() !== severityFilter
-      ) {
-        return false;
-      }
-      if (
-        ownerFilter !== "ALL" &&
-        item.owner.trim().toUpperCase() !== ownerFilter.toUpperCase()
-      ) {
-        return false;
-      }
-      if (
-        moduleFilter !== "ALL" &&
-        !item.modules.some(
-          (m) => m.trim().toLowerCase() === moduleFilter.toLowerCase(),
-        )
-      ) {
-        return false;
-      }
-      return true;
-    });
-  }, [issues.items, severityFilter, ownerFilter, moduleFilter]);
-
-  const q8Item = useMemo(
-    () => issues.items.find((it) => it.code.trim().toUpperCase() === "Q8"),
-    [issues.items],
-  );
-  const k1Item = useMemo(
-    () => issues.items.find((it) => it.code.trim().toUpperCase() === "K1"),
-    [issues.items],
-  );
-
-  const hasActiveFilter =
-    severityFilter !== "ALL" || ownerFilter !== "ALL" || moduleFilter !== "ALL";
-
-  const resetFilters = () => {
-    setSeverityFilter("ALL");
-    setOwnerFilter("ALL");
-    setModuleFilter("ALL");
-  };
+  }, [issueSelection, listId]);
 
   return (
-    <section aria-label="Bảng theo dõi vấn đề và điều kiện" className="space-y-4">
-      {(q8Item || k1Item) ? (
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-          {q8Item ? (
-            <div className="rounded-xl border border-info-border bg-info-bg/30 px-4 py-3.5 flex items-start gap-3 min-w-0">
-              <div className="mt-0.5 shrink-0 rounded-lg border border-info-border bg-surface p-1.5 text-info-ink">
-                <RefreshCw size={16} />
-              </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-ink">
-                    Q8
-                  </span>
-                  <Badge size="sm" tone="info">
-                    Chuyển nguồn xG có chủ đích
-                  </Badge>
-                  <span className="text-xs font-semibold text-ink">
-                    Understat ngừng từ 11/2026 → dùng FotMob xG
-                  </span>
-                </div>
-                <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                  {q8Item.detail}
-                </p>
-              </div>
-            </div>
-          ) : null}
-
-          {k1Item ? (
-            <div className="rounded-xl border border-warning-border bg-warning-bg/30 px-4 py-3.5 flex items-start gap-3 min-w-0">
-              <div className="mt-0.5 shrink-0 rounded-lg border border-warning-border bg-surface p-1.5 text-warning-ink">
-                <Activity size={16} />
-              </div>
-              <div className="space-y-1 min-w-0 flex-1">
-                <div className="flex flex-wrap items-center gap-2">
-                  <span className="font-mono text-xs font-bold text-ink">
-                    K1
-                  </span>
-                  <Badge size="sm" tone="warning">
-                    Cổng kiểm chứng Live
-                  </Badge>
-                  <span className="text-xs font-semibold text-ink">
-                    {k1Item.title}
-                  </span>
-                </div>
-                <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                  {k1Item.detail} — {k1Item.action}
-                </p>
-              </div>
-            </div>
-          ) : null}
-        </div>
-      ) : null}
-
-      <div className="dash-card overflow-hidden">
-        <div className="dash-card-header">
-          <div className="min-w-0">
-            <h2 className="dash-card-title flex flex-wrap items-center gap-2">
-              <AlertCircle size={16} className="text-ink-muted shrink-0" />
-              <span>Bảng điều phối vấn đề kiểm định (Issues Board)</span>
-              <Badge size="sm" tone="neutral">
-                {filteredItems.length} / {issues.items.length} mục
-              </Badge>
-            </h2>
-            <p className="dash-card-subtitle">
-              Theo dõi phân công xử lý (TV1–TV7), phạm vi mô-đun ảnh hưởng và
-              điều kiện đóng từng cảnh báo.
-            </p>
-          </div>
-
-          <div className="flex flex-wrap items-center gap-2 max-w-full">
-            <SegmentedControl
-              ariaLabel="Lọc theo mức độ vấn đề"
-              value={severityFilter}
-              onChange={setSeverityFilter}
-              options={SEVERITY_OPTIONS}
-            />
-
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
-              <Filter size={13} className="shrink-0" />
-              <span className="sr-only">Lọc theo người phụ trách</span>
-              <select
-                aria-label="Lọc theo người phụ trách"
-                value={ownerFilter}
-                onChange={(e) => setOwnerFilter(e.target.value)}
-                className="h-8 max-w-full rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
-              >
-                <option value="ALL">Phụ trách: Tất cả</option>
-                {ownerOptions.map((owner) => (
-                  <option key={owner} value={owner}>
-                    {owner}
-                  </option>
+    <section aria-labelledby="readiness-issues-heading" className="space-y-3">
+      <h2 id="readiness-issues-heading" className="text-base font-bold text-ink">
+        Vấn đề cần xử lý
+      </h2>
+      {issues.items.length === 0 ? (
+        <p className="text-sm text-ink-muted">Chưa ghi nhận vấn đề.</p>
+      ) : (
+        <div className="dash-card">
+          <div className="flex flex-wrap items-end gap-x-3 gap-y-2 border-b border-hairline px-4 py-3 sm:px-5">
+            <label className="grid min-w-0 gap-1 text-xs text-ink-muted">
+              Mức độ
+              <select value={filters.severity} onChange={(event) => setFilter("severity", event.target.value)} className={SELECT_CLASS}>
+                <option value="">Tất cả</option>
+                {Object.entries(SEVERITY).map(([code, { label }]) => (
+                  <option key={code} value={code}>{label}</option>
                 ))}
               </select>
             </label>
-
-            <label className="inline-flex items-center gap-1.5 text-xs text-ink-muted max-w-full">
-              <span className="sr-only">Lọc theo mô-đun</span>
-              <select
-                aria-label="Lọc theo mô-đun"
-                value={moduleFilter}
-                onChange={(e) => setModuleFilter(e.target.value)}
-                className="h-8 max-w-full rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus:outline-none focus:border-positive-border cursor-pointer"
-              >
-                <option value="ALL">Mô-đun: Tất cả</option>
-                {moduleOptions.map((mod) => (
-                  <option key={mod} value={mod}>
-                    {mod}
-                  </option>
-                ))}
-              </select>
-            </label>
-
+            {issues.owners.length > 0 ? (
+              <label className="grid min-w-0 gap-1 text-xs text-ink-muted">
+                Phụ trách
+                <select value={filters.owner} onChange={(event) => setFilter("owner", event.target.value)} className={SELECT_CLASS}>
+                  <option value="">Tất cả</option>
+                  {issues.owners.map((owner) => (
+                    <option key={owner} value={owner}>{owner}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
+            {issues.modules.length > 0 ? (
+              <label className="grid min-w-0 max-w-full gap-1 text-xs text-ink-muted">
+                Tính năng
+                <select value={filters.module} onChange={(event) => setFilter("module", event.target.value)} className={SELECT_CLASS}>
+                  <option value="">Tất cả</option>
+                  {issues.modules.map((module) => (
+                    <option key={module} value={module}>{moduleLabel(module)}</option>
+                  ))}
+                </select>
+              </label>
+            ) : null}
             {hasActiveFilter ? (
               <button
                 type="button"
                 onClick={resetFilters}
-                className="inline-flex items-center gap-1 h-8 rounded-lg border border-hairline-strong bg-subtle px-2.5 text-xs font-medium text-ink hover:bg-elevated cursor-pointer"
+                className="min-h-9 cursor-pointer rounded-md px-2 text-xs font-semibold text-ink-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
-                <RotateCcw size={12} />
-                <span>Đặt lại</span>
+                Đặt lại bộ lọc
               </button>
             ) : null}
           </div>
-        </div>
-
-        {filteredItems.length === 0 ? (
-          <EmptyState
-            title="Không có mục nào khớp bộ lọc"
-            description="Thử chọn lại mức độ (BLOCK / WARN / INFO), người phụ trách (TV1–TV7) hoặc mô-đun."
-            onReset={resetFilters}
-          />
-        ) : (
-          <>
-            {/* Mobile Stacked Card List (< 768px, zero horizontal scroll at 390px) */}
-            <div className="md:hidden divide-y divide-hairline">
+          {filteredItems.length === 0 ? (
+            <EmptyState
+              title="Không có mục khớp bộ lọc"
+              description="Thay đổi hoặc đặt lại bộ lọc để xem các vấn đề khác."
+              onReset={resetFilters}
+            />
+          ) : (
+            <ul className="divide-y divide-hairline">
               {filteredItems.map((item) => {
-                const keyMeta = getKeyIssueMeta(item.code);
+                const code = item.code.trim().toUpperCase();
+                const severity = SEVERITY[item.severity.trim().toUpperCase()];
+                const title = ISSUE_TITLES[code] ?? item.title;
+                const impactedModules = item.modules.includes(ALL_MODULES)
+                  ? moduleLabel(ALL_MODULES)
+                  : item.modules.map(moduleLabel).join(", ");
                 return (
-                  <article
-                    key={`mobile-${item.code}-${item.owner}`}
-                    className={cn("p-4 space-y-2.5 min-w-0", keyMeta?.rowCls)}
-                  >
-                    {/* Dòng 1: Mã + Mức độ + Phụ trách */}
-                    <div className="flex flex-wrap items-center gap-1.5">
-                      <span className="font-mono text-xs font-bold text-ink">
-                        {item.code}
-                      </span>
-                      <Badge size="sm" tone={getSeverityTone(item.severity)}>
-                        {item.severity}
-                      </Badge>
-                      <Badge size="sm" tone="neutral">
-                        {item.owner || "—"}
-                      </Badge>
-                      {item.notify.length > 0 ? (
-                        <span className="text-[11px] text-ink-muted">
-                          Báo: {item.notify.join(", ")}
-                        </span>
-                      ) : null}
-                    </div>
-
-                    {/* Dòng 2: Tiêu đề + Chi tiết */}
-                    <div className="space-y-1 min-w-0">
-                      <div className="flex flex-wrap items-center gap-1.5">
-                        <span className="text-xs font-semibold text-ink">
-                          {item.title}
-                        </span>
-                        {keyMeta ? (
-                          <Badge
-                            size="sm"
-                            tone={keyMeta.tone}
-                            className="whitespace-normal"
-                          >
-                            {keyMeta.tag}
-                          </Badge>
-                        ) : null}
-                      </div>
-                      {item.modules.length > 0 ? (
-                        <div className="flex flex-wrap gap-1 pt-0.5">
-                          {item.modules.map((mod) => (
-                            <Badge
-                              key={`mobile-${item.code}-${mod}`}
-                              size="sm"
-                              tone="neutral"
-                            >
-                              {mod}
+                  <li key={code}>
+                    <details id={issueId(listId, code)} className="group scroll-mt-32">
+                      <summary className="flex cursor-pointer list-none items-start gap-2.5 px-4 py-3 hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:px-5 [&::-webkit-details-marker]:hidden">
+                        <span className="block min-w-0 flex-1">
+                          <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
+                            <span className="min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">
+                              {title || item.code || "Vấn đề chưa có tiêu đề"}
+                            </span>
+                            <Badge size="sm" tone={severity?.tone ?? "neutral"}>
+                              {severity?.label ?? "Chưa rõ mức độ"}
                             </Badge>
-                          ))}
-                        </div>
-                      ) : null}
-                      <p className="text-xs text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                        {item.detail}
-                      </p>
-                    </div>
-
-                    {/* Dòng 3: Hành động & Điều kiện đóng */}
-                    <div className="pt-2 border-t border-hairline/60 space-y-1 text-xs min-w-0">
-                      <div className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                        <span className="font-semibold text-ink">
-                          Hành động:{" "}
+                          </span>
+                          {impactedModules ? (
+                            <span className="mt-1 block text-xs text-ink-muted [overflow-wrap:anywhere]">
+                              Ảnh hưởng đến {impactedModules}
+                            </span>
+                          ) : null}
                         </span>
-                        {item.action || "—"}
-                      </div>
-                      <div className="text-[11.5px] text-ink-muted leading-relaxed break-words [overflow-wrap:anywhere]">
-                        <span className="font-semibold text-ink-secondary">
-                          Đạt khi:{" "}
-                        </span>
-                        {item.done_when || "—"}
-                      </div>
-                    </div>
-                  </article>
+                        <ChevronDown aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-ink-muted group-open:rotate-180" />
+                      </summary>
+                      <IssueDetails issue={item} />
+                    </details>
+                  </li>
                 );
               })}
-            </div>
-
-            {/* Desktop Fixed-Layout Table (fits 100% inside 1440px without right-edge overflow) */}
-            <div className="hidden md:block">
-              <table className="w-full table-fixed text-xs">
-                <thead>
-                  <tr className="border-b border-hairline bg-subtle/50 text-[11px] text-ink-muted">
-                    <th className="w-[58px] py-2.5 px-3 text-left font-semibold">
-                      Mã
-                    </th>
-                    <th className="w-[82px] py-2.5 px-2.5 text-left font-semibold">
-                      Mức độ
-                    </th>
-                    <th className="w-[110px] py-2.5 px-2.5 text-left font-semibold">
-                      Phụ trách / Báo
-                    </th>
-                    <th className="w-[115px] py-2.5 px-2.5 text-left font-semibold">
-                      Mô-đun
-                    </th>
-                    <th className="py-2.5 px-3.5 text-left font-semibold">
-                      Tiêu đề &amp; Chi tiết
-                    </th>
-                    <th className="py-2.5 px-3.5 text-left font-semibold">
-                      Hành động &amp; Điều kiện đóng
-                    </th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-hairline/70">
-                  {filteredItems.map((item) => {
-                    const keyMeta = getKeyIssueMeta(item.code);
-                    return (
-                      <tr
-                        key={`${item.code}-${item.owner}`}
-                        className={cn(
-                          "align-top transition-colors hover:bg-subtle/40",
-                          keyMeta?.rowCls,
-                        )}
-                      >
-                        <td className="py-3 px-3">
-                          <span className="font-mono text-xs font-bold text-ink">
-                            {item.code}
-                          </span>
-                        </td>
-
-                        <td className="py-3 px-2.5">
-                          <Badge size="sm" tone={getSeverityTone(item.severity)}>
-                            {item.severity}
-                          </Badge>
-                        </td>
-
-                        <td className="py-3 px-2.5 space-y-1">
-                          <div>
-                            <Badge size="sm" tone="neutral">
-                              {item.owner || "—"}
-                            </Badge>
-                          </div>
-                          {item.notify.length > 0 ? (
-                            <div className="text-[11px] text-ink-muted break-words">
-                              Báo: {item.notify.join(", ")}
-                            </div>
-                          ) : null}
-                        </td>
-
-                        <td className="py-3 px-2.5">
-                          <div className="flex flex-wrap gap-1">
-                            {item.modules.length > 0 ? (
-                              item.modules.map((mod) => (
-                                <Badge
-                                  key={`${item.code}-${mod}`}
-                                  size="sm"
-                                  tone="neutral"
-                                  className="max-w-full whitespace-normal break-all"
-                                >
-                                  {mod}
-                                </Badge>
-                              ))
-                            ) : (
-                              <span className="text-ink-muted">—</span>
-                            )}
-                          </div>
-                        </td>
-
-                        <td className="py-3 px-3.5 space-y-1.5 min-w-0">
-                          <div className="flex flex-wrap items-center gap-1.5">
-                            <span className="font-semibold text-ink">
-                              {item.title}
-                            </span>
-                            {keyMeta ? (
-                              <Badge
-                                size="sm"
-                                tone={keyMeta.tone}
-                                className="whitespace-normal"
-                              >
-                                {keyMeta.tag}
-                              </Badge>
-                            ) : null}
-                          </div>
-                          <p className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                            {item.detail}
-                          </p>
-                        </td>
-
-                        <td className="py-3 px-3.5 space-y-1.5 min-w-0">
-                          <div className="text-ink-secondary leading-relaxed break-words [overflow-wrap:anywhere]">
-                            <span className="font-semibold text-ink">
-                              Hành động:{" "}
-                            </span>
-                            {item.action || "—"}
-                          </div>
-                          <div className="text-[11.5px] text-ink-muted leading-relaxed break-words [overflow-wrap:anywhere]">
-                            <span className="font-semibold text-ink-secondary">
-                              Đạt khi:{" "}
-                            </span>
-                            {item.done_when || "—"}
-                          </div>
-                        </td>
-                      </tr>
-                    );
-                  })}
-                </tbody>
-              </table>
-            </div>
-          </>
-        )}
-      </div>
+            </ul>
+          )}
+        </div>
+      )}
     </section>
   );
 }
