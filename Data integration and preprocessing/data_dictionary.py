@@ -28,7 +28,11 @@ MATCH_COLUMNS = {
     "ht_{side}_goals": ("Số bàn hiệp 1 của {s}", "bàn", "football-data", POST),
     "ht_result": ("Kết quả hiệp 1", "H / D / A", "football-data", POST),
     "{side}_shots": ("Tổng số cú sút của {s}", "cú sút", "football-data", POST),
-    "{side}_shots_on_target": ("Số cú sút trúng đích của {s}", "cú sút", "football-data", POST),
+    "{side}_shots_on_target": ("Số cú sút trúng đích của {s}; chỉ có từ 2013/14 (football-data đổi định nghĩa, "
+                               "giá trị cũ ở cột `_legacy`, quy tắc R13)", "cú sút", "football-data", POST),
+    "{side}_shots_on_target_legacy": ("Sút trúng đích của {s} theo định nghĩa CŨ của football-data (trước 2013/14, "
+                                      "tỉ lệ trúng đích / cú sút ≈ 0,55 so với ≈ 0,34 sau đó): chỉ để tra cứu, "
+                                      "không so sánh trực tiếp với cột mới", "cú sút", "football-data", POST),
     "{side}_corners": ("Số quả phạt góc của {s}", "lần", "football-data", POST),
     "{side}_fouls": ("Số lỗi {s} phạm phải", "lần", "football-data", POST),
     "{side}_yellow_cards": ("Số thẻ vàng của {s}", "thẻ", "football-data", POST),
@@ -40,12 +44,12 @@ MATCH_COLUMNS = {
     "{side}_manager": ("Huấn luyện viên của {s}", "chuỗi", "Transfermarkt", PRE),
     "{side}_formation": ("Sơ đồ chiến thuật xuất phát của {s} (nhãn gốc)", "`4-3-3 Attacking`", "Transfermarkt", LATE),
     "{side}_formation_shape": ("Sơ đồ của {s}, chỉ giữ phần số", "`4-3-3`", "tạo ra", LATE),
-    "b365_{o}_odds": ("Kèo mở Bet365 cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
-    "pinnacle_{o}_odds": ("Kèo mở Pinnacle cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
-    "avg_{o}_odds": ("Kèo mở trung bình thị trường cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
-    "b365_close_{o}_odds": ("Kèo chốt Bet365 cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
-    "pinnacle_close_{o}_odds": ("Kèo chốt Pinnacle cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
-    "avg_close_{o}_odds": ("Kèo chốt trung bình thị trường cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
+    "b365_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (nguồn b365, lúc mở) cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
+    "pinnacle_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (nguồn pinnacle, lúc mở) cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
+    "avg_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (trung bình các nguồn, lúc mở) cho {O}", "tỉ lệ thập phân > 1", "football-data", PRE),
+    "b365_close_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (nguồn b365, sát giờ) cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
+    "pinnacle_close_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (nguồn pinnacle, sát giờ) cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
+    "avg_close_{o}_odds": ("Tỉ lệ tham chiếu bên ngoài (trung bình các nguồn, sát giờ) cho {O}", "tỉ lệ thập phân > 1", "football-data", LATE),
     "{side}_possession": ("Tỉ lệ kiểm soát bóng của {s}", "%", "FotMob", POST),
     "{side}_big_chances": ("Số tình huống ngon ăn (big chance) {s} tạo ra", "lần", "FotMob", POST),
     "{side}_big_chances_missed": ("Số tình huống ngon ăn {s} bỏ lỡ", "lần", "FotMob", POST),
@@ -139,12 +143,14 @@ FEATURE_COLUMNS = {
     "league_home_adv380": ("Lợi thế sân nhà của cả giải ở thời điểm đó: tỉ lệ chủ nhà thắng − tỉ lệ khách thắng "
                            "trong 380 trận gần nhất trước trận này (≈ một mùa); thấp ở giai đoạn không khán giả "
                            "2020/21; trống khi chưa đủ 380 trận (mùa 2000/01)", "−1 … 1", PRE),
+    "no_crowd": ("1 nếu trận đá không có khán giả (COVID, 17/06/2020 – 23/05/2021), 0 nếu có (DR-006)", "0 / 1", PRE),
     "h2h_matches": ("Số lần hai đội gặp nhau được tính (tối đa 5 lần gần nhất)", "0 … 5", PRE),
     "h2h_home_points": ("Điểm trung bình của đội nhà trong các lần gặp đó", "0 … 3", PRE),
     "h2h_home_goal_diff": ("Hiệu số trung bình của đội nhà trong các lần gặp đó", "bàn", PRE),
-    "odds_{o}_prob": ("Xác suất {O} ngụ ý từ kèo trung bình thị trường của football-data (cột `Avg`/`BbAv`, thiếu "
-                      "thì Bet365), đã bỏ biên nhà cái. Đây không phải kèo chốt; theo `notes.txt` của football-data, "
-                      "kèo được thu chiều thứ Sáu (trận cuối tuần) hoặc chiều thứ Ba (trận giữa tuần). "
+    "odds_{o}_prob": ("Mốc tham chiếu bên ngoài: xác suất {O} quy đổi từ tỉ lệ trung bình công bố trước trận của football-data "
+                      "(cột `Avg`/`BbAv`, thiếu thì nguồn b365), đã chuẩn hóa để ba xác suất cộng bằng 1. Đây không phải số "
+                      "sát giờ; theo `notes.txt` của football-data, số liệu được thu chiều thứ Sáu (trận cuối tuần) hoặc "
+                      "chiều thứ Ba (trận giữa tuần). "
                       "Trống ở 2000/01–2001/02 và ở mọi trận sắp đá", "0 … 1", PRE),
     "diff_points5": ("`home_points5 − away_points5`", "", PRE),
     "diff_goals_for5": ("`home_goals_for5 − away_goals_for5`", "", PRE),
@@ -156,6 +162,48 @@ FEATURE_COLUMNS = {
     **{f"diff_{k}": (f"`home_{k} − away_{k}`", "", PRE)
        for k in ["perf_vs_elo5", "possession5", "big_chances5", "big_chances_against5", "box_touches5",
                  "xgot5", "xgot_against5"]},
+}
+# player_matches.csv (module 4b, stage 5b players.py): column -> (description, unit / domain, source, timing)
+PLAYER_COLUMNS = {
+    "match_id": ("Mã trận, khóa ghép với `matches.csv`", "`EPL_2025_2026_ARS_AVL`", "FPL + matches.csv", ID),
+    "season": ("Mùa giải", "`2025/26`", "FPL", ID),
+    "round": ("Vòng đấu (gameweek) của FPL", "1 … 38", "FPL", ID),
+    "date": ("Ngày thi đấu (giờ Anh), lấy từ `matches.csv`", "YYYY-MM-DD", "matches.csv", ID),
+    "kickoff_time": ("Giờ bóng lăn (UTC)", "`2025-08-16T14:00Z`", "FPL", ID),
+    "fixture": ("Mã trận của FPL trong mùa", "số nguyên", "FPL", ID),
+    "club_id": ("Câu lạc bộ của cầu thủ", "mã 3 chữ", "FPL + club_mapping", ID),
+    "opp_club_id": ("Câu lạc bộ đối thủ", "mã 3 chữ", "FPL + club_mapping", ID),
+    "was_home": ("Câu lạc bộ của cầu thủ đá sân nhà", "True / False", "FPL", ID),
+    "element": ("Mã cầu thủ của FPL (ổn định trong một mùa, KHÔNG giữ nguyên giữa các mùa)", "số nguyên", "FPL", ID),
+    "name": ("Tên cầu thủ", "chữ", "FPL", ID),
+    "position": ("Vị trí: GK / DEF / MID / FWD", "GK / DEF / MID / FWD", "FPL", ID),
+    "team": ("Tên câu lạc bộ theo FPL", "chữ", "FPL", ID),
+    "minutes": ("Số phút thi đấu (0 = có trong đội hình đăng ký nhưng không vào sân)", "0 … 130", "FPL", TARGET),
+    "starts": ("1 = đá chính, 0 = không đá chính; trống khi FPL chưa ghi (2022/23 vòng 1–15) hoặc vòng đá 2 trận "
+               "không tách được", "0 / 1", "FPL", TARGET),
+    "total_points": ("Điểm FPL của cầu thủ trong trận (trống ở vòng đá 2 trận)", "điểm", "FPL", POST),
+    "bps": ("Điểm hiệu suất chi tiết (Bonus Points System) của FPL trong trận: cộng/trừ theo từng hành động "
+            "(chuyền, tắc bóng, sút, cứu thua, lỗi...); trống ở vòng đá 2 trận", "điểm", "FPL", POST),
+}
+# player_availability.csv (module 4b, stage 5b): absences per match from WhoScored previews (crawler)
+AVAIL_COLUMNS = {
+    "match_id": ("Mã trận, khóa ghép với `matches.csv`", "`EPL_2026_2027_TOT_FUL`", "WhoScored + matches.csv", ID),
+    "season": ("Mùa giải", "`2026/27`", "WhoScored", ID),
+    "date": ("Ngày thi đấu", "YYYY-MM-DD", "WhoScored", ID),
+    "bucket": ("`played` = trận đã đá, `upcoming` = trận sắp đá (preview trước trận)", "played / upcoming", "WhoScored", FLAG),
+    "club_id": ("Câu lạc bộ của cầu thủ vắng mặt", "mã 3 chữ", "WhoScored + club_mapping", ID),
+    "opp_club_id": ("Câu lạc bộ đối thủ", "mã 3 chữ", "WhoScored + club_mapping", ID),
+    "player": ("Tên cầu thủ theo WhoScored", "chữ", "WhoScored", ID),
+    "element": ("Mã cầu thủ FPL của mùa (ghép tên trong đội hình FPL của câu lạc bộ); trống khi không ghép được",
+                "số nguyên", "WhoScored + FPL", ID),
+    "fpl_name": ("Tên đầy đủ theo FPL của cầu thủ đã ghép", "chữ", "FPL", ID),
+    "name_match": ("Cách ghép tên: exact / tokens / last_name / none", "chữ", "players.py", FLAG),
+    "reason_category": ("Lý do vắng: injury / suspended / other", "chữ", "WhoScored", LATE),
+    "status": ("`Out` = chắc chắn vắng, `Doubtful` = bỏ ngỏ", "Out / Doubtful", "WhoScored", LATE),
+    "is_injury": ("Vắng vì chấn thương", "True / False", "WhoScored", LATE),
+    "is_suspended": ("Vắng vì treo giò", "True / False", "WhoScored", LATE),
+    "is_doubtful": ("Khả năng ra sân bỏ ngỏ", "True / False", "WhoScored", LATE),
+    "ws_rating": ("Điểm trung bình WhoScored của cầu thủ trong mùa (thang 1–10)", "điểm", "WhoScored", LATE),
 }
 OUTCOMES = {"home": "đội nhà thắng", "draw": "hòa", "away": "đội khách thắng"}
 
@@ -185,7 +233,8 @@ def type_name(s):
 
 
 def measure(df, col):
-    played = df[df.status == "played"]
+    # "status" means played / upcoming in matches.csv; other files (player_availability.csv: Out / Doubtful) use all rows
+    played = df[df.status == "played"] if "status" in df and df.status.eq("played").any() else df
     s = df[col]
     filled = df.loc[s.notna(), "season"]
     example = s.dropna().iloc[len(s.dropna()) // 2] if s.notna().any() else ""
@@ -241,12 +290,12 @@ bằng `data_dictionary.py` – các cột *Kiểu*, *Có từ mùa*, *% thiếu
 |---|---|---|
 | {ID} | khóa, tên | không (chỉ để ghép / tra cứu) |
 | {PRE} | biết trước ngày thi đấu | **có** |
-| {LATE} | chỉ biết ngay trước giờ bóng lăn (kèo chốt, đội hình) | có, nếu dự đoán sát giờ |
+| {LATE} | chỉ biết ngay trước giờ bóng lăn (tỉ lệ tham chiếu sát giờ, đội hình) | có, nếu dự đoán sát giờ |
 | {POST} | thống kê của chính trận đấu | **không** – chỉ dùng qua trung bình các trận trước (`features.csv`) |
 | {TARGET} | điều cần dự đoán | là nhãn |
 | {FLAG} | cờ chất lượng / trạng thái | lọc dữ liệu |
 
-\\* % thiếu tính trên các trận **đã đá**. Trận sắp đá không có kết quả, thống kê và kèo.
+\\* % thiếu tính trên các trận **đã đá**. Trận sắp đá không có kết quả, thống kê và tỉ lệ tham chiếu.
 
 ## 1. `matches.csv` – bộ dữ liệu sạch
 
@@ -268,17 +317,20 @@ E = 1 / (1 + 10^((Elo_khách − Elo_nhà − 65) / 400)); hệ số cách biệ
 ## 3. Lưu ý khi sử dụng
 - Chia train/test **theo thời gian**, không chia ngẫu nhiên.
 - Nên bỏ mùa 2000/01 khi huấn luyện (Elo, phong độ chưa có lịch sử).
-- xG chỉ có từ 2014/15; kèo chốt và giờ đá từ 2019/20; sân, HLV, sơ đồ từ 2012/13 đến 2025/26.
+- xG chỉ có từ 2014/15; tỉ lệ tham chiếu sát giờ và giờ đá từ 2019/20; sân, HLV, sơ đồ từ 2012/13 đến 2025/26.
 - FotMob (thư mục `raw_data/sofascore`) có từ 2010/11 (mùa này thiếu 111 trận): đến 2015/16 chỉ có kiểm soát bóng;
   tình huống ngon ăn, sút trong vòng cấm, chuyền, tắc bóng… từ 2016/17; xG, xGOT FotMob từ 2020/21;
   chạm bóng trong vòng cấm đủ từ 2024/25 (khoảng 70–90 % các mùa 2020/21–2023/24). Các đặc trưng `*5` từ FotMob
   trống khi 5 trận trước không có số liệu – nên huấn luyện mô hình dùng chúng trên dữ liệu từ 2016/17.
   Một chỉ số FotMob chỉ được giữ ở mùa mà FotMob công bố nó cho ≥ 50 % số trận (quy tắc R12).
+- **Sút trúng đích** chỉ có từ 2013/14: football-data đổi định nghĩa (tỉ lệ trúng đích / cú sút 0,55 → 0,34, FotMob
+  xác nhận cùng bước nhảy). Giá trị cũ nằm ở `*_shots_on_target_legacy` (quy tắc R13, `config/data_contract.json`
+  → `measurement_changes`); không trộn hai cột khi tính phong độ.
 - Nguồn: mùa đang diễn ra lấy từ đầu ra của crawler trên Hugging Face (`2026_2027_new/`) ở một revision cố định;
   `data/clean/source_manifest.json` ghi revision, đường dẫn và SHA256 từng file – cùng khóa với Raw Storage.
 - `provisional = True`: kết quả tạm (chỉ có tỉ số + xG), sẽ được thay khi football-data cập nhật.
-- **Kèo và trận sắp đá:** dòng `upcoming` dựng từ lịch FPL nên `odds_*_prob` luôn trống. Mô hình dùng để dự đoán
-  vòng tới không được dựa vào kèo; kèo chỉ dùng làm mốc so sánh trên các trận đã đá.
+- **Mốc tham chiếu bên ngoài và trận sắp đá:** dòng `upcoming` dựng từ lịch FPL nên `odds_*_prob` luôn trống. Mô hình
+  dự đoán vòng tới không được dựa vào các cột này; chúng chỉ dùng làm mốc so sánh độ chính xác trên các trận đã đá.
 - **Độ tin cậy của phong độ** (theo báo cáo EDA): `window_n5`, `xg_n5`, `fm_n5` cho biết mỗi trung bình `*5` dựa trên
   bao nhiêu trận; `form_age_days` và `promoted` đánh dấu đội trở lại giải với phong độ cũ. Dùng chúng để lọc
   (ví dụ chỉ huấn luyện trên `xg_n5 ≥ 3` khi thử xG) hoặc làm đặc trưng, và để phân tích độ nhạy.
@@ -290,6 +342,33 @@ E = 1 / (1 + 10^((Elo_khách − Elo_nhà − 65) / 400)); hệ số cách biệ
   ở dạng máy đọc (thêm `group`, `source`, `model_input_allowed`, `schema_version`); `source_freshness.json` cho biết
   nguồn nào đang cũ (`stale`); khối `outputs` trong `source_manifest.json` ghi SHA256 của mọi file công bố.
   Lịch sử thay đổi cột: `docs/CHANGELOG_SCHEMA.md`.
+"""
+    pm_file = OUT_DIR / "player_matches.csv"
+    if pm_file.exists():
+        pm = pd.read_csv(pm_file, low_memory=False).assign(status="played")
+        doc += f"""
+## 4. `player_matches.csv` – cầu thủ theo trận (mô-đun 4b. Đội hình dự kiến)
+
+Một dòng = một cầu thủ có trong danh sách đội ở một trận đã đá ({len(pm):,} dòng, {pm.element.nunique()} mã cầu thủ,
+các mùa {", ".join(sorted(pm.season.unique()))}). Nguồn: `raw_data/fpl_api/fpl_merged_gw_<mùa>.csv`; mùa đang diễn ra
+lấy từ API FPL (`event/<vòng>/live`). Chỉ các mùa có cột `starts` (từ 2022/23). Kiểm tra (giai đoạn 5b, `players.py`):
+mỗi câu lạc bộ đúng 11 người đá chính mỗi trận, mọi dòng ghép được với `matches.csv`, không trùng (trận, cầu thủ);
+kết quả trong `player_matches_report.json`.
+
+{table(pm.drop(columns="status"), PLAYER_COLUMNS, with_source=True)}
+"""
+    av_file = OUT_DIR / "player_availability.csv"
+    if av_file.exists():
+        av = pd.read_csv(av_file, low_memory=False)
+        doc += f"""
+## 5. `player_availability.csv` – cầu thủ vắng mặt theo trận (mô-đun 4b)
+
+Một dòng = một cầu thủ vắng mặt (chấn thương / treo giò / bỏ ngỏ) ở một trận ({len(av):,} dòng). Nguồn: trang preview
+WhoScored do crawler thu thập (`2026_2027_new/matches/missing_player/all.json` → `raw_data/whoscored/`). Trận đã đá dùng
+để học và kiểm chứng, trận sắp đá (`bucket = upcoming`) dùng khi dự đoán đội hình. Kiểm tra trong
+`player_matches_report.json` → `availability`.
+
+{table(av, AVAIL_COLUMNS, with_source=True)}
 """
     OUTPUT.write_text(doc, encoding="utf-8")
     print(f"{OUTPUT.name}: {len(match_spec)} + {len(expand(FEATURE_COLUMNS))} column descriptions")

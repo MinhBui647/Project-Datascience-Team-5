@@ -1,0 +1,749 @@
+{
+  "schema_version": 2,
+  "created_at": "2026-12-04T18:14:59+07:00",
+  "verdict": "PASS_WITH_WARNINGS",
+  "inputs": {
+    "data_dir": "data/clean",
+    "hf_revision": "1301b139fb7ab61f0d5bfff9bf3caf39370ea591",
+    "data_schema_version": 3,
+    "features_sha256": "0ef62c1c4770a0b4124c10f3af93951e7f9a9e9df690f439d6956d0e5252634e",
+    "matches_sha256": "ff9fbbd5fc1dad6a1778f75b3f0ddaa79a26171325bc865c26df71f803ae1154",
+    "feature_spec_sha256": "9f65d0839f6c3f82a4236933fc1e8584035552871e5f2b26395c43413b2ae0c0",
+    "data_contract_sha256": "a93e6c5eeade306f587c1740e66046dc73756851cd36bde098e1c2a04910a867",
+    "splits_config_sha256": "21a8d95f5d62162c4e0f16da42fcca70eab045acaa15010eeea086f9ef0f839d",
+    "readiness_config_sha256": "fbb7b9c52282b18d8249b562147ab7d2b996187ab3b15f2f860f93c6f310a166",
+    "n_matches": 9970,
+    "latest_played_match": "2026-12-02"
+  },
+  "splits": {
+    "train": "2000/01-2021/22",
+    "dev": "2022/23-2023/24",
+    "test_from": "2024/25"
+  },
+  "splits_config": {
+    "schema_version": 1,
+    "season_key": "năm bắt đầu mùa (2021 = mùa 2021/22)",
+    "train": [
+      2000,
+      2021
+    ],
+    "dev": [
+      2022,
+      2023
+    ],
+    "test_from": 2024,
+    "influence_eval_from": 2015,
+    "note": "EDA và Training cùng đọc file này. EDA chỉ chọn đặc trưng trên train + dev; test chỉ dùng để báo tỉ lệ thiếu và PSI."
+  },
+  "modules": {
+    "strength": {
+      "status": "READY_WITH_CONDITIONS",
+      "reasons": [
+        "một số đầu vào chỉ dùng từ mùa có dữ liệu (train_from)"
+      ],
+      "features": [
+        "ppg",
+        "elo",
+        "fm_xgd_pg",
+        "sot_diff_pg",
+        "bc_diff_pg",
+        "gd_pg"
+      ],
+      "recommended": [
+        "ppg",
+        "elo",
+        "fm_xgd_pg"
+      ],
+      "name": "1. Sức mạnh thật",
+      "question": "Đội mạnh cỡ nào, thành tích có xứng với cách chơi không?",
+      "builder": "TV7",
+      "waiting_on": [],
+      "issue_codes": []
+    },
+    "style": {
+      "status": "READY_WITH_CONDITIONS",
+      "reasons": [
+        "chỉ trục 1 ổn định giữa hai nửa dữ liệu (trục 1: 0.886, trục 2: 0.505; ngưỡng 0.7): web chỉ hiển thị trục đó và từng chỉ số"
+      ],
+      "features": [
+        "possession",
+        "passes",
+        "pass_accuracy",
+        "shots",
+        "shots_inside_box",
+        "shots_outside_box",
+        "big_chances",
+        "tackles",
+        "interceptions",
+        "clearances",
+        "duels_won",
+        "fouls",
+        "yellow_cards"
+      ],
+      "name": "2. Hồ sơ phong cách",
+      "question": "Đội chơi kiểu gì, so với các đội cùng sức mạnh?",
+      "builder": "TV7",
+      "waiting_on": [],
+      "issue_codes": []
+    },
+    "schedule": {
+      "status": "READY",
+      "reasons": [],
+      "evidence": {
+        "n_windows": 2841,
+        "horizon": 5,
+        "partial_corr": -0.236,
+        "ci_low": -0.27,
+        "ci_high": -0.202,
+        "points_easiest20": 7.84,
+        "points_hardest20": 5.96,
+        "min_upcoming_per_team": 5,
+        "max_upcoming_per_team": 6,
+        "teams_with_upcoming": 20,
+        "teams": 20
+      },
+      "features": [
+        "home_elo",
+        "away_elo",
+        "status"
+      ],
+      "name": "3. Độ khó lịch thi đấu",
+      "question": "Các trận sắp tới khó hay dễ?",
+      "builder": "TV7",
+      "waiting_on": [],
+      "issue_codes": []
+    },
+    "match": {
+      "status": "READY",
+      "reasons": [],
+      "features": {
+        "hda": [
+          "elo_diff"
+        ],
+        "goals": [
+          "elo_diff",
+          "home_goals_for5",
+          "home_goals_against5",
+          "home_home_points5",
+          "home_home_goals_for5",
+          "home_home_goals_against5",
+          "away_goals_for5",
+          "away_goals_against5",
+          "away_away_goals_for5",
+          "away_away_goals_against5"
+        ],
+        "conditional": {
+          "home_elo": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; psi_train_current=0.4337 > 0.25: giải thích độ trôi",
+          "away_elo": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; psi_train_current=0.5189 > 0.25: giải thích độ trôi",
+          "home_position": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+          "away_position": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+          "home_shots_on_target5": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.5181 > 0.25: giải thích độ trôi",
+          "home_opp_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_current=1.0803 > 0.25: giải thích độ trôi",
+          "home_goals_for_pg": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+          "away_shots_on_target5": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.4344 > 0.25: giải thích độ trôi",
+          "away_opp_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_current=0.4803 > 0.25: giải thích độ trôi",
+          "away_away_points5": "psi_train_current=0.2649 > 0.25: giải thích độ trôi",
+          "away_goals_for_pg": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+          "h2h_matches": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "h2h_home_points": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; điền trung vị + cờ thiếu",
+          "league_home_adv380": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_dev=1.743 > 0.25: giải thích độ trôi; psi_train_current=6.8066 > 0.25: giải thích độ trôi",
+          "diff_points5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "diff_goals_for5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "diff_goals_against5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "diff_shots_on_target5": "train_from>=2013/14; psi_train_current=0.2711 > 0.25: giải thích độ trôi",
+          "diff_xg5": "train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+          "diff_xga5": "train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+          "diff_ppg": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "diff_perf_vs_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+          "diff_possession5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2011/12; fm_n5>=3",
+          "diff_big_chances5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3",
+          "diff_big_chances_against5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3"
+        }
+      },
+      "name": "4a. Nhận định trận",
+      "question": "Trận tới ra sao?",
+      "builder": "TV7",
+      "waiting_on": [
+        "TV4",
+        "TV7"
+      ],
+      "issue_codes": [
+        "S1",
+        "Y7"
+      ]
+    },
+    "lineup": {
+      "status": "READY",
+      "reasons": [],
+      "evidence": {
+        "clean_file": "player_matches.csv",
+        "clean_exists": true,
+        "raw_files": 11,
+        "raw_seasons_with_starts": [
+          "2022/2023",
+          "2023/2024",
+          "2024/2025",
+          "2025/2026",
+          "2026/2027"
+        ]
+      },
+      "features": [
+        "element",
+        "team",
+        "kickoff_time",
+        "fixture",
+        "starts",
+        "minutes"
+      ],
+      "name": "4b. Đội hình dự kiến",
+      "question": "Ai sẽ ra sân?",
+      "builder": "TV7",
+      "waiting_on": [],
+      "issue_codes": []
+    },
+    "track": {
+      "status": "READY_WITH_CONDITIONS",
+      "reasons": [
+        "mới có 15 dự đoán đã có kết quả (cần 30): chưa công bố tỉ lệ đúng"
+      ],
+      "evidence": {
+        "predictions": 66,
+        "resolved": 15,
+        "min_resolved": 30
+      },
+      "name": "5. Bảng kiểm chứng",
+      "question": "Hệ thống đã đúng bao nhiêu?",
+      "builder": "TV7",
+      "waiting_on": [],
+      "issue_codes": []
+    }
+  },
+  "blocking": [],
+  "warnings": [
+    {
+      "code": "Y7",
+      "detail": "2020/21: đội nhà thắng 37.9% so với 46.4% các mùa khác (z = -3.31)"
+    },
+    {
+      "code": "IA",
+      "severity": "INFO",
+      "detail": "8 đầu vào chưa đăng ký có ích rõ (Holm): home_elo (goals), away_elo (goals), home_position (goals), away_position (goals), home_shots_on_target5 (goals), home_goals_for_pg (goals), away_shots_on_target5 (goals), away_goals_for_pg (goals)",
+      "evidence": "readiness/screening_tests.csv"
+    },
+    {
+      "code": "K1",
+      "severity": "INFO",
+      "detail": "15/30 dự đoán đã có kết quả",
+      "evidence": "{'predictions': 66, 'resolved': 15, 'min_resolved': 30}"
+    },
+    {
+      "code": "Q8",
+      "severity": "INFO",
+      "detail": "nguồn understat đã ngừng (dữ liệu cuối 2026-10-10): Understat ngừng trả dữ liệu từ 11/2026 (API không còn trả JSON, snapshot của crawler lùi về 12/10). Không tải nữa; xG các mùa cũ (2014/15 – 31/10/2026) vẫn giữ để huấn luyện; xG mùa hiện tại dùng FotMob (fm_xg). Đặc trưng chỉ dùng cho dữ liệu lịch sử: ['home_xg_n5', 'away_xg_n5', 'diff_xg5', 'diff_xga5', 'xgd_pg']",
+      "evidence": "config/data_contract.json::disabled_sources"
+    },
+    {
+      "code": "S1",
+      "detail": "elo_diff: psi_train_current = 0.1194"
+    },
+    {
+      "code": "S1",
+      "detail": "home_home_points5: psi_train_current = 0.2051"
+    },
+    {
+      "code": "S1",
+      "detail": "home_home_goals_for5: psi_train_current = 0.187"
+    },
+    {
+      "code": "S1",
+      "detail": "home_home_goals_against5: psi_train_current = 0.1239"
+    },
+    {
+      "code": "S1",
+      "detail": "home_goals_for_pg: psi_train_dev = 0.1793"
+    },
+    {
+      "code": "S1",
+      "detail": "home_goals_for_pg: psi_train_current = 0.1307"
+    },
+    {
+      "code": "S1",
+      "detail": "away_shots_on_target5: psi_train_dev = 0.116"
+    },
+    {
+      "code": "S1",
+      "detail": "away_away_goals_for5: psi_train_dev = 0.1007"
+    },
+    {
+      "code": "S1",
+      "detail": "away_away_goals_for5: psi_train_current = 0.118"
+    },
+    {
+      "code": "S1",
+      "detail": "away_away_goals_against5: psi_train_current = 0.1591"
+    },
+    {
+      "code": "S1",
+      "detail": "away_goals_for_pg: psi_train_dev = 0.1715"
+    },
+    {
+      "code": "S1",
+      "detail": "h2h_matches: psi_train_current = 0.1548"
+    },
+    {
+      "code": "S1",
+      "detail": "h2h_home_points: psi_train_current = 0.1043"
+    },
+    {
+      "code": "S1",
+      "detail": "diff_xg5: psi_train_current = 0.1723"
+    },
+    {
+      "code": "S1",
+      "detail": "diff_possession5: psi_train_current = 0.1504"
+    },
+    {
+      "code": "S1",
+      "detail": "diff_big_chances5: psi_train_current = 0.1207"
+    },
+    {
+      "code": "M2",
+      "severity": "INFO",
+      "detail": "mô hình huấn luyện trên features.csv 50559f479952…, dữ liệu hiện tại 0ef62c1c4770… (có trận mới)"
+    },
+    {
+      "code": "W2",
+      "severity": "INFO",
+      "detail": "1. Sức mạnh thật: một số đầu vào chỉ dùng từ mùa có dữ liệu (train_from)",
+      "modules": [
+        "strength"
+      ]
+    },
+    {
+      "code": "W2",
+      "severity": "INFO",
+      "detail": "2. Hồ sơ phong cách: chỉ trục 1 ổn định giữa hai nửa dữ liệu (trục 1: 0.886, trục 2: 0.505; ngưỡng 0.7): web chỉ hiển thị trục đó và từng chỉ số",
+      "modules": [
+        "style"
+      ]
+    },
+    {
+      "code": "W2",
+      "severity": "INFO",
+      "detail": "5. Bảng kiểm chứng: mới có 15 dự đoán đã có kết quả (cần 30): chưa công bố tỉ lệ đúng",
+      "modules": [
+        "track"
+      ]
+    }
+  ],
+  "issues": [
+    {
+      "code": "Y7",
+      "severity": "WARN",
+      "owner": "TV7",
+      "notify": "TV2",
+      "title": "Có mùa giải bất thường về lợi thế sân nhà",
+      "modules": "match",
+      "detail": "2020/21: đội nhà thắng 37.9% so với 46.4% các mùa khác (z = -3.31)",
+      "evidence": "",
+      "action": "Cân nhắc biến thời kỳ hoặc trọng số mẫu; TV2 có DR-006 (cột no_crowd)",
+      "done_when": "Quyết định được ghi trong MODEL_CARD.md"
+    },
+    {
+      "code": "IA",
+      "severity": "INFO",
+      "owner": "TV4",
+      "notify": "TV7",
+      "title": "Sàng lọc tự động tìm thấy đầu vào có ích chưa đăng ký",
+      "modules": "match",
+      "detail": "8 đầu vào chưa đăng ký có ích rõ (Holm): home_elo (goals), away_elo (goals), home_position (goals), away_position (goals), home_shots_on_target5 (goals), home_goals_for_pg (goals), away_shots_on_target5 (goals), away_goals_for_pg (goals)",
+      "evidence": "readiness/screening_tests.csv",
+      "action": "TV7 thử các cột này trên dev (Training_ML_Hethong làm tự động); nếu giữ lại, TV4 đăng ký thành phép thử I trong influence_tests để cổng có thể duyệt hẳn",
+      "done_when": "Các cột được đăng ký thành phép thử I, hoặc ghi lý do không đăng ký"
+    },
+    {
+      "code": "K1",
+      "severity": "INFO",
+      "owner": "TV7",
+      "notify": "TV6",
+      "title": "Chưa đủ dự đoán đã có kết quả để công bố tỉ lệ đúng",
+      "modules": "track",
+      "detail": "15/30 dự đoán đã có kết quả",
+      "evidence": "{'predictions': 66, 'resolved': 15, 'min_resolved': 30}",
+      "action": "Tiếp tục ghi predictions_history.csv mỗi vòng; TV6 chưa công bố tỉ lệ đúng cho tới khi đủ số trận",
+      "done_when": "Có ít nhất track.min_resolved dự đoán đã có kết quả"
+    },
+    {
+      "code": "Q8",
+      "severity": "INFO",
+      "owner": "TV1",
+      "notify": "TV2,TV7",
+      "title": "Nguồn dữ liệu đã ngừng (tắt có chủ đích)",
+      "modules": "match,strength",
+      "detail": "nguồn understat đã ngừng (dữ liệu cuối 2026-10-10): Understat ngừng trả dữ liệu từ 11/2026 (API không còn trả JSON, snapshot của crawler lùi về 12/10). Không tải nữa; xG các mùa cũ (2014/15 – 31/10/2026) vẫn giữ để huấn luyện; xG mùa hiện tại dùng FotMob (fm_xg). Đặc trưng chỉ dùng cho dữ liệu lịch sử: ['home_xg_n5', 'away_xg_n5', 'diff_xg5', 'diff_xga5', 'xgd_pg']",
+      "evidence": "config/data_contract.json::disabled_sources",
+      "action": "Không cần sửa crawler. Đặc trưng của nguồn này chỉ dùng cho dữ liệu lịch sử; TV7 dùng đầu vào thay thế cổng đề xuất (xG FotMob). Muốn bật lại: xóa nguồn khỏi disabled_sources trong config/data_contract.json",
+      "done_when": "Nguồn được bật lại, hoặc mọi mô-đun đã chuyển sang nguồn thay thế"
+    },
+    {
+      "code": "S1",
+      "severity": "WARN",
+      "owner": "TV4",
+      "notify": "",
+      "title": "Phân phối đặc trưng trôi giữa các giai đoạn",
+      "modules": "match",
+      "detail": "16 mục: elo_diff: psi_train_current = 0.1194 · home_home_points5: psi_train_current = 0.2051 · home_home_goals_for5: psi_train_current = 0.187 · home_home_goals_against5: psi_train_current = 0.1239 · home_goals_for_pg: psi_train_dev = 0.1793 · home_goals_for_pg: psi_train_current = 0.1307 · away_shots_on_target5: psi_train_dev = 0.116 · away_away_goals_for5: psi_train_dev = 0.1007 · away_away_goals_for5: psi_train_current = 0.118 · away_away_goals_against5: psi_train_current = 0.1591 · away_goals_for_pg: psi_train_dev = 0.1715 · h2h_matches: psi_train_current = 0.1548 · h2h_home_points: psi_train_current = 0.1043 · diff_xg5: psi_train_current = 0.1723 · diff_possession5: psi_train_current = 0.1504 · diff_big_chances5: psi_train_current = 0.1207",
+      "evidence": "",
+      "action": "TV4 giải thích độ trôi (đặc trưng PSI > 0,25 đã tự thành conditional trong registry)",
+      "done_when": "Có giải thích trong báo cáo EDA"
+    },
+    {
+      "code": "M2",
+      "severity": "INFO",
+      "owner": "TV7",
+      "notify": "",
+      "title": "Mô hình học trên dữ liệu cũ hơn hiện tại",
+      "modules": "match",
+      "detail": "mô hình huấn luyện trên features.csv 50559f479952…, dữ liệu hiện tại 0ef62c1c4770… (có trận mới)",
+      "evidence": "",
+      "action": "Có trận mới so với lúc huấn luyện: chạy lại train.py khi muốn cập nhật mô hình (python run_all.py --train)",
+      "done_when": "model_features.json có features_sha256 trùng dữ liệu hiện tại"
+    },
+    {
+      "code": "W2",
+      "severity": "INFO",
+      "owner": "TV6",
+      "notify": "",
+      "title": "Mô-đun hiển thị được nhưng kèm điều kiện",
+      "modules": "strength,style,track",
+      "detail": "3 mục: 1. Sức mạnh thật: một số đầu vào chỉ dùng từ mùa có dữ liệu (train_from) · 2. Hồ sơ phong cách: chỉ trục 1 ổn định giữa hai nửa dữ liệu (trục 1: 0.886, trục 2: 0.505; ngưỡng 0.7): web chỉ hiển thị trục đó và từng chỉ số · 5. Bảng kiểm chứng: mới có 15 dự đoán đã có kết quả (cần 30): chưa công bố tỉ lệ đúng",
+      "evidence": "",
+      "action": "Hiển thị mô-đun kèm ghi chú điều kiện (cột 'Điều kiện' trong bảng mô-đun)",
+      "done_when": "Mô-đun chuyển sang READY"
+    }
+  ],
+  "issues_by_owner": {
+    "TV1": {
+      "INFO": 1
+    },
+    "TV4": {
+      "INFO": 1,
+      "WARN": 1
+    },
+    "TV6": {
+      "INFO": 1
+    },
+    "TV7": {
+      "INFO": 2,
+      "WARN": 1
+    }
+  },
+  "upcoming_matches": 51,
+  "targets": {
+    "n_matches": 9030,
+    "label_share": {
+      "H": 0.4601,
+      "D": 0.2464,
+      "A": 0.2935
+    },
+    "goals_mean": {
+      "home": 1.535,
+      "away": 1.173
+    },
+    "goals_dispersion": {
+      "home": 1.111,
+      "away": 1.137
+    },
+    "goals_corr": -0.0827,
+    "low_scores_observed_vs_poisson": {
+      "0-0": [
+        0.075,
+        0.0666
+      ],
+      "1-0": [
+        0.1019,
+        0.1023
+      ],
+      "0-1": [
+        0.0728,
+        0.0782
+      ],
+      "1-1": [
+        0.1094,
+        0.12
+      ]
+    },
+    "share_team_scores_5plus": 0.0377,
+    "score_grid_max": 10,
+    "home_win_regimes": [
+      {
+        "season": "2020/21",
+        "home_win": 0.3789,
+        "others": 0.4637,
+        "z": -3.31
+      }
+    ]
+  },
+  "elo_calibration": {
+    "overall_expected": 0.5805,
+    "overall_actual": 0.5833,
+    "max_gap": 0.022,
+    "worst_bin": "kỳ vọng 0.655 -> thực tế 0.633",
+    "bins": [
+      {
+        "expected": 0.256,
+        "actual": 0.266,
+        "n": 903
+      },
+      {
+        "expected": 0.381,
+        "actual": 0.398,
+        "n": 903
+      },
+      {
+        "expected": 0.464,
+        "actual": 0.462,
+        "n": 903
+      },
+      {
+        "expected": 0.524,
+        "actual": 0.539,
+        "n": 903
+      },
+      {
+        "expected": 0.57,
+        "actual": 0.569,
+        "n": 903
+      },
+      {
+        "expected": 0.611,
+        "actual": 0.621,
+        "n": 903
+      },
+      {
+        "expected": 0.655,
+        "actual": 0.633,
+        "n": 903
+      },
+      {
+        "expected": 0.709,
+        "actual": 0.709,
+        "n": 903
+      },
+      {
+        "expected": 0.775,
+        "actual": 0.772,
+        "n": 903
+      },
+      {
+        "expected": 0.859,
+        "actual": 0.863,
+        "n": 903
+      }
+    ]
+  },
+  "style_axes": {
+    "features": [
+      "possession",
+      "passes",
+      "pass_accuracy",
+      "shots",
+      "shots_inside_box",
+      "shots_outside_box",
+      "big_chances",
+      "tackles",
+      "interceptions",
+      "clearances",
+      "duels_won",
+      "fouls",
+      "yellow_cards"
+    ],
+    "axes": [
+      {
+        "axis": 1,
+        "explained": 0.305,
+        "top": [
+          [
+            "pass_accuracy",
+            -0.4
+          ],
+          [
+            "possession",
+            -0.39
+          ],
+          [
+            "passes",
+            -0.38
+          ],
+          [
+            "shots_inside_box",
+            -0.37
+          ],
+          [
+            "shots",
+            -0.37
+          ]
+        ]
+      },
+      {
+        "axis": 2,
+        "explained": 0.184,
+        "top": [
+          [
+            "interceptions",
+            0.48
+          ],
+          [
+            "shots_outside_box",
+            0.48
+          ],
+          [
+            "duels_won",
+            0.45
+          ],
+          [
+            "big_chances",
+            -0.27
+          ],
+          [
+            "shots",
+            0.25
+          ]
+        ]
+      },
+      {
+        "axis": 3,
+        "explained": 0.155,
+        "top": [
+          [
+            "yellow_cards",
+            -0.5
+          ],
+          [
+            "fouls",
+            -0.48
+          ],
+          [
+            "tackles",
+            -0.43
+          ],
+          [
+            "passes",
+            0.3
+          ],
+          [
+            "big_chances",
+            -0.26
+          ]
+        ]
+      }
+    ],
+    "stability": 0.695,
+    "stability_by_axis": [
+      0.886,
+      0.505
+    ],
+    "n_team_seasons": 200
+  },
+  "config_used": {
+    "schedule_home_adv": 65
+  },
+  "feature_sets": {
+    "hda_core": [
+      "elo_diff"
+    ],
+    "goals_core": [
+      "elo_diff",
+      "home_goals_for5",
+      "home_goals_against5",
+      "home_home_points5",
+      "home_home_goals_for5",
+      "home_home_goals_against5",
+      "away_goals_for5",
+      "away_goals_against5",
+      "away_away_goals_for5",
+      "away_away_goals_against5"
+    ],
+    "conditional": {
+      "home_elo": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; psi_train_current=0.4337 > 0.25: giải thích độ trôi",
+      "away_elo": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; psi_train_current=0.5189 > 0.25: giải thích độ trôi",
+      "home_position": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+      "away_position": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+      "home_shots_on_target5": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.5181 > 0.25: giải thích độ trôi",
+      "home_opp_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_current=1.0803 > 0.25: giải thích độ trôi",
+      "home_goals_for_pg": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+      "away_shots_on_target5": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.4344 > 0.25: giải thích độ trôi",
+      "away_opp_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_current=0.4803 > 0.25: giải thích độ trôi",
+      "away_away_points5": "psi_train_current=0.2649 > 0.25: giải thích độ trôi",
+      "away_goals_for_pg": "sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev",
+      "h2h_matches": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "h2h_home_points": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; điền trung vị + cờ thiếu",
+      "league_home_adv380": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; psi_train_dev=1.743 > 0.25: giải thích độ trôi; psi_train_current=6.8066 > 0.25: giải thích độ trôi",
+      "diff_points5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "diff_goals_for5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "diff_goals_against5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "diff_shots_on_target5": "train_from>=2013/14; psi_train_current=0.2711 > 0.25: giải thích độ trôi",
+      "diff_xg5": "train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+      "diff_xga5": "train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+      "diff_ppg": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "diff_perf_vs_elo5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev",
+      "diff_possession5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2011/12; fm_n5>=3",
+      "diff_big_chances5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3",
+      "diff_big_chances_against5": "CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3"
+    },
+    "filters": [
+      "home_window_n5",
+      "home_xg_n5",
+      "home_fm_n5",
+      "away_window_n5",
+      "away_xg_n5",
+      "away_fm_n5"
+    ],
+    "reference": [
+      "odds_home_prob",
+      "odds_draw_prob",
+      "odds_away_prob"
+    ],
+    "strength": [
+      "ppg",
+      "elo",
+      "fm_xgd_pg",
+      "sot_diff_pg",
+      "bc_diff_pg",
+      "gd_pg"
+    ],
+    "style": [
+      "possession",
+      "passes",
+      "pass_accuracy",
+      "shots",
+      "shots_inside_box",
+      "shots_outside_box",
+      "big_chances",
+      "tackles",
+      "interceptions",
+      "clearances",
+      "duels_won",
+      "fouls",
+      "yellow_cards"
+    ]
+  },
+  "registry": "feature_registry.csv",
+  "target_registry": "target_registry.csv",
+  "influence_tests": "influence_tests.csv",
+  "strength_tests": "strength_tests.csv",
+  "screening_tests": "screening_tests.csv",
+  "column_catalog": "column_catalog.csv",
+  "n_tests": 13,
+  "n_screened_groups": 21,
+  "screened_useful": [
+    "home_elo",
+    "away_elo",
+    "home_position",
+    "away_position",
+    "home_shots_on_target5",
+    "home_goals_for_pg",
+    "away_shots_on_target5",
+    "away_goals_for_pg"
+  ]
+}

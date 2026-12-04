@@ -43,6 +43,9 @@ if CONTRACT_FILE.exists():
     FM_MIN_SEASON_COVERAGE = _contract.get("fotmob_min_season_coverage", FM_MIN_SEASON_COVERAGE)
     REFEREE_MIN_MATCHES = _contract.get("referee_min_matches", REFEREE_MIN_MATCHES)
     CLOSED_DOORS = tuple(pd.Timestamp(d) for d in _contract.get("closed_doors", CLOSED_DOORS))
+# a source that changed a statistic's definition mid-history: one column must hold one definition (DR-008, R13)
+MEASUREMENT_CHANGES = _contract.get("measurement_changes", []) if CONTRACT_FILE.exists() else []
+LEGACY_COLUMNS = [c + m["legacy_suffix"] for m in MEASUREMENT_CHANGES for c in m["columns"]]
 
 FLOAT_COLUMNS ={"home_xg", "away_xg"} | {f"{s}_{c}" for s in ("home", "away") for c in FM_FLOAT}
 
@@ -126,6 +129,18 @@ def drop_sparse_fotmob(df):
                f"FotMob published this stat for < {FM_MIN_SEASON_COVERAGE:.0%} of the season's matches")
 
 
+def split_measurement_changes(df):
+    """R13: values measured under the old definition move to <column>_legacy; the main column keeps one definition.
+    Nothing is lost (the legacy column keeps them) and rolling features no longer mix two scales."""
+    for change in MEASUREMENT_CHANGES:
+        old = df.season < change["valid_from_season"]
+        for col in change["columns"]:
+            legacy = col + change["legacy_suffix"]
+            df[legacy] = df[col].where(old)
+            record(df, old & df[col].notna(), col, np.nan, "R13",
+                   f"old definition before {change['valid_from_season']}: value moved to {legacy}")
+
+
 def fix_referees(df):
     counts = df.groupby(["season", "referee"]).size()
     single = df.referee.notna() & (df.referee.map(df.referee.value_counts()) == 1)
@@ -177,11 +192,12 @@ def main():
     fix_formats_and_ranges(df)
     fix_consistency(df)
     drop_sparse_fotmob(df)
+    split_measurement_changes(df)
     fix_referees(df)
     fill_closed_doors(df)
     outside_window = check_season_window(df)
 
-    for c in [c for c in RANGES if c not in FLOAT_COLUMNS]:  # count columns back to integers
+    for c in [c for c in RANGES if c not in FLOAT_COLUMNS] + LEGACY_COLUMNS:  # count columns back to integers
         df[c] = pd.to_numeric(df[c], errors="coerce").round().astype("Int64")
     per_season = df.groupby("season").size()
     df["season_complete"] = df.season.map(per_season) == SEASON_MATCHES

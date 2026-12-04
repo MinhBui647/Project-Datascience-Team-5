@@ -1,0 +1,4 @@
+module,model,target,feature,coef_standardized,coef_raw_unit,feature_mean,feature_scale
+schedule,linear (production),points_in_window,own,0.018453028804049053,0.018453028804049053,0.0,1.0
+schedule,linear (production),points_in_window,difficulty,-0.016259081987085176,-0.016259081987085176,0.0,1.0
+schedule,linear (production),points_in_window,(intercept),3.54851408829268,,,

@@ -19,7 +19,7 @@ def main(person="TV2"):
     print("\n== Stage 8: feedback from EDA readiness")
     rep_file = READY / "readiness_report.json"
     if not rep_file.exists():
-        print("no readiness report yet: TV4 runs EDA/reports/eda_matches_features/readiness.py (or python run_all.py)")
+        print("no readiness report yet: TV4 runs Readiness/readiness.py (or python run_all.py)")
         return
     rep = json.loads(rep_file.read_text(encoding="utf-8"))
     sha = hashlib.sha256((OUT_DIR / "features.csv").read_bytes()).hexdigest()

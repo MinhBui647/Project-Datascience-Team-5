@@ -1,0 +1,53 @@
+module,model,target,feature,coef_standardized,coef_raw_unit,feature_mean,feature_scale
+style,elo-regression,possession,elo,,0.06232023801548417,-45.645400199515706,4.240357514017345
+style,elo-regression,passes,elo,,0.7534213969957767,-701.9494418438371,53.149145162891244
+style,elo-regression,pass_accuracy,elo,,0.03740258485589255,21.806247205198176,3.584434556897121
+style,elo-regression,shots,elo,,0.01942881768378734,-17.144052573617333,1.3536702200939987
+style,elo-regression,shots_inside_box,elo,,0.013964043696512224,-13.248421803635612,1.0026259578219545
+style,elo-regression,shots_outside_box,elo,,0.0054070300962797335,-3.7898360446807207,0.8023633340392697
+style,elo-regression,big_chances,elo,,0.004904022827007712,-5.561008255395712,0.5063561699451309
+style,elo-regression,tackles,elo,,-0.006730385516558355,27.10571177265825,1.692449534540199
+style,elo-regression,interceptions,elo,,-0.007296804293529919,21.242649251729183,1.9531302762645657
+style,elo-regression,clearances,elo,,-0.02621405812329843,62.045858540913756,4.06349341574674
+style,elo-regression,duels_won,elo,,-0.014348364960194258,74.24943946539038,3.9276648812963204
+style,elo-regression,fouls,elo,,-0.004079256978892852,16.993759244910343,0.9941766883388133
+style,elo-regression,yellow_cards,elo,,-0.0011479844900560178,3.515147891923305,0.3342664560271233
+style,pca axis 1,axis1,possession,0.3871141924736829,,,
+style,pca axis 1,axis1,passes,0.37654550830027655,,,
+style,pca axis 1,axis1,pass_accuracy,0.40028118328654927,,,
+style,pca axis 1,axis1,shots,0.368040415021004,,,
+style,pca axis 1,axis1,shots_inside_box,0.37206871689872517,,,
+style,pca axis 1,axis1,shots_outside_box,0.15110366285767363,,,
+style,pca axis 1,axis1,big_chances,0.27858113587050387,,,
+style,pca axis 1,axis1,tackles,0.07597257899241494,,,
+style,pca axis 1,axis1,interceptions,-0.21396196453740138,,,
+style,pca axis 1,axis1,clearances,-0.2600949281432361,,,
+style,pca axis 1,axis1,duels_won,-0.19141246472298967,,,
+style,pca axis 1,axis1,fouls,0.06367879426178094,,,
+style,pca axis 1,axis1,yellow_cards,0.11793119151603391,,,
+style,pca axis 2,axis2,possession,0.21470132154558572,,,
+style,pca axis 2,axis2,passes,0.17706420118289917,,,
+style,pca axis 2,axis2,pass_accuracy,-0.10385756376108361,,,
+style,pca axis 2,axis2,shots,0.2517180877674534,,,
+style,pca axis 2,axis2,shots_inside_box,-0.03949643312503939,,,
+style,pca axis 2,axis2,shots_outside_box,0.4790329113811,,,
+style,pca axis 2,axis2,big_chances,-0.26835179531737907,,,
+style,pca axis 2,axis2,tackles,0.2508219220960952,,,
+style,pca axis 2,axis2,interceptions,0.48322022755547234,,,
+style,pca axis 2,axis2,clearances,0.05020637714765281,,,
+style,pca axis 2,axis2,duels_won,0.45047005321885114,,,
+style,pca axis 2,axis2,fouls,0.18292331438035894,,,
+style,pca axis 2,axis2,yellow_cards,-0.10019842533947806,,,
+style,pca axis 3,axis3,possession,-0.20579845067299224,,,
+style,pca axis 3,axis3,passes,-0.3032397176288705,,,
+style,pca axis 3,axis3,pass_accuracy,-0.09101389137341978,,,
+style,pca axis 3,axis3,shots,0.10545238542945604,,,
+style,pca axis 3,axis3,shots_inside_box,0.20079864186352347,,,
+style,pca axis 3,axis3,shots_outside_box,-0.07608809985864037,,,
+style,pca axis 3,axis3,big_chances,0.2611947998294787,,,
+style,pca axis 3,axis3,tackles,0.4221496427992032,,,
+style,pca axis 3,axis3,interceptions,-0.07241974406076924,,,
+style,pca axis 3,axis3,clearances,0.22196972882988003,,,
+style,pca axis 3,axis3,duels_won,0.12653987538489214,,,
+style,pca axis 3,axis3,fouls,0.47962021644831937,,,
+style,pca axis 3,axis3,yellow_cards,0.5031732579484701,,,

@@ -1,0 +1,767 @@
+{
+  "trained_at": "2026-12-04T17:05:39+07:00",
+  "features_sha256": "0ef62c1c4770a0b4124c10f3af93951e7f9a9e9df690f439d6956d0e5252634e",
+  "readiness_created_at": "2026-12-04T16:52:08+07:00",
+  "readiness_verdict": "PASS_WITH_WARNINGS",
+  "registry_sha256": "bd3f2aa5d14af1f026ce4cb7acc9ab23f535e1fc6d215f50ee79366e75bb78af",
+  "registry_decisions_sha256": "02fde6c57bbe443bb0cbd197b425eb4901ef1ec4851aaa05c88af405c5d19bb3",
+  "splits": {
+    "schema_version": 1,
+    "season_key": "năm bắt đầu mùa (2021 = mùa 2021/22)",
+    "train": [
+      2000,
+      2021
+    ],
+    "dev": [
+      2022,
+      2023
+    ],
+    "test_from": 2024,
+    "influence_eval_from": 2015,
+    "note": "EDA và Training cùng đọc file này. EDA chỉ chọn đặc trưng trên train + dev; test chỉ dùng để báo tỉ lệ thiếu và PSI."
+  },
+  "module_status": {
+    "strength": "READY_WITH_CONDITIONS",
+    "style": "READY_WITH_CONDITIONS",
+    "schedule": "READY",
+    "match": "READY",
+    "lineup": "READY",
+    "track": "READY_WITH_CONDITIONS"
+  },
+  "modules": {
+    "strength": {
+      "features": {
+        "inputs": [
+          "ppg",
+          "elo",
+          "fm_xgd_pg",
+          "sot_diff_pg",
+          "bc_diff_pg",
+          "gd_pg"
+        ],
+        "allowed_by_gate": [
+          "ppg",
+          "elo",
+          "fm_xgd_pg",
+          "sot_diff_pg",
+          "bc_diff_pg",
+          "gd_pg"
+        ]
+      },
+      "hyperparameters": {
+        "alpha": 1.0,
+        "cutoffs": [
+          10,
+          19
+        ],
+        "selection_trials": 96
+      },
+      "notes": [
+        "dev: 80 dòng chung cho mọi tổ hợp",
+        "train production: 236 dòng đến 2025/26"
+      ]
+    },
+    "style": {
+      "features": {
+        "statistics": [
+          "possession",
+          "passes",
+          "pass_accuracy",
+          "shots",
+          "shots_inside_box",
+          "shots_outside_box",
+          "big_chances",
+          "tackles",
+          "interceptions",
+          "clearances",
+          "duels_won",
+          "fouls",
+          "yellow_cards"
+        ],
+        "usable_axes": [
+          1
+        ]
+      },
+      "hyperparameters": {
+        "n_axes": 3,
+        "k_neighbours": 3,
+        "axis_stability_gate": [
+          0.886,
+          0.505
+        ]
+      },
+      "notes": [
+        "trục dùng được (độ ổn định ≥ 0.7): [1]",
+        "elo-regression: coef_raw_unit = hệ số Elo, feature_mean = hệ số chặn, feature_scale = độ lệch chuẩn phần dư"
+      ]
+    },
+    "schedule": {
+      "features": {
+        "inputs": [
+          "own_elo",
+          "difficulty"
+        ],
+        "from_gate": [
+          "home_elo",
+          "away_elo",
+          "status"
+        ]
+      },
+      "hyperparameters": {
+        "horizon": 5,
+        "home_adv_elo": 65
+      },
+      "notes": []
+    },
+    "match": {
+      "features": {
+        "main": {
+          "hda": [
+            "elo_diff",
+            "diff_goals_against5"
+          ],
+          "goals": [
+            "elo_diff",
+            "home_goals_for5",
+            "home_goals_against5",
+            "home_home_points5",
+            "home_home_goals_for5",
+            "home_home_goals_against5",
+            "away_goals_for5",
+            "away_goals_against5",
+            "away_away_goals_for5",
+            "away_away_goals_against5",
+            "home_elo",
+            "diff_points5",
+            "h2h_matches"
+          ]
+        },
+        "fallback": {
+          "hda": [
+            "elo_diff",
+            "diff_points5",
+            "diff_goals_for5",
+            "diff_goals_against5"
+          ],
+          "goals": [
+            "elo_diff",
+            "home_goals_for5",
+            "home_goals_against5",
+            "away_goals_for5",
+            "away_goals_against5"
+          ]
+        },
+        "own_model": {
+          "goals": [],
+          "train_from": 2013,
+          "weight_main": 1.0
+        },
+        "dropped_by_gate": {
+          "hda:home_elo": "conditional cho hda",
+          "hda:away_elo": "conditional cho hda",
+          "hda:home_position": "conditional cho hda",
+          "hda:away_position": "conditional cho hda",
+          "hda:home_goals_for5": "approved cho hda",
+          "hda:home_goals_against5": "approved cho hda",
+          "hda:home_shots_on_target5": "conditional cho hda",
+          "hda:home_home_points5": "approved cho hda",
+          "hda:home_home_goals_for5": "approved cho hda",
+          "hda:home_home_goals_against5": "approved cho hda",
+          "hda:home_goals_for_pg": "conditional cho hda",
+          "hda:away_goals_for5": "approved cho hda",
+          "hda:away_goals_against5": "approved cho hda",
+          "hda:away_shots_on_target5": "conditional cho hda",
+          "hda:away_away_points5": "conditional cho hda",
+          "hda:away_away_goals_for5": "approved cho hda",
+          "hda:away_away_goals_against5": "approved cho hda",
+          "hda:away_goals_for_pg": "conditional cho hda",
+          "hda:h2h_matches": "conditional cho hda",
+          "hda:h2h_home_points": "conditional cho hda",
+          "hda:diff_shots_on_target5": "conditional cho hda",
+          "hda:diff_xg5": "conditional cần mô hình riêng: train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+          "hda:diff_xga5": "conditional cần mô hình riêng: train_from>=2014/15; xg_n5>=3; source_fresh(understat)",
+          "hda:diff_possession5": "conditional cho hda",
+          "hda:diff_big_chances5": "conditional cho hda",
+          "hda:diff_big_chances_against5": "conditional cho hda",
+          "goals:home_shots_on_target5": "conditional cần mô hình riêng: sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.5181 > 0.25: giải thích độ trôi",
+          "goals:home_opp_elo5": "conditional cho goals",
+          "goals:away_shots_on_target5": "conditional cần mô hình riêng: sàng lọc tự động (chưa đăng ký trước): chỉ dùng nếu cải thiện trên dev; train_from>=2013/14; psi_train_current=0.4344 > 0.25: giải thích độ trôi",
+          "goals:away_opp_elo5": "conditional cho goals",
+          "goals:diff_shots_on_target5": "conditional cần mô hình riêng: train_from>=2013/14; psi_train_current=0.2711 > 0.25: giải thích độ trôi",
+          "goals:diff_xg5": "conditional cho goals",
+          "goals:diff_xga5": "conditional cho goals",
+          "goals:diff_ppg": "conditional cho goals",
+          "goals:diff_perf_vs_elo5": "conditional cho goals",
+          "goals:diff_possession5": "conditional cần mô hình riêng: CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2011/12; fm_n5>=3",
+          "goals:diff_big_chances5": "conditional cần mô hình riêng: CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3",
+          "goals:diff_big_chances_against5": "conditional cần mô hình riêng: CI chứa 0: chỉ dùng nếu cải thiện log loss trên dev; train_from>=2016/17; fm_n5>=3"
+        }
+      },
+      "hyperparameters": {
+        "main": {
+          "C": 0.1,
+          "alpha": 0.01,
+          "rho": -0.03813335887854604,
+          "dev_log_loss": 0.9521556290009823
+        },
+        "fallback": {
+          "C": 0.01,
+          "alpha": 0.01,
+          "rho": -0.037773424458570376
+        },
+        "probability_source": "poisson",
+        "rolling_seasons": [
+          2016,
+          2023
+        ],
+        "own_model_blend": [
+          {
+            "weight_main": 1.0,
+            "rolling_log_loss": 0.9604726846262412,
+            "diff_vs_main": 0.0,
+            "ci_low": 0.0,
+            "ci_high": 0.0
+          },
+          {
+            "weight_main": 0.75,
+            "rolling_log_loss": 0.9592235163914724,
+            "diff_vs_main": -0.001249168234768965,
+            "ci_low": -0.0020754970009184306,
+            "ci_high": -0.0003892157765884506
+          },
+          {
+            "weight_main": 0.5,
+            "rolling_log_loss": 0.9586032669631612,
+            "diff_vs_main": -0.001869417663080048,
+            "ci_low": -0.003500237433685768,
+            "ci_high": -0.00017036190474979657
+          },
+          {
+            "weight_main": 0.25,
+            "rolling_log_loss": 0.9585967854917825,
+            "diff_vs_main": -0.0018758991344588237,
+            "ci_low": -0.004307277810751386,
+            "ci_high": 0.000640086818582132
+          },
+          {
+            "weight_main": 0.0,
+            "rolling_log_loss": 0.9592002625514586,
+            "diff_vs_main": -0.0012724220747826881,
+            "ci_low": -0.004529385911369348,
+            "ci_high": 0.0020801585885812826
+          }
+        ],
+        "own_model_weight_main": 1.0,
+        "draw_margin": 0.1,
+        "rolling_log_loss_by_source": {
+          "logistic": 0.962362874633263,
+          "poisson": 0.9604726846262412,
+          "avg": 0.9608743914268051
+        },
+        "selective_threshold": 0.5,
+        "precision_target": 0.85,
+        "strong_threshold": 0.65,
+        "strong_target": 0.9,
+        "greedy": {
+          "goals": [
+            {
+              "feature": "home_elo",
+              "dev_loss_with": 2.9502255870698693,
+              "dev_loss_before": 2.951278474705787,
+              "kept": true
+            },
+            {
+              "feature": "away_elo",
+              "dev_loss_with": 2.950613381948574,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "home_position",
+              "dev_loss_with": 2.9516868022172926,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "away_position",
+              "dev_loss_with": 2.9505177828504374,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "home_goals_for_pg",
+              "dev_loss_with": 2.950517839361942,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "away_away_points5",
+              "dev_loss_with": 2.951231082701229,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "away_goals_for_pg",
+              "dev_loss_with": 2.9509474681099213,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "h2h_matches",
+              "dev_loss_with": 2.9507696649395836,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "h2h_home_points",
+              "dev_loss_with": 2.951101590289219,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 2.9507121704440116,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "diff_points5",
+              "dev_loss_with": 2.9504614051259237,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 2.95134340875166,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_against5",
+              "dev_loss_with": 2.951387083408136,
+              "dev_loss_before": 2.951278474705787,
+              "kept": false
+            },
+            {
+              "feature": "away_elo",
+              "dev_loss_with": 2.9502037192173893,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "home_position",
+              "dev_loss_with": 2.9504182978575235,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "away_position",
+              "dev_loss_with": 2.949939905027141,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "home_goals_for_pg",
+              "dev_loss_with": 2.949925557081415,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "away_away_points5",
+              "dev_loss_with": 2.9501447797514455,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "away_goals_for_pg",
+              "dev_loss_with": 2.949977607099418,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "h2h_matches",
+              "dev_loss_with": 2.9495611811823546,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "h2h_home_points",
+              "dev_loss_with": 2.9499768476461368,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 2.9495807286794262,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "diff_points5",
+              "dev_loss_with": 2.9494855537297373,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": true
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 2.9502873458633547,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_against5",
+              "dev_loss_with": 2.950323864577925,
+              "dev_loss_before": 2.9502255870698693,
+              "kept": false
+            },
+            {
+              "feature": "away_elo",
+              "dev_loss_with": 2.949484725058459,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "home_position",
+              "dev_loss_with": 2.9496859410632474,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "away_position",
+              "dev_loss_with": 2.949370511848914,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "home_goals_for_pg",
+              "dev_loss_with": 2.949207490815614,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "away_away_points5",
+              "dev_loss_with": 2.9494555404749643,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "away_goals_for_pg",
+              "dev_loss_with": 2.949355796740919,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "h2h_matches",
+              "dev_loss_with": 2.9488902207132295,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": true
+            },
+            {
+              "feature": "h2h_home_points",
+              "dev_loss_with": 2.9492016151857805,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 2.9488998889898217,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 2.9496396065880948,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_against5",
+              "dev_loss_with": 2.9495471090383143,
+              "dev_loss_before": 2.9494855537297373,
+              "kept": false
+            },
+            {
+              "feature": "away_elo",
+              "dev_loss_with": 2.9490112264147816,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "home_position",
+              "dev_loss_with": 2.94903758515236,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "away_position",
+              "dev_loss_with": 2.9488897819202555,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "home_goals_for_pg",
+              "dev_loss_with": 2.948579702284029,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "away_away_points5",
+              "dev_loss_with": 2.948862189975514,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "away_goals_for_pg",
+              "dev_loss_with": 2.9486644280923873,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "h2h_home_points",
+              "dev_loss_with": 2.948678050193612,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 2.9484137669880863,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 2.9490384164365824,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_against5",
+              "dev_loss_with": 2.9489545449929633,
+              "dev_loss_before": 2.9488902207132295,
+              "kept": false
+            }
+          ],
+          "hda": [
+            {
+              "feature": "home_opp_elo5",
+              "dev_loss_with": 0.9529917038723598,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "away_opp_elo5",
+              "dev_loss_with": 0.9525512400543502,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 0.9541901188221614,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "diff_points5",
+              "dev_loss_with": 0.9531445677130009,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 0.9532159571529232,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_against5",
+              "dev_loss_with": 0.9521911315411937,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": true
+            },
+            {
+              "feature": "diff_ppg",
+              "dev_loss_with": 0.9536487722755662,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "diff_perf_vs_elo5",
+              "dev_loss_with": 0.9533424545721717,
+              "dev_loss_before": 0.9527847563763209,
+              "kept": false
+            },
+            {
+              "feature": "home_opp_elo5",
+              "dev_loss_with": 0.9524256279542603,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "away_opp_elo5",
+              "dev_loss_with": 0.9520792945138523,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "league_home_adv380",
+              "dev_loss_with": 0.9536427874016336,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "diff_points5",
+              "dev_loss_with": 0.9532871798154062,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "diff_goals_for5",
+              "dev_loss_with": 0.9525930877274746,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "diff_ppg",
+              "dev_loss_with": 0.9532638980394811,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            },
+            {
+              "feature": "diff_perf_vs_elo5",
+              "dev_loss_with": 0.9532494677489545,
+              "dev_loss_before": 0.9521911315411937,
+              "kept": false
+            }
+          ]
+        }
+      },
+      "notes": [
+        "nguồn xác suất H/D/A chọn bằng rolling-origin 2016-2023: poisson",
+        "ngưỡng kết luận 'không thua' (chọn trên rolling dev, đúng ≥ 85%): 0.5"
+      ]
+    },
+    "season": {
+      "features": {
+        "inputs": "lam_h, lam_a của mô hình số bàn 4a cho mọi trận còn lại",
+        "from_module": "match"
+      },
+      "hyperparameters": {
+        "sigma": 0.1,
+        "sigma_grid": [
+          0.0,
+          0.05,
+          0.1,
+          0.15,
+          0.2
+        ],
+        "rps_dev_by_sigma": {
+          "0.0": 0.073268254625,
+          "0.05": 0.0729608902368421,
+          "0.1": 0.07281144966447368,
+          "0.15": 0.0733036726513158,
+          "0.2": 0.07487098105263158
+        },
+        "n_sims": 20000,
+        "cut_rounds": [
+          0,
+          10,
+          19,
+          29
+        ]
+      },
+      "notes": [
+        "sigma chọn bằng backtest 2016-2023: 0.1"
+      ]
+    },
+    "lineup": {
+      "features": {
+        "inputs": [
+          "prev_start",
+          "start_rate3",
+          "start_rate5",
+          "start_rate_season",
+          "min90_rate5",
+          "n_prev",
+          "days_since_played",
+          "prev_season_start_rate",
+          "was_home",
+          "pos_GK",
+          "pos_DEF",
+          "pos_MID",
+          "pos_FWD"
+        ],
+        "target": "starts",
+        "data_columns_from_gate": [
+          "element",
+          "team",
+          "kickoff_time",
+          "fixture",
+          "starts",
+          "minutes"
+        ]
+      },
+      "hyperparameters": {
+        "C": 10.0,
+        "dev_log_loss_by_C": {
+          "0.01": 0.2811711915370134,
+          "0.1": 0.27828720648553634,
+          "1.0": 0.27788283785226214,
+          "10.0": 0.27784229500063595
+        },
+        "sure_threshold": 0.85,
+        "sure_precision_target": 0.9,
+        "doubtful_factor": 0.7950589663296271
+      },
+      "notes": []
+    },
+    "tactics": {
+      "features": {
+        "ovr_inputs": [
+          "total_points per 90",
+          "bps per 90"
+        ],
+        "formations": {
+          "4-3-3": "tấn công",
+          "3-4-3": "tấn công",
+          "4-4-2": "cân bằng",
+          "3-5-2": "cân bằng",
+          "4-2-3-1": "cân bằng",
+          "5-3-2": "phòng ngự",
+          "5-4-1": "phòng ngự"
+        }
+      },
+      "hyperparameters": {
+        "prior_matches": 3,
+        "prev_season_weight": 0.5,
+        "elo_gap": 75,
+        "change_margin": 1.0,
+        "policy": {
+          "mạnh hơn": {
+            "prefer": [
+              "phòng ngự",
+              "cân bằng"
+            ],
+            "basis": "quy tắc chuyên môn; dữ liệu 13 mùa cùng chiều (tốt nhất cân bằng -0.004, kém nhất tấn công -0.081 điểm/trận so với kỳ vọng Elo) nhưng chưa đủ chắc",
+            "stance": "nên đá phòng ngự / cân bằng"
+          },
+          "ngang tầm": {
+            "prefer": [
+              "cân bằng"
+            ],
+            "basis": "quy tắc chuyên môn; dữ liệu 13 mùa cùng chiều (tốt nhất cân bằng +0.017, kém nhất phòng ngự -0.084 điểm/trận so với kỳ vọng Elo) nhưng chưa đủ chắc",
+            "stance": "nên đá cân bằng"
+          },
+          "yếu hơn": {
+            "prefer": [
+              "tấn công"
+            ],
+            "basis": "quy tắc chuyên môn; dữ liệu 13 mùa cùng chiều (tốt nhất tấn công +0.068, kém nhất cân bằng +0.009 điểm/trận so với kỳ vọng Elo) nhưng chưa đủ chắc",
+            "stance": "nên đá tấn công"
+          }
+        }
+      },
+      "notes": []
+    }
+  },
+  "skipped": {}
+}

@@ -20,7 +20,8 @@ READY = DATA_DIR / "readiness"
 CONFIG = PROJECT / "config"
 MODELS = Path(os.environ.get("EPL_MODELS_DIR", HERE / "models"))
 OUTPUTS = Path(os.environ.get("EPL_OUTPUTS_DIR", HERE / "outputs"))
-PEOPLE = {"TV1": "Thu thập (crawler)", "TV2": "Tích hợp & làm sạch", "TV4": "EDA", "TV7": "Training / dự đoán"}
+PEOPLE = {"TV1": "Thu thập dữ liệu (crawler)", "TV2": "Tích hợp & làm sạch", "TV4": "EDA & cổng readiness",
+          "TV6": "Web / dashboard", "TV7": "Huấn luyện mô hình"}
 
 if hasattr(sys.stdout, "reconfigure"):              # Windows console (cp1252) cannot print Vietnamese text
     sys.stdout.reconfigure(errors="replace")
@@ -50,6 +51,15 @@ class Gate:
         self.scope = dict(zip(use.feature, use.target_scope))
         self.condition = dict(zip(use.feature, use.condition.fillna("")))
         self.source = dict(zip(registry.feature, registry.source.fillna("")))
+        self.modules = report.get("modules", {})
+
+    def module_status(self, module: str) -> str:
+        """READY / READY_WITH_CONDITIONS / NOT_READY for a system module (strength, style, schedule, match, lineup, track)."""
+        return self.modules.get(module, {}).get("status", "NOT_READY")
+
+    def module_features(self, module: str):
+        """Attributes the gate approved for a module (list, or {target: list} for 'match')."""
+        return self.modules.get(module, {}).get("features", [])
 
     def allowed(self, feature: str, target: str) -> bool:
         return self.status.get(feature) in ("approved", "conditional") and \
@@ -89,7 +99,7 @@ def load(stage: str = "train") -> Gate:
     rep_file = READY / "readiness_report.json"
     if not rep_file.exists():
         raise GateClosed(f"Chưa có {rep_file}.\n  Người sửa: TV4 (EDA) - chạy "
-                         f"EDA/reports/eda_matches_features/readiness.py (hoặc python run_all.py).")
+                         f"Readiness/readiness.py (hoặc python run_all.py).")
     rep = json.loads(rep_file.read_text(encoding="utf-8"))
     features_csv = DATA_DIR / "features.csv"
     if sha256(features_csv) != rep["inputs"]["features_sha256"]:
@@ -119,6 +129,9 @@ def load(stage: str = "train") -> Gate:
                          "  Người sửa: TV4 + TV7 thống nhất lại splits.json rồi chạy lại readiness.py.")
     mine = _issues_for(issues, "TV7")
     print(f"[gate] readiness {rep['verdict']} ({rep['created_at']}), features.csv {rep['inputs']['features_sha256'][:12]}… OK")
+    mods = rep.get("modules", {})
+    if mods:
+        print("[gate] mô-đun: " + " · ".join(f"{m.get('name', k)}: {m['status']}" for k, m in mods.items()))
     for r in mine.itertuples():
         if r.severity != "INFO":
             who = "bạn sửa" if r.owner == "TV7" else f"{r.owner} sửa"

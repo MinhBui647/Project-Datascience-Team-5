@@ -1,0 +1,59 @@
+{
+  "run_name": "system_20261204_1705",
+  "trained_at": "2026-12-04T17:05:39+07:00",
+  "features_csv": "D:\\Desktop\\HUST REFERENCES\\2026.1\\KHDL\\Project\\data\\clean\\features.csv",
+  "features_sha256": "0ef62c1c4770a0b4124c10f3af93951e7f9a9e9df690f439d6956d0e5252634e",
+  "train_seasons": "2000/01 → 2021/22",
+  "dev_seasons": "2022/23 → 2023/24",
+  "test_from": "2024/25",
+  "readiness_verdict": "PASS_WITH_WARNINGS",
+  "modules_trained": [
+    "strength",
+    "style",
+    "schedule",
+    "match",
+    "season",
+    "lineup",
+    "tactics"
+  ],
+  "modules_skipped": {},
+  "seconds": 396.6,
+  "headline_test": {
+    "strength": {
+      "r2": 0.4971651367368395,
+      "mae": 0.26693108231215995,
+      "direction_accuracy": 0.6805555555555556
+    },
+    "style": {
+      "mean_persistence": 0.4604691246130595,
+      "identify_hit1": 0.17647058823529413,
+      "identify_hit3": 0.4117647058823529
+    },
+    "schedule": {
+      "r2": 0.23401228624094472,
+      "mae": 2.5052488329868976,
+      "partial_corr_difficulty_points": -0.20189115005314134
+    },
+    "match": {
+      "log_loss": 1.0081896080826398,
+      "accuracy": 0.4983127109111361,
+      "rps": 0.20582783799120113
+    },
+    "season": {
+      "rps": 0.08276145292105264,
+      "points_mae": 6.83625,
+      "naive_points_mae": 8.220036808976463,
+      "coverage_p10_p90": 0.76875
+    },
+    "lineup": {
+      "xi_correct_of_11": 8.807649043869516,
+      "baseline_prev_xi_correct_of_11": 8.512935883014624,
+      "auc": 0.9359404358811295
+    },
+    "tactics": {
+      "r2_gd_elo_only": 0.13232976353336956,
+      "r2_gd_elo_plus_ovr": 0.13852843867366949,
+      "partial_corr_ovr_gd_given_elo": 0.07620254617573557
+    }
+  }
+}

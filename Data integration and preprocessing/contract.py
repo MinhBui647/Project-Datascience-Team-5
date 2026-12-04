@@ -21,6 +21,8 @@ from integrate import HERE, OUT_DIR
 
 CONTRACT_FILE = HERE.parent / "config" / "data_contract.json"
 SPEC_FILE = OUT_DIR / "feature_spec.csv"
+PLAYERS_FILE = OUT_DIR / "player_matches.csv"
+AVAIL_FILE = OUT_DIR / "player_availability.csv"
 FRESHNESS_FILE = OUT_DIR / "source_freshness.json"
 MANIFEST_FILE = OUT_DIR / "source_manifest.json"
 
@@ -30,11 +32,11 @@ MODEL_INPUT_TIMINGS = {"pre_match", "late"}
 
 # source -> (description, function(matches) -> boolean Series "this played match has data from the source")
 SOURCES = {
-    "football_data": ("kết quả, cú sút, kèo (football-data.co.uk)",
+    "football_data": ("kết quả, cú sút (football-data.co.uk)",
                       lambda m: m.result.notna() & ~m.provisional.astype(str).str.lower().eq("true")),
     "understat": ("xG (Understat)", lambda m: m.home_xg.notna()),
     "fotmob": ("thống kê trận (FotMob)", lambda m: m.home_possession.notna()),
-    "odds": ("kèo trung bình thị trường (football-data)",
+    "odds": ("mốc tham chiếu bên ngoài: xác suất công bố trước trận (football-data)",
              lambda m: m[[c for c in m.columns if c.endswith("_odds")]].notna().any(axis=1)),
 }
 
@@ -102,15 +104,21 @@ def build_spec(m, f, schema_version):
     feat_spec = {**{c: (v[0], v[1], v[3]) for c, v in match_spec.items()}, **dd.expand(dd.FEATURE_COLUMNS)}
     feature_cols = set(dd.expand(dd.FEATURE_COLUMNS))
     rows, missing = [], []
-    for file, df, spec in [("matches.csv", m, match_spec), ("features.csv", f, feat_spec)]:
-        played = df[df.status == "played"]
-        for col in df.columns:
+    files = [("matches.csv", m, match_spec), ("features.csv", f, feat_spec)]
+    if PLAYERS_FILE.exists():   # module 4b (stage 5b): its columns are described and versioned like the others
+        files.append(("player_matches.csv", pd.read_csv(PLAYERS_FILE, low_memory=False).assign(status="played"),
+                      dd.PLAYER_COLUMNS))
+    if AVAIL_FILE.exists():
+        files.append(("player_availability.csv", pd.read_csv(AVAIL_FILE, low_memory=False), dd.AVAIL_COLUMNS))
+    for file, df, spec in files:
+        played = df[df.status == "played"] if df.status.eq("played").any() else df
+        for col in [c for c in df.columns if not (file == "player_matches.csv" and c == "status")]:
             if col not in spec:
                 missing.append(f"{file}:{col}")
                 continue
             d = spec[col]
-            timing = TIMING.get(d[3] if file == "matches.csv" else d[2], "unknown")
-            source = d[2] if file == "matches.csv" else ""
+            timing = TIMING.get(d[3] if file != "features.csv" else d[2], "unknown")
+            source = d[2] if file != "features.csv" else ""
             group = ""
             if file == "features.csv" and col in feature_cols:
                 group, source = group_of(col)
@@ -140,7 +148,7 @@ def check_schema_change(spec, schema_version):
     return None
 
 
-def build_freshness(m, max_lag):
+def build_freshness(m, max_lag, disabled=None):
     played = m[m.status == "played"].copy()
     played["d"] = pd.to_datetime(played.date)
     latest = played.d.max()
@@ -159,6 +167,8 @@ def build_freshness(m, max_lag):
             "stale": lag is None or lag > max_lag,
             "current_season_coverage": round(float(has(current).mean()), 4) if len(current) else None,
         }
+        if name in (disabled or {}):            # switched off on purpose: stays stale so serving avoids it
+            out["sources"][name].update(stale=True, disabled=True, note=disabled[name])
     up = m[m.status == "upcoming"]
     out["upcoming_matches"] = len(up)
     return out
@@ -201,14 +211,15 @@ def main():
         return False
     spec.to_csv(SPEC_FILE, index=False, encoding="utf-8")
 
-    fresh = build_freshness(m, int(contract.get("freshness_max_lag_days", 7)))
+    fresh = build_freshness(m, int(contract.get("freshness_max_lag_days", 7)), contract.get("disabled_sources", {}))
     FRESHNESS_FILE.write_text(json.dumps(fresh, ensure_ascii=False, indent=2), encoding="utf-8")
 
     for name in ["qa_report.json", "features_report.json"]:
         add_key(OUT_DIR / name, "schema_version", version)
 
     published = ["matches.csv", "features.csv", "feature_spec.csv", "source_freshness.json",
-                 "qa_report.json", "features_report.json", "cleaning_log.csv"]
+                 "qa_report.json", "features_report.json", "cleaning_log.csv",
+                 "player_matches.csv", "player_matches_report.json", "player_availability.csv"]
     outputs = {"generated_at": datetime.now(timezone.utc).isoformat(timespec="seconds"),
                "schema_version": version, "contract_sha256": sha256_file(CONTRACT_FILE),
                "files": {n: file_entry(OUT_DIR / n) for n in published if (OUT_DIR / n).exists()}}
@@ -219,7 +230,7 @@ def main():
     n_inputs = int(spec[spec.file == "features.csv"].model_input_allowed.sum())
     print(f"feature_spec.csv    : {len(spec)} columns ({n_inputs} allowed as model inputs), schema v{version}")
     for name, s in fresh["sources"].items():
-        flag = "STALE" if s["stale"] else "ok"
+        flag = "DISABLED" if s.get("disabled") else ("STALE" if s["stale"] else "ok")
         print(f"freshness {name:13s}: {s['last_match_with_data']} (lag {s['lag_days']} days) {flag}")
     print(f"manifest outputs    : {len(outputs['files'])} files, features.csv sha256 "
           f"{outputs['files']['features.csv']['sha256'][:12]}...")

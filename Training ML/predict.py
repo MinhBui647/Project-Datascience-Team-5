@@ -68,7 +68,7 @@ def main() -> int:
     if up.empty:
         pd.DataFrame(columns=COLUMNS).to_csv(rg.OUTPUTS / "predictions.csv", index=False)
         print("[serve] features.csv không có trận sắp đá -> predictions.csv rỗng.\n"
-              "        Người sửa: TV2 - vòng tới chỉ được thêm khi còn <= NEXT_ROUND_WINDOW trước giờ đá (DR-009).")
+              "        Người sửa: TV2 - kiểm tra cửa sổ 5 vòng (UPCOMING_ROUNDS) trong update_current_season.py.")
         return 0
 
     main_feats = set(mf["models"]["main"]["hda"]) | set(mf["models"]["main"]["goals"])

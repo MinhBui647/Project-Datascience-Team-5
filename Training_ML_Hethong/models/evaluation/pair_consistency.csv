@@ -1,0 +1,52 @@
+match_id,home_team,away_team,max_abs_prob_diff,same_variant,same_conclusion,same_score
+EPL_2026_2027_TOT_FUL,Tottenham,Fulham,0.0,True,True,True
+EPL_2026_2027_CHE_LIV,Chelsea,Liverpool,0.0,True,True,True
+EPL_2026_2027_AVL_CRY,Aston Villa,Crystal Palace,0.0,True,True,True
+EPL_2026_2027_BOU_HUL,Bournemouth,Hull,0.0,True,True,True
+EPL_2026_2027_LEE_IPS,Leeds,Ipswich,0.0,True,True,True
+EPL_2026_2027_MUN_COV,Manchester United,Coventry,0.0,True,True,True
+EPL_2026_2027_NFO_BHA,Nottingham Forest,Brighton,0.0,True,True,True
+EPL_2026_2027_BRE_MCI,Brentford,Manchester City,0.0,True,True,True
+EPL_2026_2027_EVE_FUL,Everton,Fulham,0.0,True,True,True
+EPL_2026_2027_NEW_SUN,Newcastle,Sunderland,0.0,True,True,True
+EPL_2026_2027_TOT_ARS,Tottenham,Arsenal,0.0,True,True,True
+EPL_2026_2027_FUL_BRE,Fulham,Brentford,0.0,True,True,True
+EPL_2026_2027_IPS_NEW,Ipswich,Newcastle,0.0,True,True,True
+EPL_2026_2027_LIV_LEE,Liverpool,Leeds,0.0,True,True,True
+EPL_2026_2027_MCI_CHE,Manchester City,Chelsea,0.0,True,True,True
+EPL_2026_2027_ARS_BOU,Arsenal,Bournemouth,0.0,True,True,True
+EPL_2026_2027_BHA_EVE,Brighton,Everton,0.0,True,True,True
+EPL_2026_2027_SUN_NFO,Sunderland,Nottingham Forest,0.0,True,True,True
+EPL_2026_2027_COV_AVL,Coventry,Aston Villa,0.0,True,True,True
+EPL_2026_2027_CRY_MUN,Crystal Palace,Manchester United,0.0,True,True,True
+EPL_2026_2027_HUL_TOT,Hull,Tottenham,0.0,True,True,True
+EPL_2026_2027_BRE_NEW,Brentford,Newcastle,0.0,True,True,True
+EPL_2026_2027_BOU_COV,Bournemouth,Coventry,0.0,True,True,True
+EPL_2026_2027_LEE_FUL,Leeds,Fulham,0.0,True,True,True
+EPL_2026_2027_MCI_HUL,Manchester City,Hull,0.0,True,True,True
+EPL_2026_2027_LIV_TOT,Liverpool,Tottenham,0.0,True,True,True
+EPL_2026_2027_BHA_IPS,Brighton,Ipswich,0.0,True,True,True
+EPL_2026_2027_NFO_EVE,Nottingham Forest,Everton,0.0,True,True,True
+EPL_2026_2027_SUN_CRY,Sunderland,Crystal Palace,0.0,True,True,True
+EPL_2026_2027_ARS_MUN,Arsenal,Manchester United,0.0,True,True,True
+EPL_2026_2027_CHE_AVL,Chelsea,Aston Villa,0.0,True,True,True
+EPL_2026_2027_AVL_LEE,Aston Villa,Leeds,0.0,True,True,True
+EPL_2026_2027_EVE_SUN,Everton,Sunderland,0.0,True,True,True
+EPL_2026_2027_FUL_BHA,Fulham,Brighton,0.0,True,True,True
+EPL_2026_2027_IPS_BRE,Ipswich,Brentford,0.0,True,True,True
+EPL_2026_2027_TOT_BOU,Tottenham,Bournemouth,0.0,True,True,True
+EPL_2026_2027_HUL_LIV,Hull,Liverpool,0.0,True,True,True
+EPL_2026_2027_NEW_MCI,Newcastle,Manchester City,0.0,True,True,True
+EPL_2026_2027_COV_CHE,Coventry,Chelsea,0.0,True,True,True
+EPL_2026_2027_MUN_NFO,Manchester United,Nottingham Forest,0.0,True,True,True
+EPL_2026_2027_CRY_ARS,Crystal Palace,Arsenal,0.0,True,True,True
+EPL_2026_2027_HUL_LEE,Hull,Leeds,0.0,True,True,True
+EPL_2026_2027_TOT_BHA,Tottenham,Brighton,0.0,True,True,True
+EPL_2026_2027_EVE_MCI,Everton,Manchester City,0.0,True,True,True
+EPL_2026_2027_COV_BRE,Coventry,Brentford,0.0,True,True,True
+EPL_2026_2027_CRY_BOU,Crystal Palace,Bournemouth,0.0,True,True,True
+EPL_2026_2027_FUL_ARS,Fulham,Arsenal,0.0,True,True,True
+EPL_2026_2027_MUN_SUN,Manchester United,Sunderland,0.0,True,True,True
+EPL_2026_2027_NEW_NFO,Newcastle,Nottingham Forest,0.0,True,True,True
+EPL_2026_2027_AVL_LIV,Aston Villa,Liverpool,0.0,True,True,True
+EPL_2026_2027_IPS_CHE,Ipswich,Chelsea,0.0,True,True,True

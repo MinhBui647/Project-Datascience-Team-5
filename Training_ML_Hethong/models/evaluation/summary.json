@@ -1,0 +1,28 @@
+{
+  "n_test": 889,
+  "test_from": "2024/25",
+  "ece": {
+    "H": 0.04138420369743105,
+    "D": 0.02212201890697396,
+    "A": 0.031115464157682148
+  },
+  "coherence": {
+    "mean_abs_diff_logistic_vs_poisson": {
+      "H": 0.013758611872791326,
+      "D": 0.012300052001479619,
+      "A": 0.02053216455105653
+    },
+    "likeliest_score_is_draw_share": 0.7176602924634421,
+    "likeliest_score_disagrees_with_pred_result_share": 0.6805399325084365,
+    "pred_result_draw_share": 0.03712035995500562,
+    "true_draw_share": 0.26209223847019125,
+    "draw_label_precision": 0.30303030303030304,
+    "max_p_draw": 0.2881879495216525,
+    "likeliest_score_exact_hit": 0.12373453318335208,
+    "poisson_matrix_log_loss": 1.0081896080826398,
+    "logistic_log_loss": 1.0111875413382525
+  },
+  "gap_bookmaker": 0.010712195586352578,
+  "quick": false,
+  "pairs_consistent": true
+}

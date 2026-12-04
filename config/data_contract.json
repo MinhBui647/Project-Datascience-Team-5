@@ -1,5 +1,5 @@
 {
-  "schema_version": 1,
+  "schema_version": 3,
   "ranges": {
     "home_goals": [
       0,
@@ -242,5 +242,13 @@
     "2003/04",
     "2004/05"
   ],
-  "freshness_max_lag_days": 7
+  "freshness_max_lag_days": 7,
+  "disabled_sources": {
+    "understat": "Understat ngừng trả dữ liệu từ 11/2026 (API không còn trả JSON, snapshot của crawler lùi về 12/10). Không tải nữa; xG các mùa cũ (2014/15 – 31/10/2026) vẫn giữ để huấn luyện; xG mùa hiện tại dùng FotMob (fm_xg)."
+  },
+  "measurement_changes": [
+    {"columns": ["home_shots_on_target", "away_shots_on_target"], "valid_from_season": "2013/14",
+     "legacy_suffix": "_legacy",
+     "reason": "football-data đổi định nghĩa sút trúng đích từ 2013/14: tỉ lệ sút trúng đích / cú sút 0,55 -> 0,34 trong khi tổng cú sút không đổi; FotMob (nguồn độc lập) cũng có 7,1-7,5 ở 2011/12-2012/13 rồi giảm về ~4,8. Không có số cú sút bị chặn trước 2016/17 nên không quy đổi được: giá trị cũ chuyển sang cột *_legacy, cột chính chỉ giữ định nghĩa mới (DR-008)"}
+  ]
 }

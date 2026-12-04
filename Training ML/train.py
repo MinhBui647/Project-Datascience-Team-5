@@ -206,7 +206,7 @@ def main():
         rows.append(metrics(P, test.result, name))
     odds = test[["odds_home_prob", "odds_draw_prob", "odds_away_prob"]].to_numpy(float)
     ok = np.isfinite(odds).all(1)
-    rows.append(metrics(odds[ok] / odds[ok].sum(1, keepdims=True), test.result[ok], "(tham chiếu) nhà cái"))
+    rows.append(metrics(odds[ok] / odds[ok].sum(1, keepdims=True), test.result[ok], "(tham chiếu) mốc bên ngoài"))
     board = pd.DataFrame(rows)
     print(board.round(4).to_string(index=False))
 

@@ -22,6 +22,11 @@ from scripts.raw_parser import iter_parse_events                          # noqa
 
 REPO = "Toibinguz/epl-premier-league-dataset"
 API = f"https://huggingface.co/api/datasets/{REPO}"
+# the dataset is private since 03/12/2026: same token rule as upload.py (HF_TOKEN, else access_token_hf.txt, gitignored)
+_TOKEN_FILE = Path(__file__).resolve().parents[1] / "access_token_hf.txt"
+_TOKEN = __import__("os").environ.get("HF_TOKEN") or (_TOKEN_FILE.read_text(encoding="utf-8").strip()
+                                                     if _TOKEN_FILE.exists() else None)
+HEADERS = {"Authorization": f"Bearer {_TOKEN}"} if _TOKEN else {}
 SNAP_368 = "57d166f42099a561483f5d96aa0b4e93207fac6d"   # raw-storage README: snapshot #368 completed
 
 
@@ -30,7 +35,7 @@ def tree(rev):
     for folder in ("raw_data", "2026_2027_new"):
         url = f"{API}/tree/{rev}/{folder}?recursive=true"
         while url:
-            r = requests.get(url, timeout=60)
+            r = requests.get(url, headers=HEADERS, timeout=60)
             r.raise_for_status()
             files.update({e["path"]: e for e in r.json() if e["type"] == "file"})
             url = r.links.get("next", {}).get("url")
@@ -51,7 +56,7 @@ rows = []
 for kind in ("historical_raw_data", "crawler_files"):
     for e in man[kind]:
         path = e["relative_path"]
-        data = requests.get(f"https://huggingface.co/datasets/{REPO}/resolve/{rev}/{path}", timeout=180).content
+        data = requests.get(f"https://huggingface.co/datasets/{REPO}/resolve/{rev}/{path}", headers=HEADERS, timeout=180).content
         assert hashlib.sha256(data).hexdigest() == e["content_sha256"] or kind == "historical_raw_data" and "understat" in path, path
         row = {"path": path, "kind": kind, "in_raw_scope": in_raw_scope(path), "format": detect_format(path),
                "source": source_from_path(path), "season_hint": season_from_path(path),
