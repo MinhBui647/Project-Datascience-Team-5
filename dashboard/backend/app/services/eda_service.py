@@ -8,12 +8,39 @@ from __future__ import annotations
 from functools import lru_cache
 import json
 from pathlib import Path
+import threading
+from typing import Any, Callable, TypeVar
 
 import numpy as np
 import pandas as pd
 
 from ..core.store import DataStore, clean_float
 from ..schemas.eda import EdaDiagnosticsResponse, EdaExplorerResponse, EdaFeaturesResponse
+
+_T = TypeVar("_T")
+_EDA_CACHE_LOCK = threading.Lock()
+_EDA_CACHE_VERSION: str | None = None
+_EDA_CACHE: dict[tuple[Any, ...], Any] = {}
+_EDA_CACHE_MAX = 128
+
+
+def _cached_eda(store: DataStore, key: tuple[Any, ...], compute: Callable[[], _T]) -> _T:
+    """Cache read-only EDA responses per DataStore snapshot version."""
+    global _EDA_CACHE_VERSION
+    version = store.version
+    with _EDA_CACHE_LOCK:
+        if _EDA_CACHE_VERSION != version:
+            _EDA_CACHE.clear()
+            _EDA_CACHE_VERSION = version
+        if key in _EDA_CACHE:
+            return _EDA_CACHE[key]
+    result = compute()
+    with _EDA_CACHE_LOCK:
+        if _EDA_CACHE_VERSION == version:
+            if len(_EDA_CACHE) >= _EDA_CACHE_MAX and key not in _EDA_CACHE:
+                _EDA_CACHE.pop(next(iter(_EDA_CACHE)))
+            _EDA_CACHE[key] = result
+    return result
 
 
 FEATURES = [
@@ -75,6 +102,7 @@ def _num(frame: pd.DataFrame, column: str) -> pd.Series:
 
 
 def _matches(store: DataStore, snapshot_date: str | None) -> tuple[pd.DataFrame, str | None]:
+    snapshot_date = (snapshot_date or "").strip() or None
     frame = store.matches.copy()
     if "status" in frame:
         frame = frame.loc[frame.status.eq("played")]
@@ -251,6 +279,13 @@ def _anomaly_evidence(key: str, row: pd.Series, duplicate_counts: pd.Series) -> 
 
 def get_eda_explorer(store: DataStore, season: str | None = None, team: str | None = None,
                      venue: str = "all", snapshot_date: str | None = None) -> EdaExplorerResponse:
+    norm_snapshot = (snapshot_date or "").strip() or None
+    key = ("explorer", season or "all", team or "", venue, norm_snapshot)
+    return _cached_eda(store, key, lambda: _compute_eda_explorer(store, season, team, venue, norm_snapshot))
+
+
+def _compute_eda_explorer(store: DataStore, season: str | None = None, team: str | None = None,
+                          venue: str = "all", snapshot_date: str | None = None) -> EdaExplorerResponse:
     frame, snapshot_date = _matches(store, snapshot_date)
     selected, season = _select(frame, season)
     if venue not in {"all", "home", "away"}:
@@ -268,10 +303,13 @@ def get_eda_explorer(store: DataStore, season: str | None = None, team: str | No
                             avg_home_goals=round(hg, 3), avg_away_goals=round(ag, 3),
                             avg_total_goals=round(hg + ag, 3), home_adv_pct=round(hp - ap, 2)))
     scores = selected.groupby(["home_goals", "away_goals"]).size()
-    max_score = max(int(selected.home_goals.max()), int(selected.away_goals.max())) if len(selected) else 0
-    cells = [dict(home_goals=h, away_goals=a, count=int(scores.get((h, a), 0)),
-                  pct=round(100 * scores.get((h, a), 0) / max(len(selected), 1), 2))
-             for h in range(max_score + 1) for a in range(max_score + 1)]
+    if len(selected):
+        max_score = max(int(selected.home_goals.max()), int(selected.away_goals.max()))
+        cells = [dict(home_goals=h, away_goals=a, count=int(scores.get((h, a), 0)),
+                      pct=round(100 * scores.get((h, a), 0) / len(selected), 2))
+                 for h in range(max_score + 1) for a in range(max_score + 1)]
+    else:
+        cells = []
     total_goals = (_num(selected, "home_goals") + _num(selected, "away_goals")).value_counts()
     bins = [dict(goals=g, count=int(total_goals.get(g, 0)),
                  pct=round(100 * total_goals.get(g, 0) / max(len(selected), 1), 2))
@@ -313,6 +351,13 @@ def get_eda_explorer(store: DataStore, season: str | None = None, team: str | No
 
 def get_eda_diagnostics(store: DataStore, season: str | None = None,
                         snapshot_date: str | None = None) -> EdaDiagnosticsResponse:
+    norm_snapshot = (snapshot_date or "").strip() or None
+    key = ("diagnostics", season or "all", norm_snapshot)
+    return _cached_eda(store, key, lambda: _compute_eda_diagnostics(store, season, norm_snapshot))
+
+
+def _compute_eda_diagnostics(store: DataStore, season: str | None = None,
+                             snapshot_date: str | None = None) -> EdaDiagnosticsResponse:
     frame, snapshot_date = _matches(store, snapshot_date)
     selected, season = _select(frame, season)
     seasons, coverage = [], []
@@ -346,7 +391,7 @@ def get_eda_diagnostics(store: DataStore, season: str | None = None,
         negative |= values.lt(0)
         negative_checked |= values.notna()
     attendance_flag = selected.get("attendance_imputed", pd.Series(pd.NA, index=selected.index))
-    imputed = attendance_flag.astype(str).str.lower().isin(["true", "1"])
+    imputed = attendance_flag.astype(str).str.strip().str.lower().isin(["true", "1", "1.0"])
     source_checked = selected.match_id.isin(["EPL_2013_2014_ARS_LIV", "EPL_2015_2016_NEW_TOT"])
     goals_checked = _num(selected, "home_goals").notna() & _num(selected, "away_goals").notna()
     retained = "Giữ nguyên dòng và số đọc gốc; cờ này không tự sửa hoặc loại trận khỏi EDA."
@@ -417,6 +462,13 @@ def get_eda_diagnostics(store: DataStore, season: str | None = None,
 
 def get_eda_features(store: DataStore, season: str | None = None,
                      snapshot_date: str | None = None) -> EdaFeaturesResponse:
+    norm_snapshot = (snapshot_date or "").strip() or None
+    key = ("features", season or "all", norm_snapshot)
+    return _cached_eda(store, key, lambda: _compute_eda_features(store, season, norm_snapshot))
+
+
+def _compute_eda_features(store: DataStore, season: str | None = None,
+                          snapshot_date: str | None = None) -> EdaFeaturesResponse:
     frame, snapshot_date = _matches(store, snapshot_date)
     selected, season = _select(frame, season)
     source = store.master_features
@@ -426,10 +478,11 @@ def get_eda_features(store: DataStore, season: str | None = None,
     feature_columns = [name for name, _, _ in FEATURES if name in source]
     catalogue_columns = [row["feature"] for row in catalogue_definitions if row["feature"] in source]
     joined_columns = list(dict.fromkeys([*feature_columns, *catalogue_columns]))
-    if source.match_id.duplicated().any() or selected.match_id.duplicated().any():
+    source_scoped = source.loc[source.match_id.isin(selected.match_id)]
+    if source_scoped.match_id.duplicated().any() or selected.match_id.duplicated().any():
         raise ValueError("Mã trận bị lặp; cần kiểm tra trước khi đánh giá đặc trưng.")
     data = selected[["match_id", "home_goals", "away_goals"]].merge(
-        source[["match_id", *joined_columns]], on="match_id", how="left", validate="one_to_one")
+        source_scoped[["match_id", *joined_columns]], on="match_id", how="left", validate="one_to_one")
     target = _num(data, "home_goals") - _num(data, "away_goals")
     numeric = pd.DataFrame({name: _num(data, name) for name in feature_columns}, index=data.index)
     common_mask = numeric.notna().all(axis=1) if feature_columns else pd.Series(False, index=data.index)
@@ -447,7 +500,7 @@ def get_eda_features(store: DataStore, season: str | None = None,
         name = definition["feature"]
         is_numeric = definition["numeric"]
         if is_numeric:
-            values = _num(data, name)
+            values = numeric[name] if name in numeric else _num(data, name)
             numeric_values[name] = values
             n_valid = int(values.notna().sum())
             rho = _rho(values, target)

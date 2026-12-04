@@ -183,7 +183,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
 
       {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching}>
         {explorerQuery.isPlaceholderData ? <p className="mb-2 text-xs text-ink-muted" role="status">Đang cập nhật hồ sơ theo CLB, mùa và sân đã chọn…</p> : null}
-        <ClubPossessionEda data={explorerQuery.data} venue={explorerQuery.data.venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} />
+        <ClubPossessionEda data={explorerQuery.data} venue={venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} />
       </div> : null}
 
       {meta ? (

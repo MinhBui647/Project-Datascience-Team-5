@@ -19,7 +19,7 @@ export function EdaHighlights() {
   const theme = useDashboardStore((state) => state.theme);
   const setActiveTab = useDashboardStore((state) => state.setActiveTab);
   const queries = useQueries({ queries: [
-    { queryKey: ["eda-explorer", "all", "Arsenal", "all"], queryFn: () => forecastApi.getEdaExplorer({ season: "all", team: "Arsenal", venue: "all" }), staleTime: 60_000 },
+    { queryKey: ["eda-explorer", "all", "", "all"], queryFn: () => forecastApi.getEdaExplorer({ season: "all", venue: "all" }), staleTime: 60_000 },
     { queryKey: ["eda-features", "all"], queryFn: () => forecastApi.getEdaFeatures({ season: "all" }), staleTime: 60_000 },
   ] });
   const history = queries[0].data;

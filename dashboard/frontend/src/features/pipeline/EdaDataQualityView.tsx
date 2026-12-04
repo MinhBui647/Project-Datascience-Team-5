@@ -18,15 +18,17 @@ import { EdaAnomaliesPanel } from "./EdaAnomaliesPanel";
 
 const number = (n: number) => n.toLocaleString("vi-VN");
 
-export function EdaDataQualityView() {
+export function EdaDataQualityView({ season: seasonProp }: { season?: string } = {}) {
   const theme = useDashboardStore((s) => s.theme);
-  const season = useDashboardStore((s) => s.season);
+  const storeSeason = useDashboardStore((s) => s.season);
+  const activeSeason = seasonProp ?? storeSeason;
   const isExpert = useDashboardStore((s) => s.audienceMode === "expert");
   const palette = useMemo(() => getLabPalette(theme), [theme]);
   const query = useQuery({
-    queryKey: ["eda-diagnostics", season],
-    queryFn: () => forecastApi.getEdaDiagnostics({ season }),
+    queryKey: ["eda-diagnostics", activeSeason],
+    queryFn: () => forecastApi.getEdaDiagnostics({ season: activeSeason }),
     placeholderData: keepPreviousData,
+    enabled: Boolean(activeSeason),
   });
   const data = query.data;
   const heatmap = useMemo<EChartsOption | null>(() => {
@@ -71,14 +73,14 @@ export function EdaDataQualityView() {
         data: data.coverage.map((cell) => ({
           value: [seasons.indexOf(cell.season), data.metrics.indexOf(cell.metric), cell.coverage_pct],
           label: { color: getHeatmapLabelColor(cell.coverage_pct / 100, theme) },
-          ...(cell.season === season ? { itemStyle: { borderColor: palette.borderStrong, borderWidth: 2 } } : {}),
+          ...(cell.season === activeSeason ? { itemStyle: { borderColor: palette.borderStrong, borderWidth: 2 } } : {}),
         })),
       }],
       media: [
         { query: { maxWidth: 760 }, option: { grid: { left: 101 }, yAxis: { axisLabel: { width: 94, fontSize: 10 } }, series: [{ label: { show: false } }], dataZoom: [{ start: 65, end: 100 }] } },
       ],
     };
-  }, [data, palette, season, theme]);
+  }, [activeSeason, data, palette, theme]);
 
   if (query.isLoading) return <LoadingSkeleton variant="overview" />;
   if (query.isError && !data) return <ErrorBanner message={(query.error as Error).message} onRetry={() => query.refetch()} />;
@@ -96,19 +98,23 @@ export function EdaDataQualityView() {
     ? `${number(warnings)} quy tắc phát hiện số liệu cần đối chiếu`
     : flagged ? `${number(flagged)} quy tắc có lưu ý về dữ liệu` : `${applicable} / ${qualityChecks.length} quy tắc có dữ liệu để kiểm tra`;
 
+  const scopeLabel = data.season === "all" ? "Toàn bộ lịch sử" : `Mùa ${data.season}`;
+
   return (
     <div className="space-y-5" aria-busy={query.isFetching}>
       <div className="flex flex-col gap-3 border-l-2 border-info-mark pl-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
           <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-info-ink"><ScanLine size={13} /> EDA · Kiểm định dữ liệu</div>
-          <h2 className="text-xl font-semibold tracking-tight text-ink">Dữ liệu của mùa này đầy đủ đến đâu?</h2>
+          <h2 className="text-xl font-semibold tracking-tight text-ink">
+            {data.season === "all" ? "Dữ liệu qua các mùa đầy đủ đến đâu?" : "Dữ liệu của mùa này đầy đủ đến đâu?"}
+          </h2>
           <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary">Không phải mùa nào cũng có đủ thống kê. Xem chỉ số nào còn thiếu và những trận cần kiểm tra thêm trước khi so sánh.</p>
         </div>
-        <Badge tone="neutral">Mùa {data.season}{query.isFetching ? " · Đang cập nhật" : ""}</Badge>
+        <Badge tone="neutral">{scopeLabel}{query.isFetching ? " · Đang cập nhật" : ""}</Badge>
       </div>
 
       <RuledKpiStrip items={[
-        { label: "Trận trong mùa đang chọn", value: number(data.n_matches), sublabel: `Mùa ${data.season}`, tone: "violet" },
+        { label: data.season === "all" ? "Tổng số trận trong phạm vi" : "Trận trong mùa đang chọn", value: number(data.n_matches), sublabel: scopeLabel, tone: "violet" },
         { label: "Mùa đủ trận trong lịch sử", value: `${complete} / ${data.seasons.length}`, sublabel: "Đủ lịch hai lượt và số trận mỗi đội", tone: "emerald" },
         { label: "Trận có số liệu kiểm soát bóng dùng được", value: number(data.possession_valid), sublabel: `${number(data.possession_excluded)} trận không được dùng cho phần kiểm soát bóng`, tone: "emerald" },
         { label: "Quy tắc có dữ liệu để kiểm tra", value: `${applicable} / ${qualityChecks.length}`, sublabel: `${warnings} quy tắc có số liệu cần đối chiếu · ${flagged - warnings} có lưu ý`, tone: warnings ? "amber" : "violet" },

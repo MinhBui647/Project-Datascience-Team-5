@@ -18,12 +18,18 @@ const signed = (value: number | null) => value === null ? "—" : `${value > 0 ?
 const gap = (high: number | null, low: number | null) => high === null || low === null ? null : high - low;
 const LABELS: Record<string, string> = { diff_points5: "Điểm gần đây", h2h_home_points: "Lịch sử đối đầu", diff_xg5: "xG gần đây" };
 
-export function EdaRelationships() {
+export function EdaRelationships({ season: seasonProp }: { season?: string } = {}) {
   const theme = useDashboardStore((s) => s.theme);
-  const season = useDashboardStore((s) => s.season);
+  const storeSeason = useDashboardStore((s) => s.season);
+  const activeSeason = seasonProp ?? storeSeason;
   const [selected, setSelected] = useState("diff_points5");
   const palette = useMemo(() => getLabPalette(theme), [theme]);
-  const query = useQuery({ queryKey: ["eda-features", season], queryFn: () => forecastApi.getEdaFeatures({ season }), placeholderData: keepPreviousData });
+  const query = useQuery({
+    queryKey: ["eda-features", activeSeason],
+    queryFn: () => forecastApi.getEdaFeatures({ season: activeSeason }),
+    placeholderData: keepPreviousData,
+    enabled: Boolean(activeSeason),
+  });
   const data = query.data;
   const outcomes = useMemo(() => (data?.elo_outcomes ?? []).filter((row) => row.n_matches > 0), [data]);
   const comparisons = useMemo(() => data?.conditional_comparisons ?? [], [data]);

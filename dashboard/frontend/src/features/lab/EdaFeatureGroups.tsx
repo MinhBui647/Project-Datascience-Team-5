@@ -32,17 +32,19 @@ const historyLabels: Record<string, string> = {
 };
 const label = (row: { feature: string; label: string }) => historyLabels[row.feature] ?? row.label;
 
-export function EdaFeatureGroups() {
-  const season = useDashboardStore((s) => s.season);
+export function EdaFeatureGroups({ season: seasonProp }: { season?: string } = {}) {
+  const storeSeason = useDashboardStore((s) => s.season);
+  const activeSeason = seasonProp ?? storeSeason;
   const theme = useDashboardStore((s) => s.theme);
   const isExpert = useDashboardStore((s) => s.audienceMode === "expert");
   const [sample, setSample] = useState<SampleMode>("common");
   const [group, setGroup] = useState("all");
   const palette = useMemo(() => getLabPalette(theme), [theme]);
   const query = useQuery({
-    queryKey: ["eda-features", season],
-    queryFn: () => forecastApi.getEdaFeatures({ season }),
+    queryKey: ["eda-features", activeSeason],
+    queryFn: () => forecastApi.getEdaFeatures({ season: activeSeason }),
     placeholderData: keepPreviousData,
+    enabled: Boolean(activeSeason),
   });
   const data = query.data;
   const effectiveGroup = data?.groups.some((g) => g.group === group) ? group : "all";
@@ -113,7 +115,7 @@ export function EdaFeatureGroups() {
         <div>
           <div className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-info-ink"><FlaskConical size={12} /> Gợi ý từ dữ liệu</div>
           <h3 className="dash-card-title">Các yếu tố liên hệ với hiệu số bàn ra sao?</h3>
-          <p className="dash-card-subtitle">Danh mục {number(data.catalogue?.length ?? data.features.length)} đặc trưng bóng đá · {data.catalogue_groups?.length ?? data.groups.length} nhóm · Mùa {data.season}</p>
+          <p className="dash-card-subtitle">Danh mục {number(data.catalogue?.length ?? data.features.length)} đặc trưng bóng đá · {data.catalogue_groups?.length ?? data.groups.length} nhóm · {data.season === "all" ? "Toàn bộ lịch sử" : `Mùa ${data.season}`}</p>
         </div>
         <Badge tone="info">{isExpert ? "EDA · Liên hệ đơn biến" : "Khám phá mối liên hệ"}</Badge>
       </div>

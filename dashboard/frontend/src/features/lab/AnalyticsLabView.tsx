@@ -23,8 +23,19 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const labSubTab = useDashboardStore((s) => s.labSubTab);
   const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
+  const season = useDashboardStore((s) => s.season);
   const isExpert = audienceMode === "expert";
   const [showPipeline, setShowPipeline] = useState(false);
+  const [edaScope, setEdaScope] = useState<"all" | "season">("all");
+  const [trackedSeason, setTrackedSeason] = useState(season);
+  // Switch from full history to season view when user explicitly picks another season.
+  if (trackedSeason !== season) {
+    setTrackedSeason(season);
+    if (trackedSeason !== "" && season !== "") {
+      setEdaScope("season");
+    }
+  }
+  const edaSeason = edaScope === "all" ? "all" : season;
 
   const evalQuery = useQuery({
     queryKey: ["evaluation-summary"],
@@ -77,9 +88,23 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
         {labSubTab === "quality" ? (
           <>
             <EdaHighlights />
-            <EdaRelationships />
-            <EdaDataQualityView />
-            <EdaFeatureGroups />
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-lg border border-hairline bg-surface px-4 py-2.5">
+              <span className="text-xs font-medium text-ink-secondary">
+                Phạm vi cho các biểu đồ chi tiết bên dưới
+              </span>
+              <SegmentedControl<"all" | "season">
+                ariaLabel="Chọn phạm vi lịch sử hoặc mùa giải"
+                value={edaScope}
+                onChange={setEdaScope}
+                options={[
+                  { value: "all", label: "Toàn bộ lịch sử" },
+                  { value: "season", label: season ? `Mùa ${season}` : "Mùa đang chọn" },
+                ]}
+              />
+            </div>
+            <EdaRelationships season={edaSeason} />
+            <EdaDataQualityView season={edaSeason} />
+            <EdaFeatureGroups season={edaSeason} />
             <div className="border-t border-hairline pt-4">
               <button type="button" aria-expanded={showPipeline} onClick={() => setShowPipeline((show) => !show)} className="text-xs font-medium text-ink-secondary hover:text-ink">
                 {showPipeline ? "Thu gọn" : "Xem"} quy trình xử lý & kiểm tra tự động
