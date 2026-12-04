@@ -1,0 +1,280 @@
+module,model,metric,value,n,note
+strength,main ppg+elo+fm_xgd_pg+sot_diff_pg+bc_diff_pg+gd_pg,r2,0.4971651367368395,80,
+strength,main ppg+elo+fm_xgd_pg+sot_diff_pg+bc_diff_pg+gd_pg,mae,0.26693108231215995,80,
+strength,main ppg+elo+fm_xgd_pg+sot_diff_pg+bc_diff_pg+gd_pg,rmse,0.32937708424997436,80,
+strength,main ppg+elo+fm_xgd_pg+sot_diff_pg+bc_diff_pg+gd_pg,spearman_per_season,0.6549885039065415,80,
+strength,main ppg+elo+fm_xgd_pg+sot_diff_pg+bc_diff_pg+gd_pg,direction_accuracy,0.6805555555555556,80,
+strength,fallback ppg+elo,r2,0.39447235047325835,80,
+strength,fallback ppg+elo,mae,0.2929182537972502,80,
+strength,fallback ppg+elo,rmse,0.361449542551023,80,
+strength,fallback ppg+elo,spearman_per_season,0.6261124011363116,80,
+strength,fallback ppg+elo,direction_accuracy,0.6111111111111112,80,
+strength,baseline ppg (Ridge),r2,0.41546370581980896,80,
+strength,baseline ppg (Ridge),mae,0.29270505686726295,80,
+strength,baseline ppg (Ridge),rmse,0.35512923930077195,80,
+strength,baseline ppg (Ridge),spearman_per_season,0.6067520885934744,80,
+strength,baseline ppg (Ridge),direction_accuracy,0.6944444444444444,80,
+strength,baseline giữ nguyên ppg,r2,0.18038073713419767,80,
+strength,baseline giữ nguyên ppg,mae,0.34791353383458645,80,
+strength,baseline giữ nguyên ppg,rmse,0.4205201091736975,80,
+strength,baseline giữ nguyên ppg,spearman_per_season,0.6067520885934744,80,
+strength,baseline giữ nguyên ppg,direction_accuracy,,80,
+style,elo-regression + PCA + kNN,mean_persistence,0.4604691246130595,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,min_persistence,0.21732476700083903,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,identify_hit1,0.17647058823529413,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,identify_hit3,0.4117647058823529,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,identify_random_hit1,0.05,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,identify_random_hit3,0.15,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis1_explained_test,0.2073793671210039,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis2_explained_test,0.12949376558110123,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis3_explained_test,0.19541232496860905,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis1_explained_train,0.32798040011599433,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis2_explained_train,0.18918095098322357,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,elo-regression + PCA + kNN,axis3_explained_train,0.13728324838411524,40,"34 cặp mùa liên tiếp, 34 lần nhận diện"
+style,chỉ số possession,persistence_test,0.5687156083989467,40,
+style,chỉ số possession,elo_r2_train,0.712234734500304,40,
+style,chỉ số possession,elo_r2_test,0.4883319247142792,40,
+style,chỉ số passes,persistence_test,0.5445768398518984,40,
+style,chỉ số passes,elo_r2_train,0.730572016145866,40,
+style,chỉ số passes,elo_r2_test,0.004923125471255951,40,
+style,chỉ số pass_accuracy,persistence_test,0.609041325308689,40,
+style,chỉ số pass_accuracy,elo_r2_train,0.5953273802563508,40,
+style,chỉ số pass_accuracy,elo_r2_test,-0.8120090420628878,40,
+style,chỉ số shots,persistence_test,0.45572420408702113,40,
+style,chỉ số shots,elo_r2_train,0.678050034941557,40,
+style,chỉ số shots,elo_r2_test,0.6783105445560997,40,
+style,chỉ số shots_inside_box,persistence_test,0.3520629790727661,40,
+style,chỉ số shots_inside_box,elo_r2_train,0.6606741182956395,40,
+style,chỉ số shots_inside_box,elo_r2_test,0.6307800063283158,40,
+style,chỉ số shots_outside_box,persistence_test,0.4226428254844919,40,
+style,chỉ số shots_outside_box,elo_r2_train,0.3656440010793023,40,
+style,chỉ số shots_outside_box,elo_r2_test,-0.25818240579479146,40,
+style,chỉ số big_chances,persistence_test,0.29742826714608667,40,
+style,chỉ số big_chances,elo_r2_train,0.4954028636247879,40,
+style,chỉ số big_chances,elo_r2_test,0.030716460687219338,40,
+style,chỉ số tackles,persistence_test,0.5884502126310841,40,
+style,chỉ số tackles,elo_r2_train,0.11932799681663497,40,
+style,chỉ số tackles,elo_r2_test,0.15061470756792994,40,
+style,chỉ số interceptions,persistence_test,0.29347051061659746,40,
+style,chỉ số interceptions,elo_r2_train,0.1416057565799005,40,
+style,chỉ số interceptions,elo_r2_test,-6.043622442826301,40,
+style,chỉ số clearances,persistence_test,0.6499624477887888,40,
+style,chỉ số clearances,elo_r2_train,0.35393498536195334,40,
+style,chỉ số clearances,elo_r2_test,-0.5657474743048592,40,
+style,chỉ số duels_won,persistence_test,0.21732476700083903,40,
+style,chỉ số duels_won,elo_r2_train,0.12234099816925936,40,
+style,chỉ số duels_won,elo_r2_test,-1.2722528341080408,40,
+style,chỉ số fouls,persistence_test,0.7083922039803184,40,
+style,chỉ số fouls,elo_r2_train,0.14339338874181096,40,
+style,chỉ số fouls,elo_r2_test,0.11291965191755315,40,
+style,chỉ số yellow_cards,persistence_test,0.2783064286022452,40,
+style,chỉ số yellow_cards,elo_r2_train,0.1165240004441691,40,
+style,chỉ số yellow_cards,elo_r2_test,-0.48646030064933,40,
+schedule,điểm ~ Elo bản thân + độ khó lịch,r2,0.23401228624094472,260,
+schedule,điểm ~ Elo bản thân + độ khó lịch,mae,2.5052488329868976,260,
+schedule,điểm ~ Elo bản thân + độ khó lịch,partial_corr_difficulty_points,-0.20189115005314134,260,
+schedule,điểm ~ Elo bản thân + độ khó lịch,points_easiest20,7.403846153846154,260,
+schedule,điểm ~ Elo bản thân + độ khó lịch,points_hardest20,5.865384615384615,260,
+schedule,điểm ~ Elo bản thân + độ khó lịch,points_per_100_elo_difficulty,-1.6162751449545247,260,
+schedule,baseline điểm ~ Elo bản thân,r2,0.192629844670009,260,
+schedule,baseline điểm ~ Elo bản thân,mae,2.5741942882008266,260,
+match,M0 tần suất,log_loss,1.0831032389506299,889,
+match,M0 tần suất,rps,0.23139646826963597,889,
+match,M0 tần suất,brier,0.6564390520875071,889,
+match,M0 tần suất,accuracy,0.41957255343082117,889,
+match,main,log_loss,1.0081896080826398,889,
+match,main,rps,0.20582783799120113,889,
+match,main,brier,0.604446002456938,889,
+match,main,accuracy,0.4983127109111361,889,
+match,main,goals_mae,0.903206795377696,889,
+match,main · nguồn logistic,log_loss,1.0111875413382525,889,
+match,main · nguồn logistic,rolling_dev_log_loss,0.962362874633263,889,
+match,main · nguồn poisson (được chọn),log_loss,1.0081896080826398,889,
+match,main · nguồn poisson (được chọn),rolling_dev_log_loss,0.9604726846262412,889,
+match,main · nguồn avg,log_loss,1.0091449446308047,889,
+match,main · nguồn avg,rolling_dev_log_loss,0.9608743914268051,889,
+match,fallback,log_loss,1.0103072872782681,889,
+match,fallback,rps,0.20648060669025256,889,
+match,fallback,brier,0.6059452105712554,889,
+match,fallback,accuracy,0.49718785151856015,889,
+match,fallback,goals_mae,0.9048708604075436,889,
+match,(tham chiếu) mốc bên ngoài,log_loss,0.9974774124962873,889,
+match,(tham chiếu) mốc bên ngoài,rps,0.20223887512574554,889,
+match,(tham chiếu) mốc bên ngoài,brier,0.5973957598509716,889,
+match,(tham chiếu) mốc bên ngoài,accuracy,0.5140607424071991,889,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.45,precision_not_lose,0.821917808219178,584,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.45,coverage,0.6569178852643419,584,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.50,precision_not_lose,0.8416289592760181,442,ngưỡng được chọn
+match,main: kết luận 'không thua' khi tự tin ≥ 0.50,coverage,0.49718785151856015,442,ngưỡng được chọn
+match,main: kết luận 'không thua' khi tự tin ≥ 0.55,precision_not_lose,0.8459016393442623,305,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.55,coverage,0.34308211473565803,305,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.60,precision_not_lose,0.8926829268292683,205,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.60,coverage,0.23059617547806524,205,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.65,precision_not_lose,0.8958333333333334,144,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.65,coverage,0.16197975253093364,144,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.70,precision_not_lose,0.9135802469135802,81,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.70,coverage,0.09111361079865017,81,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.75,precision_not_lose,0.9444444444444444,36,
+match,main: kết luận 'không thua' khi tự tin ≥ 0.75,coverage,0.04049493813273341,36,
+match,main · lớp H,precision,0.5092748735244519,373,
+match,main · lớp H,recall,0.8096514745308311,373,
+match,main · lớp H,f1,0.6252587991718427,373,
+match,main · lớp H,predicted_share,0.6670416197975253,373,
+match,main · lớp D,precision,0.30303030303030304,233,
+match,main · lớp D,recall,0.04291845493562232,233,
+match,main · lớp D,f1,0.07518796992481203,233,
+match,main · lớp D,predicted_share,0.03712035995500562,233,
+match,main · lớp A,precision,0.49429657794676807,283,
+match,main · lớp A,recall,0.45936395759717313,283,
+match,main · lớp A,f1,0.47619047619047616,283,
+match,main · lớp A,predicted_share,0.2958380202474691,283,
+match,main · tổng hợp lớp,macro_f1,0.3922124150957103,889,
+match,main · tổng hợp lớp,weighted_f1,0.43363580860009365,889,
+match,main · số bàn và tỉ số,home_goals_mae,0.963689518685295,889,
+match,main · số bàn và tỉ số,away_goals_mae,0.8427240720700974,889,
+match,main · số bàn và tỉ số,home_goals_rmse,1.186189495373152,889,
+match,main · số bàn và tỉ số,away_goals_rmse,1.0896404808998517,889,
+match,main · số bàn và tỉ số,total_goals_mae,1.2719301225883135,889,
+match,main · số bàn và tỉ số,exact_score_hit_likeliest,0.12373453318335208,889,
+match,main · số bàn và tỉ số,exact_score_hit_pred,0.08886389201349831,889,
+match,main · số bàn và tỉ số,top3_score_hit,0.31158605174353204,889,
+season,mô phỏng (sigma 0.0),rps,0.12826295010526317,40,trước mùa
+season,mô phỏng (sigma 0.0),brier_title,0.058770732,40,trước mùa
+season,mô phỏng (sigma 0.0),brier_top4,0.09387558599999997,40,trước mùa
+season,mô phỏng (sigma 0.0),brier_relegation,0.09556185,40,trước mùa
+season,mô phỏng (sigma 0.0),points_mae,10.330000000000002,40,trước mùa
+season,mô phỏng (sigma 0.0),naive_points_mae,12.872,40,trước mùa
+season,mô phỏng (sigma 0.0),rest_ppg_mae,0.2718421052631579,40,trước mùa
+season,mô phỏng (sigma 0.0),p_title_of_champion,0.1649,40,trước mùa
+season,mô phỏng (sigma 0.0),coverage_p10_p90,0.5,40,trước mùa
+season,mô phỏng (sigma 0.0),rps,0.09245481378947368,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),brier_title,0.026252291999999997,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),brier_top4,0.08352637,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),brier_relegation,0.05241375399999999,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),points_mae,8.16,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),naive_points_mae,9.719999999999999,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),rest_ppg_mae,0.2914285714285715,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),p_title_of_champion,0.4597,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),coverage_p10_p90,0.55,40,sau 10 vòng
+season,mô phỏng (sigma 0.0),rps,0.06656798621052631,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),brier_title,0.005551336,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),brier_top4,0.04693613599999999,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),brier_relegation,0.012198223999999995,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),points_mae,5.385,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),naive_points_mae,6.652777777777779,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),rest_ppg_mae,0.2825131578947368,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),p_title_of_champion,0.7851,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),coverage_p10_p90,0.675,40,sau 19 vòng
+season,mô phỏng (sigma 0.0),rps,0.05079057894736843,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),brier_title,0.0002914740000000002,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),brier_top4,0.057908814,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),brier_relegation,0.006463544,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),points_mae,3.5475000000000003,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),naive_points_mae,3.635369458128078,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),rest_ppg_mae,0.39403472222222224,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),p_title_of_champion,0.9595,40,sau 29 vòng
+season,mô phỏng (sigma 0.0),coverage_p10_p90,0.8,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rps,0.12426360094736841,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,brier_title,0.051088148,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,brier_top4,0.0928986,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,brier_relegation,0.095411108,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,points_mae,10.267500000000002,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,naive_points_mae,12.872,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,rest_ppg_mae,0.27019736842105263,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,p_title_of_champion,0.18130000000000002,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,coverage_p10_p90,0.7,40,trước mùa
+season,mô phỏng (sigma 0.1) - được chọn,rps,0.09081310968421052,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_title,0.026411881999999994,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_top4,0.08004423399999999,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_relegation,0.05484575799999999,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,points_mae,8.155000000000001,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,naive_points_mae,9.719999999999999,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rest_ppg_mae,0.29125,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,p_title_of_champion,0.42689999999999995,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,coverage_p10_p90,0.725,40,sau 10 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rps,0.06558664505263158,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_title,0.006864297999999999,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_top4,0.04643210999999999,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_relegation,0.01527445,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,points_mae,5.390000000000001,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,naive_points_mae,6.652777777777779,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rest_ppg_mae,0.2827960526315789,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,p_title_of_champion,0.7468,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,coverage_p10_p90,0.825,40,sau 19 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rps,0.05038245599999999,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_title,0.0004808960000000002,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_top4,0.05646223,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,brier_relegation,0.007753627999999999,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,points_mae,3.5324999999999998,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,naive_points_mae,3.635369458128078,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,rest_ppg_mae,0.3923958333333333,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,p_title_of_champion,0.9463999999999999,40,sau 29 vòng
+season,mô phỏng (sigma 0.1) - được chọn,coverage_p10_p90,0.825,40,sau 29 vòng
+season,main: mô phỏng (sigma 0.1) - trung bình 4 thời điểm,rps,0.08276145292105264,160,
+season,main: mô phỏng (sigma 0.1) - trung bình 4 thời điểm,points_mae,6.83625,160,
+season,main: mô phỏng (sigma 0.1) - trung bình 4 thời điểm,naive_points_mae,8.220036808976463,160,
+season,main: mô phỏng (sigma 0.1) - trung bình 4 thời điểm,coverage_p10_p90,0.76875,160,
+lineup,logistic (lịch sử ra sân),log_loss,0.2996054927890343,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),auc,0.9359404358811295,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),accuracy_at_0.5,0.8784202414198294,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),xi_correct_of_11,8.807649043869516,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),baseline_prev_xi_correct_of_11,8.512935883014624,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),sure_threshold,0.85,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),sure_precision,0.8973564442722959,65529,1778 lượt đội × trận
+lineup,logistic (lịch sử ra sân),sure_per_club_match,5.808211473565804,65529,1778 lượt đội × trận
+lineup,baseline tỉ lệ đá chính chung,log_loss,0.6098444222925391,65529,
+lineup,baseline tỉ lệ đá chính chung,auc,0.5,65529,
+lineup,không dùng dữ liệu chấn thương,xi_correct_of_11,8.90677966101695,3967,"2026/27, vòng > 7"
+lineup,"có dữ liệu chấn thương (Out = 0, Doubtful × hệ số)",xi_correct_of_11,9.025423728813559,3967,"2026/27, hệ số đo trên vòng ≤ 7"
+lineup,"có dữ liệu chấn thương (Out = 0, Doubtful × hệ số)",doubtful_factor,0.7950589663296271,3967,"2026/27, hệ số đo trên vòng ≤ 7"
+lineup,"có dữ liệu chấn thương (Out = 0, Doubtful × hệ số)",out_players_who_did_not_start,0.9941176470588236,3967,"2026/27, hệ số đo trên vòng ≤ 7"
+lineup,"có dữ liệu chấn thương (Out = 0, Doubtful × hệ số)",doubtful_start_rate_calibration,0.20103092783505155,3967,"2026/27, hệ số đo trên vòng ≤ 7"
+tactics,OVR đội hình xuất phát (hiệu số bàn ~ Elo + OVR),r2_gd_elo_only,0.13232976353336956,889,"hồi quy học trên 2023, test từ 2024"
+tactics,OVR đội hình xuất phát (hiệu số bàn ~ Elo + OVR),r2_gd_elo_plus_ovr,0.13852843867366949,889,"hồi quy học trên 2023, test từ 2024"
+tactics,OVR đội hình xuất phát (hiệu số bàn ~ Elo + OVR),partial_corr_ovr_gd_given_elo,0.07620254617573557,889,"hồi quy học trên 2023, test từ 2024"
+tactics,OVR đội hình xuất phát (hiệu số bàn ~ Elo + OVR),goals_per_10_ovr,0.2587739207576816,889,"hồi quy học trên 2023, test từ 2024"
+tactics,đối thủ mạnh hơn · đá cân bằng,points_per_match,0.7767265846736046,2114,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá cân bằng,expected_by_elo,0.7810162530372914,2114,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá cân bằng,above_expected,-0.0042896683636868636,2114,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá cân bằng,ci_low,-0.050101100727502415,2114,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá cân bằng,ci_high,0.042826920177696966,2114,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá phòng ngự,points_per_match,0.6882352941176471,680,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá phòng ngự,expected_by_elo,0.7069714438210967,680,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá phòng ngự,above_expected,-0.018736149703449622,680,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá phòng ngự,ci_low,-0.09436734914255432,680,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá phòng ngự,ci_high,0.06474487032687655,680,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá tấn công,points_per_match,0.69,400,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá tấn công,expected_by_elo,0.7708058429436353,400,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá tấn công,above_expected,-0.08080584294363538,400,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá tấn công,ci_low,-0.1633090650279696,400,Transfermarkt 2013/14–2025/26
+tactics,đối thủ mạnh hơn · đá tấn công,ci_high,0.014128850836581643,400,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá cân bằng,points_per_match,1.3866935483870968,2480,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá cân bằng,expected_by_elo,1.3695037516415116,2480,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá cân bằng,above_expected,0.017189796745585226,2480,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá cân bằng,ci_low,-0.037294013895272586,2480,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá cân bằng,ci_high,0.06577030841550904,2480,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá phòng ngự,points_per_match,1.2547770700636942,471,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá phòng ngự,expected_by_elo,1.3385847238290254,471,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá phòng ngự,above_expected,-0.08380765376533125,471,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá phòng ngự,ci_low,-0.21777128431876988,471,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá phòng ngự,ci_high,0.01959813477031227,471,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá tấn công,points_per_match,1.3308687615526802,541,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá tấn công,expected_by_elo,1.3794270807029434,541,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá tấn công,above_expected,-0.048558319150263,541,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá tấn công,ci_low,-0.16556754287667794,541,Transfermarkt 2013/14–2025/26
+tactics,đối thủ ngang tầm · đá tấn công,ci_high,0.06439661962349721,541,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá cân bằng,points_per_match,1.9946498054474708,2056,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá cân bằng,expected_by_elo,1.9857307839566316,2056,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá cân bằng,above_expected,0.008919021490839276,2056,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá cân bằng,ci_low,-0.039604097081849206,2056,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá cân bằng,ci_high,0.05356577826789929,2056,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá phòng ngự,points_per_match,2.0442477876106193,339,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá phòng ngự,expected_by_elo,2.0308485967565626,339,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá phòng ngự,above_expected,0.01339919085405679,339,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá phòng ngự,ci_low,-0.10457604310633097,339,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá phòng ngự,ci_high,0.14348859444786227,339,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá tấn công,points_per_match,2.1639549436795993,799,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá tấn công,expected_by_elo,2.0959146387150827,799,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá tấn công,above_expected,0.06804030496451705,799,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá tấn công,ci_low,-0.015829617339784195,799,Transfermarkt 2013/14–2025/26
+tactics,đối thủ yếu hơn · đá tấn công,ci_high,0.14441145820987195,799,Transfermarkt 2013/14–2025/26

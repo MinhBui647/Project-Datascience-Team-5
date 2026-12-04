@@ -4,12 +4,13 @@ import json
 import numpy as np
 import pandas as pd
 
-from integrate import CURRENT_SEASON, FM_FLOAT, OUT_DIR
+from integrate import CURRENT_SEASON, FM_COLUMNS, FM_FLOAT, HERE, OUT_DIR
 
 CLOSED_DOORS = (pd.Timestamp("2020-06-17"), pd.Timestamp("2021-05-23"))
 SEASON_MATCHES = 380
 REFEREE_MIN_MATCHES = 5
 POSSESSION_TOLERANCE = 2  # home + away possession must be 100 +- 2 (rounding)
+FM_MIN_SEASON_COVERAGE = 0.5  # a FotMob stat is kept for a season only if FotMob published it for >= 50 % of it
 
 # column -> (min, max) valid range; None = unbounded
 RANGES = {
@@ -23,7 +24,7 @@ RANGES = {
     "attendance": (0, 100_000),
     # FotMob
     **{f"{s}_{c}": rng for s in ("home", "away") for c, rng in {
-        "possession": (0, 100), "pass_accuracy": (0, 100),
+        "possession": (10, 90), "pass_accuracy": (0, 100),  # EPL record is ~83 %; 3 % (NEW-TOT 2016) is a source error
         "big_chances": (0, 20), "big_chances_missed": (0, 20),
         "shots_inside_box": (0, 60), "shots_outside_box": (0, 60),
         "passes": (0, 1500), "accurate_passes": (0, 1500), "touches_opp_box": (0, 150),
@@ -32,7 +33,21 @@ RANGES = {
         **{c: (0, 10) for c in ["fm_xg", "fm_npxg", "fm_xg_open_play", "fm_xg_set_play", "fm_xgot"]},
     }.items()},
 }
-FLOAT_COLUMNS = {"home_xg", "away_xg"} | {f"{s}_{c}" for s in ("home", "away") for c in FM_FLOAT}
+
+# ---- data contract shared with EDA: config/data_contract.json overrides the constants above (they stay as fallback)
+CONTRACT_FILE = HERE.parent / "config" / "data_contract.json"
+if CONTRACT_FILE.exists():
+    _contract = json.loads(CONTRACT_FILE.read_text(encoding="utf-8"))
+    RANGES = {col: tuple(rng) for col, rng in _contract["ranges"].items()}
+    POSSESSION_TOLERANCE = _contract.get("possession_tolerance", POSSESSION_TOLERANCE)
+    FM_MIN_SEASON_COVERAGE = _contract.get("fotmob_min_season_coverage", FM_MIN_SEASON_COVERAGE)
+    REFEREE_MIN_MATCHES = _contract.get("referee_min_matches", REFEREE_MIN_MATCHES)
+    CLOSED_DOORS = tuple(pd.Timestamp(d) for d in _contract.get("closed_doors", CLOSED_DOORS))
+# a source that changed a statistic's definition mid-history: one column must hold one definition (DR-008, R13)
+MEASUREMENT_CHANGES = _contract.get("measurement_changes", []) if CONTRACT_FILE.exists() else []
+LEGACY_COLUMNS = [c + m["legacy_suffix"] for m in MEASUREMENT_CHANGES for c in m["columns"]]
+
+FLOAT_COLUMNS ={"home_xg", "away_xg"} | {f"{s}_{c}" for s in ("home", "away") for c in FM_FLOAT}
 
 log = []
 
@@ -102,6 +117,30 @@ def fix_consistency(df):
                 record(df, bad, c, np.nan, "R11", f"{part} > {whole}")
 
 
+def drop_sparse_fotmob(df):
+    """FotMob published some stats for only a handful of matches in a season (e.g. shots inside / outside the box
+    for 1-49 matches before 2016/17, several of them 0-0 while football-data counts 14-25 shots): unreliable
+    leftovers that would bias the rolling form. Keep a stat only in seasons where most FotMob matches have it."""
+    with_fm = df.fm_match_id.notna()
+    for col in FM_COLUMNS:
+        coverage = df[with_fm].groupby("season")[col].apply(lambda s: s.notna().mean())
+        sparse = coverage[(coverage > 0) & (coverage < FM_MIN_SEASON_COVERAGE)].index
+        record(df, df.season.isin(sparse) & df[col].notna(), col, np.nan, "R12",
+               f"FotMob published this stat for < {FM_MIN_SEASON_COVERAGE:.0%} of the season's matches")
+
+
+def split_measurement_changes(df):
+    """R13: values measured under the old definition move to <column>_legacy; the main column keeps one definition.
+    Nothing is lost (the legacy column keeps them) and rolling features no longer mix two scales."""
+    for change in MEASUREMENT_CHANGES:
+        old = df.season < change["valid_from_season"]
+        for col in change["columns"]:
+            legacy = col + change["legacy_suffix"]
+            df[legacy] = df[col].where(old)
+            record(df, old & df[col].notna(), col, np.nan, "R13",
+                   f"old definition before {change['valid_from_season']}: value moved to {legacy}")
+
+
 def fix_referees(df):
     counts = df.groupby(["season", "referee"]).size()
     single = df.referee.notna() & (df.referee.map(df.referee.value_counts()) == 1)
@@ -152,11 +191,13 @@ def main():
     df = drop_duplicates(df)
     fix_formats_and_ranges(df)
     fix_consistency(df)
+    drop_sparse_fotmob(df)
+    split_measurement_changes(df)
     fix_referees(df)
     fill_closed_doors(df)
     outside_window = check_season_window(df)
 
-    for c in [c for c in RANGES if c not in FLOAT_COLUMNS]:  # count columns back to integers
+    for c in [c for c in RANGES if c not in FLOAT_COLUMNS] + LEGACY_COLUMNS:  # count columns back to integers
         df[c] = pd.to_numeric(df[c], errors="coerce").round().astype("Int64")
     per_season = df.groupby("season").size()
     df["season_complete"] = df.season.map(per_season) == SEASON_MATCHES
@@ -164,6 +205,9 @@ def main():
 
     df.to_csv(OUT_DIR / "cleaned.csv", index=False)
     log_df = pd.DataFrame(log, columns=["match_id", "column", "old_value", "new_value", "rule", "reason"])
+    # action lets EDA tell measured values from values the pipeline removed or filled in
+    log_df["action"] = np.select([log_df.rule.eq("R1"), log_df.rule.eq("R9"), log_df.new_value.isna()],
+                                 ["dropped_row", "imputed", "nulled"], default="corrected")
     log_df.to_csv(OUT_DIR / "cleaning_log.csv", index=False)
 
     report = {

@@ -5,6 +5,7 @@ from collections import defaultdict, deque
 import numpy as np
 import pandas as pd
 
+from clean import CLOSED_DOORS
 from integrate import OUT_DIR
 
 WINDOW = 5
@@ -131,7 +132,9 @@ def build_features(matches):
 
     for r in df.itertuples(index=False):
         home, away, season = r.home_club_id, r.away_club_id, r.season
-        if r.is_played and season != elo_season: 
+        # regress Elo once per new season, also when the season's first row is still upcoming (pre-season
+        # predictions, hypothetical fixtures): otherwise its elo_diff would be ~25% wider than the training rows
+        if season != elo_season and (elo_season is None or season > elo_season):
             if elo_season is not None:
                 elo = {t: ELO_CARRY * v + (1 - ELO_CARRY) * ELO_START for t, v in elo.items()}
             elo_season = season
@@ -184,6 +187,8 @@ def build_features(matches):
     for k, v in implied_probs(out).items():
         out[k] = v
     out["position_diff"] = out.home_position - out.away_position
+    # DR-006: matches behind closed doors (COVID); known before kick-off
+    out["no_crowd"] = pd.to_datetime(out.date).between(*CLOSED_DOORS).astype(int)
     for c in DIFF_KEYS:
         out[f"diff_{c}"] = out[f"home_{c}"] - out[f"away_{c}"]
     return out
@@ -191,7 +196,8 @@ def build_features(matches):
 
 def feature_columns(out):
     return [c for c in out.columns if c not in ID_COLS + TARGETS and
-            (c in {"h2h_matches", "h2h_home_points", "h2h_home_goal_diff", "position_diff", "league_home_adv380"} or
+            (c in {"h2h_matches", "h2h_home_points", "h2h_home_goal_diff", "position_diff", "league_home_adv380",
+                   "no_crowd"} or
              c.startswith(("home_elo", "away_elo", "elo_", "odds_", "diff_", "home_position", "away_position")) or
              any(c == f"{s}_{k}" for s in ("home", "away") for k in FORM_KEYS) or
              c in {"home_home_points5", "home_home_goals_for5", "home_home_goals_against5",

@@ -55,9 +55,19 @@ def run_checks(m, f, feat_report):
     check("odds > 1", (odds.dropna(how="all") > 1).where(odds.notna(), True).all().all())
     poss = (m.home_possession + m.away_possession).dropna()
     check("FotMob possession home + away = 100 +- 2", poss.between(98, 102).all(), f"min {poss.min()}, max {poss.max()}")
+    # matches of the last freshness window may still be waiting for FotMob: that is a source delay, tracked by
+    # source_freshness.json (readiness Q6), not a join error; anything older must be joined
+    contract_file = OUT_DIR.parents[1] / "config" / "data_contract.json"
+    max_lag = json.loads(contract_file.read_text(encoding="utf-8")).get("freshness_max_lag_days", 7) \
+        if contract_file.exists() else 7
     fm_seasons = played[played.season.between("2011/12", CURRENT_SEASON)]
-    check("FotMob joined for every match since 2011/12", fm_seasons.fm_match_id.notna().all(),
-          f"{fm_seasons.fm_match_id.isna().sum()} without FotMob")
+    recent = pd.to_datetime(fm_seasons.date) > pd.to_datetime(played.date).max() - pd.Timedelta(days=max_lag)
+    waiting = fm_seasons[recent & fm_seasons.fm_match_id.isna()]
+    check(f"FotMob joined for every match since 2011/12 (except the last {max_lag} days)",
+          fm_seasons[~recent].fm_match_id.notna().all(), f"{fm_seasons[~recent].fm_match_id.isna().sum()} without FotMob")
+    if len(waiting):
+        warnings.append(f"{len(waiting)} matches of the last {max_lag} days still without FotMob "
+                        f"({waiting.date.min()} – {waiting.date.max()}): source delay, see source_freshness.json")
     manifest_file = OUT_DIR / "source_manifest.json"
     check("source_manifest.json exists (raw files pinned to a HF revision)", manifest_file.exists())
     if manifest_file.exists():

@@ -1,0 +1,9 @@
+{
+  "schema_version": 1,
+  "season_key": "năm bắt đầu mùa (2021 = mùa 2021/22)",
+  "train": [2000, 2021],
+  "dev": [2022, 2023],
+  "test_from": 2024,
+  "influence_eval_from": 2015,
+  "note": "EDA và Training cùng đọc file này. EDA chỉ chọn đặc trưng trên train + dev; test chỉ dùng để báo tỉ lệ thiếu và PSI."
+}

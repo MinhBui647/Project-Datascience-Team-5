@@ -1,0 +1,2 @@
+module,model,target,feature,coef_standardized,coef_raw_unit,feature_mean,feature_scale
+season,mô phỏng,,sigma (độ bất định sức mạnh đội),0.1,0.1,,

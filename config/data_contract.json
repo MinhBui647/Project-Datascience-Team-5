@@ -1,0 +1,254 @@
+{
+  "schema_version": 3,
+  "ranges": {
+    "home_goals": [
+      0,
+      20
+    ],
+    "away_goals": [
+      0,
+      20
+    ],
+    "ht_home_goals": [
+      0,
+      20
+    ],
+    "ht_away_goals": [
+      0,
+      20
+    ],
+    "home_shots": [
+      0,
+      60
+    ],
+    "away_shots": [
+      0,
+      60
+    ],
+    "home_shots_on_target": [
+      0,
+      60
+    ],
+    "away_shots_on_target": [
+      0,
+      60
+    ],
+    "home_corners": [
+      0,
+      30
+    ],
+    "away_corners": [
+      0,
+      30
+    ],
+    "home_fouls": [
+      0,
+      50
+    ],
+    "away_fouls": [
+      0,
+      50
+    ],
+    "home_yellow_cards": [
+      0,
+      11
+    ],
+    "away_yellow_cards": [
+      0,
+      11
+    ],
+    "home_red_cards": [
+      0,
+      20
+    ],
+    "away_red_cards": [
+      0,
+      20
+    ],
+    "home_xg": [
+      0,
+      10
+    ],
+    "away_xg": [
+      0,
+      10
+    ],
+    "attendance": [
+      0,
+      100000
+    ],
+    "home_possession": [
+      10,
+      90
+    ],
+    "home_pass_accuracy": [
+      0,
+      100
+    ],
+    "home_big_chances": [
+      0,
+      20
+    ],
+    "home_big_chances_missed": [
+      0,
+      20
+    ],
+    "home_shots_inside_box": [
+      0,
+      60
+    ],
+    "home_shots_outside_box": [
+      0,
+      60
+    ],
+    "home_passes": [
+      0,
+      1500
+    ],
+    "home_accurate_passes": [
+      0,
+      1500
+    ],
+    "home_touches_opp_box": [
+      0,
+      150
+    ],
+    "home_tackles": [
+      0,
+      80
+    ],
+    "home_interceptions": [
+      0,
+      60
+    ],
+    "home_clearances": [
+      0,
+      150
+    ],
+    "home_duels_won": [
+      0,
+      200
+    ],
+    "home_saves": [
+      0,
+      30
+    ],
+    "home_fm_xg": [
+      0,
+      10
+    ],
+    "home_fm_npxg": [
+      0,
+      10
+    ],
+    "home_fm_xg_open_play": [
+      0,
+      10
+    ],
+    "home_fm_xg_set_play": [
+      0,
+      10
+    ],
+    "home_fm_xgot": [
+      0,
+      10
+    ],
+    "away_possession": [
+      10,
+      90
+    ],
+    "away_pass_accuracy": [
+      0,
+      100
+    ],
+    "away_big_chances": [
+      0,
+      20
+    ],
+    "away_big_chances_missed": [
+      0,
+      20
+    ],
+    "away_shots_inside_box": [
+      0,
+      60
+    ],
+    "away_shots_outside_box": [
+      0,
+      60
+    ],
+    "away_passes": [
+      0,
+      1500
+    ],
+    "away_accurate_passes": [
+      0,
+      1500
+    ],
+    "away_touches_opp_box": [
+      0,
+      150
+    ],
+    "away_tackles": [
+      0,
+      80
+    ],
+    "away_interceptions": [
+      0,
+      60
+    ],
+    "away_clearances": [
+      0,
+      150
+    ],
+    "away_duels_won": [
+      0,
+      200
+    ],
+    "away_saves": [
+      0,
+      30
+    ],
+    "away_fm_xg": [
+      0,
+      10
+    ],
+    "away_fm_npxg": [
+      0,
+      10
+    ],
+    "away_fm_xg_open_play": [
+      0,
+      10
+    ],
+    "away_fm_xg_set_play": [
+      0,
+      10
+    ],
+    "away_fm_xgot": [
+      0,
+      10
+    ]
+  },
+  "possession_tolerance": 2,
+  "fotmob_min_season_coverage": 0.5,
+  "referee_min_matches": 5,
+  "closed_doors": [
+    "2020-06-17",
+    "2021-05-23"
+  ],
+  "season_matches": 380,
+  "known_short_seasons": [
+    "2003/04",
+    "2004/05"
+  ],
+  "freshness_max_lag_days": 7,
+  "disabled_sources": {
+    "understat": "Understat ngừng trả dữ liệu từ 11/2026 (API không còn trả JSON, snapshot của crawler lùi về 12/10). Không tải nữa; xG các mùa cũ (2014/15 – 31/10/2026) vẫn giữ để huấn luyện; xG mùa hiện tại dùng FotMob (fm_xg)."
+  },
+  "measurement_changes": [
+    {"columns": ["home_shots_on_target", "away_shots_on_target"], "valid_from_season": "2013/14",
+     "legacy_suffix": "_legacy",
+     "reason": "football-data đổi định nghĩa sút trúng đích từ 2013/14: tỉ lệ sút trúng đích / cú sút 0,55 -> 0,34 trong khi tổng cú sút không đổi; FotMob (nguồn độc lập) cũng có 7,1-7,5 ở 2011/12-2012/13 rồi giảm về ~4,8. Không có số cú sút bị chặn trước 2016/17 nên không quy đổi được: giá trị cũ chuyển sang cột *_legacy, cột chính chỉ giữ định nghĩa mới (DR-008)"}
+  ]
+}

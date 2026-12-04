@@ -1,0 +1,9 @@
+module,model,target,feature,coef_standardized,coef_raw_unit,feature_mean,feature_scale
+tactics,OVR prior (25th percentile per 90),total_points,DEF,,2.3518164435946463,,
+tactics,OVR prior (25th percentile per 90),total_points,FWD,,4.122538535290213,,
+tactics,OVR prior (25th percentile per 90),total_points,GK,,2.654384632081615,,
+tactics,OVR prior (25th percentile per 90),total_points,MID,,3.112648981161092,,
+tactics,OVR prior (25th percentile per 90),bps,DEF,,14.798870853916725,,
+tactics,OVR prior (25th percentile per 90),bps,FWD,,11.420229371000952,,
+tactics,OVR prior (25th percentile per 90),bps,GK,,16.52749360613811,,
+tactics,OVR prior (25th percentile per 90),bps,MID,,12.700650071349294,,

@@ -1,0 +1,9 @@
+experiment,setting,dev_log_loss,test_log_loss,test_mean_p_home,chosen_by_dev
+nguồn xác suất × trọng số mẫu,"logistic, trọng số bằng nhau",0.962362874633263,1.0109818537505995,0.4572721171845688,False
+nguồn xác suất × trọng số mẫu,"poisson, trọng số bằng nhau (đang dùng)",0.9604726846262412,1.008164712242438,0.44978505733395363,True
+nguồn xác suất × trọng số mẫu,"avg, trọng số bằng nhau",0.960874391426805,1.0090389793147732,0.4535285872592612,False
+nguồn xác suất × trọng số mẫu,"logistic, chu kỳ bán rã 8 mùa",0.9617295065284636,1.0093698578907924,0.447700993405888,False
+nguồn xác suất × trọng số mẫu,"poisson, chu kỳ bán rã 8 mùa",0.9605039087519627,1.0081316117572263,0.444978709000711,False
+nguồn xác suất × trọng số mẫu,"avg, chu kỳ bán rã 8 mùa",0.9606585234481585,1.0083519131044958,0.4463398512032995,False
+sức mạnh đội hình dự kiến (OVR 11 người) điều chỉnh xác suất,không (đang dùng),0.9547685360804654,1.008164712242438,0.4497850573339536,True
+sức mạnh đội hình dự kiến (OVR 11 người) điều chỉnh xác suất,có (hệ số +0.062 / 1 độ lệch chuẩn),0.961106691724781,1.0074249820912304,0.4497478174880195,False
