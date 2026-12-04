@@ -47,7 +47,10 @@ from ..services.network_service import get_network_graph
 from ..services.predictor_service import predict_matchup
 from ..services.tactical_service import get_league_tactical_map, get_tactical_matchup
 
+from .eda_routes import router as eda_router
+
 router = APIRouter()
+router.include_router(eda_router)
 
 
 def _clean_qa_items(qa_report: dict) -> tuple[int, int, list[QaCheckItem]]:

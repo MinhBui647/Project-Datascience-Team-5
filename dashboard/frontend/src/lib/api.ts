@@ -1,3 +1,4 @@
+import type { EdaExplorerResponse, EdaDiagnosticsResponse, EdaFeaturesResponse } from "@/types/eda";
 import type {
   ClubCompareResponse,
   ClubDetailResponse,
@@ -49,7 +50,31 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   return (await res.json()) as T;
 }
 
+export interface EdaFilters {
+  season?: string;
+  team?: string;
+  venue?: "all" | "home" | "away";
+  snapshot_date?: string;
+}
+
+function edaPath(path: string, filters: EdaFilters): string {
+  const query = new URLSearchParams();
+  Object.entries(filters).forEach(([key, value]) => {
+    if (value !== undefined && value !== "") query.set(key, value);
+  });
+  return `${path}${query.size ? `?${query.toString()}` : ""}`;
+}
+
 export const forecastApi = {
+  getEdaExplorer: (filters: EdaFilters = {}) =>
+    apiFetch<EdaExplorerResponse>(edaPath("eda/explorer", filters)),
+
+  getEdaDiagnostics: (filters: Pick<EdaFilters, "season" | "snapshot_date"> = {}) =>
+    apiFetch<EdaDiagnosticsResponse>(edaPath("eda/diagnostics", filters)),
+
+  getEdaFeatures: (filters: Pick<EdaFilters, "season" | "snapshot_date"> = {}) =>
+    apiFetch<EdaFeaturesResponse>(edaPath("eda/features", filters)),
+
   getMeta: () => apiFetch<MetaResponse>("meta"),
 
   predict: (payload: PredictRequest) =>

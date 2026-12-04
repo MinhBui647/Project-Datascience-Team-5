@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 import logging
+import os
+import threading
 from typing import AsyncIterator
 
 from fastapi import FastAPI, Request
@@ -21,7 +23,9 @@ logger = logging.getLogger(__name__)
 async def lifespan(app: FastAPI) -> AsyncIterator[None]:
     """Warm up DataStore & joblib models once at startup and run background live sync."""
     get_store()
-    stop_sync = start_background_sync_loop()
+    stop_sync = (start_background_sync_loop()
+                 if os.getenv("LIVE_SYNC_ENABLED", "true").lower() not in {"0", "false", "no"}
+                 else threading.Event())
     try:
         yield
     finally:

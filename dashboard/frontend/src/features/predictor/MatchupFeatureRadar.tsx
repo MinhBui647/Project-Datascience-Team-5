@@ -88,7 +88,7 @@ export function MatchupFeatureRadar({
       : `Tính đến ${snapshotDate}`
     : null;
 
-  const h2hTimeline = h2h.timeline ?? [];
+  const h2hTimeline = useMemo(() => h2h.timeline ?? [], [h2h.timeline]);
   const h2hTimelineOption = useMemo<EChartsOption | null>(() => {
     if (!h2hTimeline.length) return null;
     return {

@@ -1,5 +1,6 @@
 "use client";
 
+import type { FC } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
@@ -38,7 +39,7 @@ function pickHoldoutRows(rows: PostProcessingRow[]): {
   return { base, draw, temp };
 }
 
-export function DeepDiagnosticsView({ meta: _meta }: { meta?: MetaResponse } = {}) {
+export const DeepDiagnosticsView: FC<{ meta?: MetaResponse }> = () => {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const isExpert = audienceMode === "expert";
@@ -166,4 +167,4 @@ export function DeepDiagnosticsView({ meta: _meta }: { meta?: MetaResponse } = {
       </div>
     </div>
   );
-}
+};

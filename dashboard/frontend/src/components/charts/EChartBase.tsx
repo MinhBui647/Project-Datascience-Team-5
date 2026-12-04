@@ -106,6 +106,7 @@ export function EChartBase({
     const resolved = resolveChartFonts(
       {
         ...option,
+        ...(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { animation: false } : {}),
         textStyle: { fontFamily: CHART_FONT_SANS, ...option.textStyle },
       },
       styles,

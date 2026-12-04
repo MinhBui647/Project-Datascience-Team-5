@@ -7,13 +7,16 @@ from pathlib import Path
 
 # Resolve repo root: dashboard/backend/app/core/config.py -> parents[4]
 REPO_ROOT = Path(__file__).resolve().parents[4]
+DATA_ROOT = Path(os.getenv("EPL_DATA_ROOT", str(REPO_ROOT))).resolve()
 
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
+if str(DATA_ROOT) not in sys.path:
+    sys.path.append(str(DATA_ROOT))
 
-CLEAN_DIR = REPO_ROOT / "clean"
+CLEAN_DIR = DATA_ROOT / "clean"
 MODELING_DIR = CLEAN_DIR / "modeling_outputs"
-LINK_DIR = REPO_ROOT / "link_analysis" / "results"
+LINK_DIR = DATA_ROOT / "link_analysis" / "results"
 
 
 def get_cors_origins() -> list[str]:

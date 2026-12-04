@@ -14,18 +14,16 @@ import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { AudienceMode } from "@/stores/useDashboardStore";
-import type { ClubDetailResponse, EdaResponse } from "@/types/forecast";
+import type { ClubDetailResponse } from "@/types/forecast";
 
 type ClubChartTab = "elo" | "venue" | "seasons";
 
 export function HistoricalEdaCharts({
-  eda,
   clubDetail,
   theme,
   audienceMode,
   onPredictClub,
 }: {
-  eda?: EdaResponse;
   clubDetail?: ClubDetailResponse;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
@@ -35,95 +33,6 @@ export function HistoricalEdaCharts({
   const isExpert = audienceMode === "expert";
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [clubChartTab, setClubChartTab] = useState<ClubChartTab>("elo");
-
-  const edaOption = useMemo<EChartsOption | null>(() => {
-    if (!eda) return null;
-    const seasons = eda.seasons.map((s) => s.season);
-    const covidIdx = seasons.indexOf("2020/21");
-    const covidVal = covidIdx >= 0 ? eda.seasons[covidIdx]?.home_adv_pct : undefined;
-
-    return {
-      tooltip: {
-        ...getLabTooltipStyle(theme),
-        trigger: "axis",
-      },
-      legend: {
-        top: 0,
-        itemGap: 12,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
-      },
-      grid: { top: 56, left: 46, right: 16, bottom: 44 },
-      xAxis: {
-        type: "category",
-        data: seasons,
-        axisLabel: {
-          interval: 2,
-          color: palette.textMuted,
-          fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
-          rotate: 35,
-        },
-      },
-      yAxis: {
-        type: "value",
-        axisLabel: {
-          formatter: "{value}%",
-          color: palette.textMuted,
-          fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
-        },
-        splitLine: { lineStyle: { color: palette.hairline } },
-      },
-      series: [
-        {
-          name: "Chủ nhà thắng (%)",
-          type: "line",
-          data: eda.seasons.map((s) => s.home_win_pct),
-          symbol: "circle",
-          symbolSize: 5,
-          itemStyle: { color: palette.emerald },
-          lineStyle: { width: 2.2, color: palette.emerald },
-        },
-        {
-          name: "Khách thắng (%)",
-          type: "line",
-          data: eda.seasons.map((s) => s.away_win_pct),
-          symbol: "circle",
-          symbolSize: 5,
-          itemStyle: { color: palette.violet },
-          lineStyle: { width: 2.2, color: palette.violet },
-        },
-        {
-          name: "Lợi thế sân nhà (H% - A%)",
-          type: "bar",
-          // Explicit series color fixes ECharts legend swatch mismatch!
-          itemStyle: { color: palette.emerald, opacity: 0.45 },
-          data: eda.seasons.map((s) => ({
-            value: s.home_adv_pct,
-            itemStyle: {
-              color: s.home_adv_pct < 0 ? palette.rose : palette.emerald,
-              opacity: s.home_adv_pct < 0 ? 0.85 : 0.35,
-            },
-          })),
-          barMaxWidth: 14,
-          ...(covidIdx >= 0 && covidVal !== undefined
-            ? {
-                markPoint: {
-                  symbolSize: 36,
-                  label: {
-                    fontSize: 9.5,
-                    color: "#FFFFFF",
-                    formatter: `COVID\n${covidVal > 0 ? "+" : ""}${covidVal.toFixed(1)}%`,
-                  },
-                  itemStyle: { color: palette.rose },
-                  data: [{ name: "COVID 2020/21", coord: [covidIdx, covidVal] }],
-                },
-              }
-            : {}),
-        },
-      ],
-    };
-  }, [eda, theme, palette]);
 
   const clubEloOption = useMemo<EChartsOption | null>(() => {
     if (!clubDetail) return null;
@@ -165,7 +74,7 @@ export function HistoricalEdaCharts({
           symbolSize: 6,
           itemStyle: { color: palette.emerald },
           lineStyle: { width: 2.5, color: palette.emerald },
-          areaStyle: { color: "rgba(16, 185, 129, 0.12)" },
+          areaStyle: { color: palette.emerald, opacity: 0.08 },
           markLine: {
             silent: true,
             symbol: "none",
@@ -302,61 +211,8 @@ export function HistoricalEdaCharts({
       : clubDetail.match_log.slice(0, 5)
     : [];
 
-  const edaSeasons = eda?.seasons ?? [];
-  const firstEdaSeason = edaSeasons[0]?.season ?? "";
-  const lastEdaSeasonRow = edaSeasons[edaSeasons.length - 1];
-  const edaTitleRange =
-    firstEdaSeason && lastEdaSeasonRow
-      ? ` (${firstEdaSeason} – ${lastEdaSeasonRow.season})`
-      : "";
-  const edaFooterNote = lastEdaSeasonRow
-    ? lastEdaSeasonRow.n_matches < 380
-      ? `* Mùa ${lastEdaSeasonRow.season} mới đá ${lastEdaSeasonRow.n_matches} trận (đang diễn ra)`
-      : `* Mùa ${lastEdaSeasonRow.season} đã hoàn tất (${lastEdaSeasonRow.n_matches} trận)`
-    : "";
-  const clubSeasonsCount =
-    clubDetail?.venue_by_season?.length ??
-    clubDetail?.elo_history.length ??
-    eda?.total_seasons;
-  const clubSeasonsLabel = clubSeasonsCount ? `${clubSeasonsCount} mùa` : "các mùa";
-
   return (
-    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-      {/* Multi-Season EDA */}
-      <div className="dash-card">
-        <div className="dash-card-header">
-          <div>
-            <h3 className="dash-card-title">
-              Xu hướng {eda?.total_seasons ? `${eda.total_seasons} mùa giải` : "nhiều mùa giải"}
-              {edaTitleRange}
-            </h3>
-            <p className="dash-card-subtitle">
-              Điểm nhấn: Mùa COVID 2020/21 không khán giả khiến lợi thế sân nhà tụt xuống -2.4%
-            </p>
-          </div>
-          {eda ? (
-            <Badge tone="neutral">
-              {eda.total_matches.toLocaleString()} trận · TB {eda.overall_avg_goals} bàn/trận
-            </Badge>
-          ) : null}
-        </div>
-        <div className="dash-card-body">
-          <EChartBase
-            option={edaOption}
-            height={310}
-            ariaLabel={`Xu hướng ${eda?.total_seasons ?? "nhiều"} mùa giải EPL`}
-          />
-        </div>
-        <div className="dash-card-footer">
-          <span>{edaFooterNote}</span>
-          {eda ? (
-            <span className="font-mono">
-              H {eda.overall_home_pct}% · D {eda.overall_draw_pct}% · A {eda.overall_away_pct}%
-            </span>
-          ) : null}
-        </div>
-      </div>
-
+    <div className="space-y-5">
       {/* Selected Club Profile */}
       {clubDetail ? (
         <div className="dash-card">
@@ -408,7 +264,7 @@ export function HistoricalEdaCharts({
                 value={clubChartTab}
                 onChange={setClubChartTab}
                 options={[
-                  { value: "elo", label: isExpert ? `Elo ${clubSeasonsLabel}` : `Sức mạnh ${clubSeasonsLabel}` },
+                  { value: "elo", label: isExpert ? "Lịch sử Elo" : "Lịch sử sức mạnh" },
                   { value: "venue", label: "Sân nhà / Khách" },
                   { value: "seasons", label: "So sánh các mùa" },
                 ]}

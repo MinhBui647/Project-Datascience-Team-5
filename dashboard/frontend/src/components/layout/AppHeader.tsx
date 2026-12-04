@@ -52,6 +52,7 @@ export function AppHeader({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const toggleAudienceMode = useDashboardStore((s) => s.toggleAudienceMode);
   const activeTab = useDashboardStore((s) => s.activeTab);
+  const labSubTab = useDashboardStore((s) => s.labSubTab);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
   const season = useDashboardStore((s) => s.season);
   const setSeason = useDashboardStore((s) => s.setSeason);
@@ -60,7 +61,8 @@ export function AppHeader({
   const closeStory = useDashboardStore((s) => s.closeStory);
 
   const seasons = meta?.seasons ?? (season ? [season] : []);
-  const showSeasonSelect = activeTab === "predict" || activeTab === "overview";
+  const showSeasonSelect = activeTab === "predict" || activeTab === "overview"
+    || (activeTab === "lab" && labSubTab === "quality");
 
   useEffect(() => {
     if (!refreshFeedback) return;
