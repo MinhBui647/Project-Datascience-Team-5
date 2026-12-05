@@ -10,7 +10,7 @@ import { CHART_FONT_MONO, escapeHtml, getHeatmapLabelColor, getLabPalette, getLa
 import { EmptyState } from "@/components/ui/EmptyState";
 
 const number = (n: number) => n.toLocaleString("vi-VN");
-const signed = (n: number | null) => n === null ? "—" : `${n > 0 ? "+" : ""}${n.toFixed(2)}`;
+const signed = (n: number | null) => n === null ? "—" : `${n > 0 ? "+" : ""}${n.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 const shortLabels: Record<string, string> = { elo_diff: "Elo", diff_points5: "Điểm TB", diff_ppg: "Điểm/trận mùa", diff_goals_for5: "Bàn ghi TB", diff_xg5: "xG TB", diff_possession5: "Giữ bóng TB", position_diff: "Thứ hạng", h2h_home_points: "Đối đầu" };
 const descriptiveCaution = (text: string) => text
   .replace("Chuỗi không phải biến số; cần mã hóa có chủ đích nếu dùng trong mô hình.", "Chuỗi mô tả kết quả và không được tính hệ số tương quan.")
@@ -37,7 +37,7 @@ export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesRespons
     aria: { enabled: true },
     tooltip: { ...getLabTooltipStyle(theme), formatter: (params: unknown) => {
       const row = sortedGroups[(params as { dataIndex: number }).dataIndex];
-      return row ? `<strong>${escapeHtml(row.group)}</strong><br/>${row.n_features} đặc trưng<br/>Độ phủ trung bình: ${row.coverage_pct.toFixed(1)}%<br/>Mỗi biến tính trên ${number(data.n_matches)} trận đang chọn.` : "";
+      return row ? `<strong>${escapeHtml(row.group)}</strong><br/>${row.n_features} đặc trưng<br/>Độ phủ trung bình: ${row.coverage_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%<br/>Mỗi biến tính trên ${number(data.n_matches)} trận đang chọn.` : "";
     } },
     grid: { top: 8, left: 155, right: 43, bottom: 30 },
     xAxis: { type: "value", min: 0, max: 100, splitNumber: 2, axisLabel: { color: palette.textMuted, formatter: "{value}%", fontSize: 10 }, splitLine: { lineStyle: { color: palette.hairline } } },
@@ -72,10 +72,10 @@ export function EdaFeatureCatalogue({ data, sample }: { data: EdaFeaturesRespons
   return <div className="space-y-6 border-t border-hairline pt-5">
     <div className="min-w-0 space-y-5">
       <div className="min-w-0">
-        <h4 className="text-sm font-semibold text-ink">Nhóm nào có đủ dữ liệu để phân tích?</h4>
-        <p className="mt-1 text-xs leading-relaxed text-ink-muted">Thanh càng dài, nhóm càng ít thiếu dữ liệu. Màu vàng đánh dấu độ phủ dưới 80% để lưu ý sự khác nhau về số trận quan sát.</p>
+        <h4 className="text-sm font-semibold text-ink">Độ phủ dữ liệu theo nhóm đặc trưng</h4>
+        <p className="mt-1 text-xs leading-relaxed text-ink-muted">Màu vàng đánh dấu nhóm phủ dưới 80% trên số trận đang chọn.</p>
         <EChartBase option={coverageOption} height={Math.max(390, groups.length * 30 + 40)} ariaLabel="Độ phủ trung bình của toàn bộ nhóm đặc trưng bóng đá" />
-        <p className="text-[11px] leading-relaxed text-ink-muted">Mỗi biến được đối chiếu với {number(data.n_matches)} trận đang chọn. Thanh là trung bình độ phủ của từng biến trong nhóm; tỷ lệ trận có đủ đồng thời cả nhóm có thể thấp hơn.</p>
+        <p className="text-[11px] leading-relaxed text-ink-muted">Trung bình độ phủ từng biến trên {number(data.n_matches)} trận (độ phủ cả nhóm có thể thấp hơn).</p>
       </div>
       <details className="min-w-0 border-t border-hairline pt-4" onToggle={(event) => setCorrelationOpen(event.currentTarget.open)}>
         <summary className="cursor-pointer text-sm font-semibold text-ink">Xem ma trận liên hệ giữa {axes.length} chỉ số đại diện</summary>

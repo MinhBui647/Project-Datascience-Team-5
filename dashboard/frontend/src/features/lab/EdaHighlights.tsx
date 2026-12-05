@@ -73,9 +73,9 @@ export function EdaHighlights() {
     <section className="dash-card overflow-hidden" aria-labelledby="eda-highlights-title">
       <div className="dash-card-header flex-wrap gap-3">
         <div>
-          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-info-ink"><BookOpen size={12} aria-hidden="true" /> Bắt đầu từ những câu hỏi về dữ liệu</p>
-          <h2 id="eda-highlights-title" className="text-xl font-semibold tracking-tight text-ink">Những điều đáng chú ý về Ngoại hạng Anh</h2>
-          <p className="dash-card-subtitle">Toàn cảnh lịch sử: sân nhà có lợi thế không, bàn thắng thay đổi ra sao và dữ liệu còn thiếu ở đâu?</p>
+          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-info-ink"><BookOpen size={12} aria-hidden="true" /> Tổng quan bằng chứng dữ liệu</p>
+          <h2 id="eda-highlights-title" className="text-xl font-semibold tracking-tight text-ink">Điểm nhấn lịch sử Ngoại hạng Anh</h2>
+          <p className="dash-card-subtitle">Lợi thế sân nhà, nhịp ghi bàn và độ phủ dữ liệu toàn lịch sử.</p>
         </div>
         <Badge tone="info">Toàn lịch sử · {number(history.seasons.length)} mùa</Badge>
       </div>
@@ -83,26 +83,26 @@ export function EdaHighlights() {
       <div className="grid grid-cols-1 md:grid-cols-2">
         <article className="min-w-0 border-b border-hairline p-5 md:border-r sm:p-6">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-positive-ink">Lợi thế sân nhà</p>
-          <h3 className="mt-2 text-base font-semibold text-ink">Đội chủ nhà có tỷ lệ thắng cao hơn</h3>
+          <h3 className="mt-2 text-base font-semibold text-ink">Chủ nhà thắng nhiều hơn đội khách</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-positive-ink">{homeEdge >= 0 ? "+" : ""}{number(homeEdge, 1)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">điểm phần trăm</span></p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Trong <strong className="text-ink">{number(matches)} trận của {complete.length} mùa đủ dữ liệu</strong>, chủ nhà thắng {number(home, 1)}%, còn đội khách thắng {number(away, 1)}%. Chủ nhà cũng ghi nhiều hơn trung bình {number(mean("avg_home_goals") - mean("avg_away_goals"), 2)} bàn mỗi trận.</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Trong <strong className="text-ink">{number(matches)} trận / {complete.length} mùa đủ</strong>: chủ nhà thắng {number(home, 1)}%, khách {number(away, 1)}% (chênh +{number(mean("avg_home_goals") - mean("avg_away_goals"), 2)} bàn/trận).</p>
           <div className="mt-3"><EChartBase option={charts.outcomes} height={78} ariaLabel="Tỷ lệ chủ nhà thắng, hòa và đội khách thắng trên các mùa đủ trận" /></div>
-          {reversed.length ? <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">Riêng {reversed.map((row) => `mùa ${row.season}, tỷ lệ thắng của đội khách cao hơn ${number(Math.abs(row.home_adv_pct), 1)} điểm phần trăm`).join("; ")}. Dữ liệu này chưa cho biết nguyên nhân.</p> : null}
+          {reversed.length ? <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">Riêng {reversed.map((row) => `${row.season}: khách cao hơn ${number(Math.abs(row.home_adv_pct), 1)} điểm %`).join("; ")} (chưa cho biết nguyên nhân).</p> : null}
         </article>
 
         <article className="min-w-0 border-b border-hairline p-5 sm:p-6">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-info-ink">Xu hướng bàn thắng</p>
-          <h3 className="mt-2 text-base font-semibold text-ink">Mùa nào có nhiều bàn thắng nhất?</h3>
+          <h3 className="mt-2 text-base font-semibold text-ink">Mùa {peak?.season ?? ""} nhiều bàn nhất ({number(peak?.avg_total_goals ?? 0, 2)})</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-info-ink">{number(peak?.avg_total_goals ?? 0, 2)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">bàn / trận</span></p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Đây là mức trung bình của mùa <strong className="text-ink">{peak?.season}</strong>. Mùa {low?.season} có ít bàn nhất, với {number(low?.avg_total_goals ?? 0, 2)} bàn mỗi trận. Các mùa trong biểu đồ đều có đủ 380 trận.</p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Đỉnh <strong className="text-ink">{peak?.season}</strong> ({number(peak?.avg_total_goals ?? 0, 2)}); đáy {low?.season} ({number(low?.avg_total_goals ?? 0, 2)} bàn/trận). Chỉ tính mùa đủ 380 trận.</p>
           <div className="mt-3"><EChartBase option={charts.goals} height={114} ariaLabel="Nhịp ghi bàn trên từng mùa Premier League đủ 380 trận" /></div>
         </article>
 
         <article className="min-w-0 border-b border-hairline p-5 md:border-r md:border-b-0 sm:p-6">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-warning-ink">Độ phủ dữ liệu</p>
-          <h3 className="mt-2 text-base font-semibold text-ink">Nhiều trận lịch sử chưa có chỉ số xG</h3>
-          <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-warning-ink">{xg ? number(100 - xg.coverage_pct, 1) : "—"}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">% trận thiếu chỉ số xG gần đây</span></p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Chỉ <strong className="text-ink">{number(xg?.n_valid ?? 0)} trong {number(featureData.n_matches)} trận</strong> có đủ dữ liệu để tính chênh lệch xG gần đây. Nhiều mùa cũ chưa được thu thập chỉ số này; ô trống không đồng nghĩa với số 0.</p>
+          <h3 className="mt-2 text-base font-semibold text-ink">{xg ? number(100 - xg.coverage_pct, 1) : "—"}% trận lịch sử thiếu xG</h3>
+          <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-warning-ink">{xg ? number(100 - xg.coverage_pct, 1) : "—"}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">% trận thiếu xG gần đây</span></p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Chỉ <strong className="text-ink">{number(xg?.n_valid ?? 0)}/{number(featureData.n_matches)} trận</strong> có xG gần đây (mùa cũ chưa thu thập; ô trống ≠ 0).</p>
           <div className="mt-5 divide-y divide-hairline">
             {["elo_diff", "diff_xg5", "diff_possession5"].map((key) => featureData.features.find((row) => row.feature === key)).filter((row) => row !== undefined).map((row) => <div key={row.feature} className="flex items-start justify-between gap-3 py-2.5 text-xs"><span className="text-ink-secondary">{row.label}</span><span className="shrink-0 font-mono tabular-nums text-ink">{number(row.coverage_pct, 1)}% có dữ liệu</span></div>)}
           </div>
@@ -110,9 +110,9 @@ export function EdaHighlights() {
 
         <article className="min-w-0 p-5 sm:p-6">
           <p className="text-[10px] font-semibold uppercase tracking-widest text-info-ink">So sánh có cùng cơ sở</p>
-          <h3 className="mt-2 text-base font-semibold text-ink">Đổi tập trận có thể làm đổi cả nhận xét</h3>
-          <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-ink">{number(featureData.common_n)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">trận đủ dữ liệu để so sánh</span></p>
-          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Tập này có đủ {featureData.features.length} chỉ số đại diện, nhưng chỉ chiếm {number(featureData.n_matches ? 100 * featureData.common_n / featureData.n_matches : 0, 1)}% số trận đang có. Các hệ số dưới đây đều dùng cùng những trận ấy. Kết quả trên mẫu đủ chỉ số có thể khác toàn lịch sử, vì nhiều thống kê chỉ có ở các mùa gần đây.</p>
+          <h3 className="mt-2 text-base font-semibold text-ink">Độ phủ đủ {featureData.features.length} chỉ số: {number(featureData.n_matches ? 100 * featureData.common_n / featureData.n_matches : 0, 1)}%</h3>
+          <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-ink">{number(featureData.common_n)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">trận đủ dữ liệu so sánh</span></p>
+          <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Chỉ chiếm {number(featureData.n_matches ? 100 * featureData.common_n / featureData.n_matches : 0, 1)}% số trận (thiên về mùa gần đây), nên kết quả có thể khác toàn lịch sử.</p>
           <div className="mt-4 divide-y divide-hairline" aria-label="Tương quan các biến trên mẫu chung">
             {core.map((row) => <div key={row.feature} className="flex items-start justify-between gap-3 py-2 text-xs"><span className="text-ink-secondary">{row.label}</span><span className="shrink-0 font-mono tabular-nums text-info-ink">{row.rho_common === null ? "Chưa đủ mẫu" : `${row.rho_common > 0 ? "+" : ""}${number(row.rho_common, 3)}`}</span></div>)}
           </div>
@@ -120,7 +120,7 @@ export function EdaHighlights() {
       </div>
 
       <div className="flex flex-col gap-3 border-t border-hairline px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p className="max-w-3xl text-[11px] leading-relaxed text-ink-muted">Tổng quan này dùng toàn bộ lịch sử đang nạp; các phân tích bên dưới dùng mùa bạn chọn. Mỗi kết luận cần được đọc cùng phạm vi, số trận và độ đầy đủ của dữ liệu. Các mối liên hệ quan sát được chưa cho biết nguyên nhân.</p>
+        <p className="max-w-3xl text-[11px] leading-relaxed text-ink-muted">Trên đây là toàn lịch sử; phần dưới lọc theo mùa chọn. Các liên hệ quan sát được chưa cho biết nguyên nhân.</p>
         <button type="button" onClick={() => setActiveTab("overview")} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xem diễn biến qua mùa và từng CLB<ArrowRight size={13} aria-hidden="true" /></button>
       </div>
     </section>

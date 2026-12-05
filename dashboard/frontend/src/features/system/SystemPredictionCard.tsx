@@ -5,6 +5,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Calendar,
+  ChevronDown,
   Clock,
   HelpCircle,
   Info,
@@ -62,11 +63,26 @@ function resolveConclusionBadge(level: string | null): {
   return { label: level, tone: "neutral" };
 }
 
+function isUncertainConclusion(
+  conclusion: string | null | undefined,
+  conclusionLevel: string | null | undefined,
+): boolean {
+  const normConclusion = (conclusion ?? "").trim().toLowerCase();
+  const hasUncertainText =
+    normConclusion.includes("khó đoán") || normConclusion.includes("cân bằng");
+  const missingLevel = !conclusionLevel || conclusionLevel.trim().length === 0;
+  return hasUncertainText || missingLevel;
+}
+
 function resolveResultStatus(
   predResult: string,
   homeTeam: string,
   awayTeam: string,
+  isUncertain = false,
 ): { label: string; tone: BadgeTone } {
+  if (isUncertain) {
+    return { label: "Cân bằng · Dưới ngưỡng chắc", tone: "neutral" };
+  }
   const code = predResult.trim().toUpperCase();
   if (code === "D") {
     return { label: "Dễ hòa", tone: "warning" };
@@ -247,6 +263,7 @@ export function SystemPredictionCard({
 }: SystemPredictionCardProps) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const isExpert = audienceMode === "expert";
+  const [upcomingOpen, setUpcomingOpen] = useState(false);
 
   const { data, isLoading, isError, error, refetch } = useQuery({
     queryKey: ["system", "predictions", homeTeam, awayTeam],
@@ -302,11 +319,19 @@ export function SystemPredictionCard({
   const barDrawWidth = (pDrawPct / probTotal) * 100;
   const barAwayWidth = Math.max(0, 100 - barHomeWidth - barDrawWidth);
 
+  const isUncertain = active
+    ? isUncertainConclusion(active.conclusion, active.conclusion_level)
+    : false;
   const conclusionBadge = active
     ? resolveConclusionBadge(active.conclusion_level)
     : null;
   const resultStatus = active
-    ? resolveResultStatus(active.pred_result, active.home_team, active.away_team)
+    ? resolveResultStatus(
+        active.pred_result,
+        active.home_team,
+        active.away_team,
+        isUncertain,
+      )
     : null;
 
   const maxAbsImpact = active
@@ -333,14 +358,30 @@ export function SystemPredictionCard({
 
   return (
     <section className="space-y-4">
-      {/* Thanh chọn nhanh trận sắp đá (5 vòng tới) */}
+      {/* Thanh chọn nhanh trận sắp đá (thu gọn mặc định để giữ khối xác suất & tỷ số trên fold) */}
       {data.upcoming.length > 0 ? (
-        <div className="rounded-xl border border-hairline bg-surface p-4">
-          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
-              <Calendar size={14} className="text-positive-ink" />
-              <span>Chọn nhanh trận sắp đá ({data.upcoming.length} trận)</span>
-            </div>
+        <div className="rounded-xl border border-hairline bg-surface px-4 py-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <button
+              type="button"
+              onClick={() => setUpcomingOpen((v) => !v)}
+              aria-expanded={upcomingOpen}
+              className="inline-flex items-center gap-2 text-xs font-semibold text-ink hover:text-positive-ink cursor-pointer transition-colors"
+            >
+              <Calendar size={14} className="text-positive-ink shrink-0" />
+              <span>
+                {upcomingOpen
+                  ? `Thu gọn danh sách ${data.upcoming.length} trận sắp đá`
+                  : `Mở danh sách ${data.upcoming.length} trận sắp đá`}
+              </span>
+              <ChevronDown
+                size={14}
+                className={cn(
+                  "text-ink-muted transition-transform duration-200",
+                  upcomingOpen && "rotate-180",
+                )}
+              />
+            </button>
             {effectiveDataAsOf ? (
               <span className="text-[11px] text-ink-muted tabular-nums">
                 Dữ liệu tính đến: {formatDateVi(effectiveDataAsOf)}
@@ -348,55 +389,57 @@ export function SystemPredictionCard({
             ) : null}
           </div>
 
-          <div className="flex gap-2 overflow-x-auto pb-1">
-            {data.upcoming.map((match) => {
-              const selected = isSameMatchup(
-                match.home_team,
-                match.away_team,
-                homeTeam,
-                awayTeam,
-              );
-              return (
-                <button
-                  key={match.match_id || `${match.home_team}-${match.away_team}-${match.date}`}
-                  type="button"
-                  onClick={() =>
-                    onSelectMatch?.(
-                      match.home_team,
-                      match.away_team,
-                      match.match_id || undefined,
-                    )
-                  }
-                  className={cn(
-                    "group shrink-0 rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
-                    selected
-                      ? "border-positive-border bg-positive-bg/70 text-ink"
-                      : "border-hairline bg-subtle/60 text-ink-secondary hover:border-hairline-strong hover:bg-elevated",
-                  )}
-                >
-                  <div className="flex items-center gap-1.5 text-xs font-semibold">
-                    <ClubCrest teamName={match.home_team} size="xs" />
-                    <span className="text-ink">{match.home_team}</span>
-                    <span className="text-ink-muted">vs</span>
-                    <span className="text-ink">{match.away_team}</span>
-                    <ClubCrest teamName={match.away_team} size="xs" />
-                  </div>
-                  <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
-                    <span className="inline-flex items-center gap-1">
-                      <Clock size={11} />
-                      {formatDateVi(match.date)}
-                      {match.kickoff_time ? ` · ${match.kickoff_time}` : ""}
-                    </span>
-                    {match.is_overdue ? (
-                      <Badge tone="warning" size="sm">
-                        Chờ kết quả
-                      </Badge>
-                    ) : null}
-                  </div>
-                </button>
-              );
-            })}
-          </div>
+          {upcomingOpen ? (
+            <div className="mt-3 flex gap-2 overflow-x-auto pb-1">
+              {data.upcoming.map((match) => {
+                const selected = isSameMatchup(
+                  match.home_team,
+                  match.away_team,
+                  homeTeam,
+                  awayTeam,
+                );
+                return (
+                  <button
+                    key={match.match_id || `${match.home_team}-${match.away_team}-${match.date}`}
+                    type="button"
+                    onClick={() =>
+                      onSelectMatch?.(
+                        match.home_team,
+                        match.away_team,
+                        match.match_id || undefined,
+                      )
+                    }
+                    className={cn(
+                      "group shrink-0 rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+                      selected
+                        ? "border-positive-border bg-positive-bg/70 text-ink"
+                        : "border-hairline bg-subtle/60 text-ink-secondary hover:border-hairline-strong hover:bg-elevated",
+                    )}
+                  >
+                    <div className="flex items-center gap-1.5 text-xs font-semibold">
+                      <ClubCrest teamName={match.home_team} size="xs" />
+                      <span className="text-ink">{match.home_team}</span>
+                      <span className="text-ink-muted">vs</span>
+                      <span className="text-ink">{match.away_team}</span>
+                      <ClubCrest teamName={match.away_team} size="xs" />
+                    </div>
+                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
+                      <span className="inline-flex items-center gap-1">
+                        <Clock size={11} />
+                        {formatDateVi(match.date)}
+                        {match.kickoff_time ? ` · ${match.kickoff_time}` : ""}
+                      </span>
+                      {match.is_overdue ? (
+                        <Badge tone="warning" size="sm">
+                          Chờ kết quả
+                        </Badge>
+                      ) : null}
+                    </div>
+                  </button>
+                );
+              })}
+            </div>
+          ) : null}
         </div>
       ) : null}
 
@@ -525,6 +568,12 @@ export function SystemPredictionCard({
               <h3 className="text-xl sm:text-2xl font-bold tracking-tight text-ink">
                 {active.conclusion}
               </h3>
+
+              {isUncertain ? (
+                <p className="mt-1.5 text-xs text-ink-secondary">
+                  {active.home_team} {pHomePct}% vs {active.away_team} {pAwayPct}% — chưa đạt ngưỡng chắc tay của hệ thống.
+                </p>
+              ) : null}
 
               {!isScheduled ? (
                 <p className="mt-1.5 text-xs text-ink-muted flex items-center gap-1.5">

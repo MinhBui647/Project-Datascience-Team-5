@@ -67,7 +67,7 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
     df = _prepare_test_df(store)
     n_test = len(df)
 
-    # Test metrics table (pure football models only, excluding bookmaker/odds benchmarks)
+    # Test metrics table (including Bookmaker market reference; H9 remains excluded below)
     test_metrics = [
         TestMetricRow(
             model=str(r.model),
@@ -78,7 +78,6 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
             accuracy=round(float(r.accuracy), 4),
         )
         for r in store.test_metrics.itertuples()
-        if "bookmaker" not in str(r.model).lower() and "odds" not in str(r.model).lower()
     ]
 
     # Pure-football hypotheses H1-H8 + H10 from Link Analysis (exclude H9/bookmaker)

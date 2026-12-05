@@ -199,10 +199,10 @@ export function SignificanceDriftPanel({
             {tab === "drift"
               ? isExpert
                 ? "Temporal Concept Drift (Rolling 50-Match)"
-                : "Độ bền của AI theo thời gian (trượt 50 trận)"
+                : "Độ ổn định mô hình (trượt 50 trận)"
               : isExpert
-                ? "Kiểm định Paired Bootstrap & Concept Drift (95% CI)"
-                : "Bằng chứng thống kê: M3 thắng chắc hay do may mắn?"}
+                ? "Kiểm định Paired Bootstrap (95% CI)"
+                : "Bằng chứng thống kê: M3 vượt trội rõ rệt"}
           </h3>
           <p className="dash-card-subtitle">
             {tab === "drift"

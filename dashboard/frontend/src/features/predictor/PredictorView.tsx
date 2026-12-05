@@ -328,7 +328,7 @@ export function PredictorView({
             <Badge tone="info">
               {isExpert
                 ? `${meta?.model_name ?? "M3 LR 6 + lam_diff"} · ρ = ${data ? data.rho.toFixed(4) : "—"}`
-                : "Mô hình AI thể thao"}
+                : "Mô hình thống kê"}
             </Badge>
             {temporalBadge}
           </>
@@ -489,12 +489,9 @@ export function PredictorView({
                 ) : (
                   <span className="text-ink-muted">Đang tính mốc gốc...</span>
                 )}
-                {!isExpert ? (
-                  <span className="text-ink-muted">
-                    {" "}
-                    (mốc gốc riêng của bộ giả lập, độc lập với nhận định chính 4a bên dưới)
-                  </span>
-                ) : null}
+              </p>
+              <p className="text-[11.5px] text-ink-muted">
+                Bộ suy luận tương tác What-If (tính theo trạng thái hiện tại, có thể chênh vài % so với bản chốt theo lịch của hệ thống bên dưới).
               </p>
             </div>
 
@@ -816,6 +813,9 @@ export function PredictorView({
                 </div>
               </div>
               <div className="dash-card-body space-y-5">
+              <p className="rounded-lg border border-info-border/50 bg-info-bg/20 px-3 py-2 text-xs text-ink-secondary">
+                Bộ suy luận tương tác What-If (tính theo trạng thái hiện tại, có thể chênh vài % so với bản chốt theo lịch của hệ thống 4a ở thẻ trên).
+              </p>
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-6">
                 {/* Home Side */}
                 <div className="flex items-center gap-4">
@@ -942,7 +942,7 @@ export function PredictorView({
                   <Sparkles size={16} className="text-positive-ink shrink-0 mt-0.5" />
                   <div>
                     <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      Nhận định nhanh từ AI
+                      Tóm tắt tự động từ xác suất
                     </div>
                     <p className="text-sm font-medium text-ink mt-0.5 leading-relaxed">
                       {briefing.headline}
@@ -1027,7 +1027,7 @@ export function PredictorView({
                     {data.models.map((m) => {
                       const friendlyName =
                         m.model === "M3"
-                          ? "Mô hình AI tổng hợp (Chính)"
+                          ? "Mô hình thống kê chính (M3)"
                           : m.model === "M4"
                             ? "Suy từ phân phối tỷ số"
                             : "Kết hợp cân bằng";

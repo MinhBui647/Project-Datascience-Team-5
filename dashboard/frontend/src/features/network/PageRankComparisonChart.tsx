@@ -10,8 +10,48 @@ import {
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
+import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { LinkEvalRow, SeasonPageRankRow } from "@/types/forecast";
+
+function averageRanks(values: number[]): number[] {
+  const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
+  const ranks = new Array<number>(values.length);
+  let k = 0;
+  while (k < indexed.length) {
+    let end = k + 1;
+    while (end < indexed.length && indexed[end]!.v === indexed[k]!.v) {
+      end++;
+    }
+    const avgRank = (k + 1 + end) / 2;
+    for (let j = k; j < end; j++) {
+      ranks[indexed[j]!.i] = avgRank;
+    }
+    k = end;
+  }
+  return ranks;
+}
+
+function computeSpearman(rows: SeasonPageRankRow[]): number | null {
+  if (rows.length < 3) return null;
+  const rx = averageRanks(rows.map((r) => r.rank_points));
+  const ry = averageRanks(rows.map((r) => r.rank_pagerank));
+  const n = rows.length;
+  const meanX = rx.reduce((s, v) => s + v, 0) / n;
+  const meanY = ry.reduce((s, v) => s + v, 0) / n;
+  let num = 0;
+  let denX = 0;
+  let denY = 0;
+  for (let i = 0; i < n; i++) {
+    const dx = rx[i]! - meanX;
+    const dy = ry[i]! - meanY;
+    num += dx * dy;
+    denX += dx * dx;
+    denY += dy * dy;
+  }
+  const den = Math.sqrt(denX * denY);
+  return den > 0 ? num / den : null;
+}
 
 export function PageRankComparisonChart({
   availableSeasons,
@@ -33,6 +73,12 @@ export function PageRankComparisonChart({
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
   const [showAllRows, setShowAllRows] = useState(false);
+
+  const spearmanRho = useMemo(() => computeSpearman(rows), [rows]);
+  const rhoStr =
+    spearmanRho !== null ? spearmanRho.toFixed(2).replace(".", ",") : "—";
+  const rhoExpertStr =
+    spearmanRho !== null ? spearmanRho.toFixed(4).replace(".", ",") : "—";
 
   const scatterOption = useMemo<EChartsOption>(() => {
     return {
@@ -101,15 +147,18 @@ export function PageRankComparisonChart({
       <div className="dash-card">
         <div className="dash-card-header">
           <div>
-            <h3 className="dash-card-title">
-              {isExpert
-                ? `PageRank vs Bảng xếp hạng mùa ${selectedSeason}`
-                : `Sức mạnh mạng lưới vs Thứ hạng mùa ${selectedSeason}`}
+            <h3 className="dash-card-title flex items-center gap-1.5">
+              <span>
+                {isExpert
+                  ? `PageRank vs BXH mùa ${selectedSeason}`
+                  : `Sức mạnh mạng lưới vs Thứ hạng (${selectedSeason})`}
+              </span>
+              <TermHelp term="pagerank" />
             </h3>
             <p className="dash-card-subtitle">
               {isExpert
-                ? "Tương quan thứ hạng Spearman TB qua 24 mùa đạt 0.9367"
-                : "Độ khớp thứ hạng đạt ~94%: đội mạnh trên bản đồ đối đầu gần như trùng khớp BXH cuối mùa"}
+                ? `Mùa ${selectedSeason}: Spearman ρ = ${rhoExpertStr} (TB toàn giai đoạn ≈ 0,9367)`
+                : `Mùa ${selectedSeason}: tương quan thứ hạng Spearman = ${rhoStr} (TB 27 mùa ≈ 0,94).`}
             </p>
           </div>
           <select

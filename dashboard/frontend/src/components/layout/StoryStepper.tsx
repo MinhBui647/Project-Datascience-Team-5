@@ -43,7 +43,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
       ? `${meta.test_seasons[0]}–${meta.test_seasons[meta.test_seasons.length - 1]}`
       : "tập Test";
   const seasonsTxt = totalSeasons ? `${totalSeasons} mùa giải` : "nhiều mùa giải";
-  const testTxt = nTest ? `${nTest.toLocaleString()} trận kiểm định thực tế (${testRange})` : `tập kiểm định (${testRange})`;
+  const testTxt = nTest ? `${nTest.toLocaleString("vi-VN")} trận kiểm định thực tế (${testRange})` : `tập kiểm định (${testRange})`;
 
   return [
     {
@@ -53,7 +53,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Phân tích Arsenal vs Man City",
           narration:
-            "AI tổng hợp sức mạnh tích lũy, phong độ 5 trận và lợi thế sân nhà để đưa ra tỷ lệ Thắng/Hòa/Thua cùng kịch bản tỷ số khả dĩ nhất.",
+            "Mô hình tổng hợp sức mạnh tích lũy, phong độ 5 trận và lợi thế sân nhà để đưa ra tỷ lệ Thắng/Hòa/Thua cùng kịch bản tỷ số khả dĩ nhất.",
           tab: "predict",
           season: latestSeason,
           homeTeam: "Arsenal",
@@ -90,7 +90,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Vì sao lịch sử H2H không đủ để đoán thắng thua?",
           narration:
-            "Kiểm định khoa học (H4 & H10) chứng minh dữ liệu đối đầu & đồ thị mạng lưới trùng lặp với chỉ số sức mạnh Elo, nên không cần nhồi thêm vào mô hình.",
+            "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0008).",
           tab: "lab",
           subTab: "network",
         },
@@ -101,7 +101,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
       name: "2. Địa chấn Big Upset",
       steps: [
         {
-          title: "Lọc các trận AI tự tin nhưng đoán sai",
+          title: "Lọc các trận Mô hình tự tin nhưng đoán sai",
           narration:
             `Trên ${testTxt}, bộ lọc 'Big Upset' gom các trận đội được đánh giá thắng ≥ 50% nhưng lại sẩy chân.`,
           tab: "lab",
@@ -111,7 +111,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Mổ xẻ trận đấu bất ngờ trên màn hình Dự đoán",
           narration:
-            "Ví dụ cặp Manchester City vs Tottenham (2024/25): trước giờ bóng lăn AI đánh giá chủ nhà thắng 66.6%, nhưng bóng đá luôn có biến số như thẻ đỏ hay dứt điểm đột biến.",
+            "Ví dụ cặp Manchester City vs Tottenham (2024/25): trước giờ bóng lăn Mô hình đánh giá chủ nhà thắng 66.6%, nhưng bóng đá luôn có biến số như thẻ đỏ hay dứt điểm đột biến.",
           tab: "predict",
           season: "2024/25",
           homeTeam: "Manchester City",
@@ -121,9 +121,9 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           whatIf: ZERO_WHAT_IF,
         },
         {
-          title: "Kiểm tra độ trung thực của xác suất AI",
+          title: "Kiểm tra độ trung thực của xác suất Mô hình",
           narration:
-            "Đường thực tế bám sát đường chéo lý tưởng trên biểu đồ Calibration cho thấy khi AI báo 60% thắng, thực tế đội đó vẫn thắng đúng ~6/10 trận.",
+            "Biểu đồ Calibration cho thấy sai lệch hiệu chuẩn TB 3,9%; ở ngưỡng dự báo 55–65%, chủ nhà thắng thực tế 46,5–57,1% (hơi thấp hơn mức dự báo).",
           tab: "lab",
           subTab: "performance",
           testOutcomeFilter: "all",
@@ -131,7 +131,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Chỉ giữ các yếu tố thật sự có ích",
           narration:
-            "Kiểm định 9 giả thuyết bóng đá chứng minh Elo, phong độ 5 trận và xG mới thực sự giúp giảm sai số, còn các yếu tố trùng lặp bị loại bỏ để mô hình gọn và không nhìn trộm dữ liệu tương lai.",
+            "Kiểm định 9 giả thuyết cho thấy chỉ Elo (H1), phong độ 5 trận (H2) và xG (H3) giảm Log Loss có ý nghĩa thống kê; các nhóm còn lại được loại để mô hình gọn và tránh rò rỉ tương lai.",
           tab: "lab",
           subTab: "network",
         },
@@ -144,7 +144,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Bối cảnh mùa giải không khán giả (2020/21)",
           narration:
-            "Khi sân vận động đóng cửa vì đại dịch, đội chủ nhà mất đi áp lực khán đài — nhiều CLB lớn sa sút bất thường ngay trên sân nhà.",
+            "Mùa 2020/21 phần lớn trận đá không khán giả ghi nhận tỷ lệ chủ nhà thắng giảm còn 37,9% (so với TB 46,0% các mùa còn lại).",
           tab: "overview",
           season: "2020/21",
           selectedClub: "Liverpool",
@@ -167,7 +167,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: `Quay lại mùa hiện tại ${latestSeason}`,
           narration:
-            "Khi khán giả trở lại, lợi thế sân nhà phục hồi ổn định và bạn có thể trực tiếp dự đoán bất kỳ cặp đấu nào cho vòng đấu cuối tuần.",
+            "Sau mùa 2020/21 (-2,4%), chênh lệch chủ–khách trở lại dương (+6,1% ở 2024/25; +12,6% ở 2025/26) nhưng vẫn biến động qua từng mùa.",
           tab: "predict",
           season: latestSeason,
           homeTeam: "Liverpool",

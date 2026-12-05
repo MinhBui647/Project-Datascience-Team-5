@@ -184,29 +184,29 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
         items={[
           {
             label: `Số trận (${data.season})`,
-            value: data.kpis.matches_played,
+            value: data.kpis.matches_played.toLocaleString("vi-VN"),
             sublabel: explorerQuery.data?.seasons.find(s => s.season === data.season)?.complete ? "Mùa đủ trận để đối chiếu" : "Mẫu trận hiện có trong mùa",
             tone: "emerald",
           },
           {
             label: "Bàn thắng TB / trận",
-            value: data.kpis.avg_goals_per_match.toFixed(2),
-            sublabel: `Chủ thắng ${data.kpis.home_win_pct}% · Hòa ${data.kpis.draw_pct}%`,
+            value: data.kpis.avg_goals_per_match.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 }),
+            sublabel: `Chủ thắng ${data.kpis.home_win_pct.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}% · Hòa ${data.kpis.draw_pct.toLocaleString("vi-VN", { maximumFractionDigits: 1 })}%`,
             tone: "violet",
           },
           {
             label: "Đội dẫn đầu",
             value: data.kpis.leader_team,
-            sublabel: `${data.kpis.leader_pts} điểm`,
+            sublabel: `${data.kpis.leader_pts.toLocaleString("vi-VN")} điểm`,
             tone: "amber",
           },
           {
             label: totalSeasons ? `Toàn mẫu ${totalSeasons} mùa` : "Toàn bộ dữ liệu",
             value: edaQuery.data
-              ? edaQuery.data.total_matches.toLocaleString()
-              : meta ? meta.total_matches.toLocaleString() : "—",
+              ? edaQuery.data.total_matches.toLocaleString("vi-VN")
+              : meta ? meta.total_matches.toLocaleString("vi-VN") : "—",
             sublabel: edaQuery.data
-              ? `H ${edaQuery.data.overall_home_pct}% · D ${edaQuery.data.overall_draw_pct}% · A ${edaQuery.data.overall_away_pct}%`
+              ? `${totalSeasons ?? 27} mùa (gồm mùa đang đá): H ${edaQuery.data.overall_home_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% · D ${edaQuery.data.overall_draw_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% · A ${edaQuery.data.overall_away_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%`
               : seasonRange,
             tone: "default",
           },
@@ -272,13 +272,13 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
                 )}
                 <div>
                   <span className="font-semibold">
-                    Dữ liệu mô phỏng Monte Carlo tính đến:{" "}
+                    Mô phỏng tính đến{" "}
                     <span className="font-mono">{simAsOf ?? latestMatchDate ?? "Không rõ"}</span>
                   </span>
                   {simDateMismatch ? (
                     <span className="ml-1.5 opacity-90">
-                      (Bảng xếp hạng thực tế đã cập nhật đến{" "}
-                      <strong className="font-mono">{latestMatchDate}</strong> — mô phỏng chưa chạy lại theo vòng đấu mới nhất).
+                      · BXH thực tế đến{" "}
+                      <strong className="font-mono">{latestMatchDate}</strong> (mô phỏng chưa chạy lại vòng mới nhất).
                     </span>
                   ) : null}
                 </div>

@@ -36,9 +36,12 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
   const data = evalQuery.data;
   if (!data) return null;
 
-  const m3 = data.test_metrics.find((m) => m.model.includes("M3"));
-  const m4 = data.test_metrics.find((m) => m.model.includes("M4"));
-  const m0 = data.test_metrics.find((m) => m.model.includes("M0"));
+  const pureModels = data.test_metrics.filter(
+    (m) => !/bookmaker|odds/i.test(m.model),
+  );
+  const m3 = pureModels.find((m) => m.model.includes("M3"));
+  const m4 = pureModels.find((m) => m.model.includes("M4"));
+  const m0 = pureModels.find((m) => m.model.includes("M0"));
   const testRangeLabel =
     data.season_breakdown.length > 0
       ? `${data.season_breakdown[0]!.season} – ${data.season_breakdown[data.season_breakdown.length - 1]!.season}`
@@ -88,13 +91,13 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
         <div className="text-xs text-ink-secondary leading-relaxed space-y-1">
           <div className="font-semibold text-ink">
             {isExpert
-              ? `Vì sao chọn M3 (Log Loss ${m3 ? m3.log_loss.toFixed(4) : "—"}) làm mô hình chính dù M4 (${m4 ? m4.log_loss.toFixed(4) : "—"} / ${m4 ? (m4.accuracy * 100).toFixed(1) : "—"}%) nhỉnh hơn trên tập Test?`
-              : `Vì sao AI chọn M3 làm mô hình chính dù M4 hơi nhỉnh hơn trên ${data.n_test.toLocaleString()} trận kiểm định?`}
+              ? `Vì sao chọn M3 (${m3 ? m3.log_loss.toFixed(4) : "—"}) thay vì M4 (${m4 ? m4.log_loss.toFixed(4) : "—"}) trên Test?`
+              : `Vì sao chọn M3 làm mô hình chính (${data.n_test.toLocaleString("vi-VN")} trận)?`}
           </div>
           <p>
             {isExpert
-              ? "M3 được khóa trên tập Dev bằng kiểm định paired bootstrap trước khi mở khóa tập Test (chống p-hacking / chọn theo kết quả cuối), đồng thời giữ khả năng giải thích tường minh từng hệ số đặc trưng; M4 Dixon–Coles đóng vai trò bổ trợ phân phối tỷ số 7×7."
-              : "M3 được chốt từ giai đoạn huấn luyện (tập Dev) bằng kiểm định thống kê trước khi mở đề thi Test để tránh chọn mò theo kết quả, đồng thời giải thích rõ từng yếu tố đầu vào. M4 được chạy song song để tính xác suất chi tiết từng tỷ số."}
+              ? "M3 được khóa trên tập Dev bằng paired bootstrap trước khi mở Test (tránh chọn theo kết quả cuối); M4 Dixon–Coles chạy song song cho ma trận tỷ số 7×7."
+              : "M3 được chốt trên tập Dev (Log Loss 1,0118) để tránh chọn theo Test; M4 chạy song song cho ma trận tỷ số."}
           </p>
         </div>
       </div>
@@ -112,15 +115,15 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
             <div>
               <h3 className="dash-card-title">
                 {isExpert
-                  ? `Phân rã hiệu năng theo mùa Test${testRangeLabel ? ` (${testRangeLabel})` : ""}`
-                  : "Độ ổn định của AI qua từng mùa giải kiểm định"}
+                  ? `Hiệu năng theo mùa Test${testRangeLabel ? ` (${testRangeLabel})` : ""}`
+                  : "Độ ổn định mô hình qua từng mùa"}
               </h3>
               <p className="dash-card-subtitle">
                 {isExpert
                   ? lastTestSeason && lastTestSeason.n < 380
                     ? `So sánh out-of-time giữa ${fullSeasonsCount} mùa trọn vẹn (380 trận) và giai đoạn mùa ${lastTestSeason.season} (${lastTestSeason.n} trận)`
-                    : `So sánh out-of-time qua ${data.season_breakdown.length} mùa kiểm định (${data.n_test.toLocaleString()} trận)`
-                  : `Kiểm tra xem AI có giữ phong độ ổn định qua ${data.season_breakdown.length} mùa gần nhất hay không`}
+                    : `So sánh out-of-time qua ${data.season_breakdown.length} mùa kiểm định (${data.n_test.toLocaleString("vi-VN")} trận)`
+                  : `Kiểm tra độ ổn định của mô hình qua ${data.season_breakdown.length} mùa gần nhất`}
               </p>
             </div>
           </div>

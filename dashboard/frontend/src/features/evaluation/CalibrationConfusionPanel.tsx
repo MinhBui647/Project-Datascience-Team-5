@@ -33,6 +33,38 @@ export function CalibrationConfusionPanel({
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
 
+  const calibrationSummary = useMemo(() => {
+    if (reliability.length === 0) return null;
+    const avgEce = (
+      (reliability.reduce((s, r) => s + r.ece, 0) / reliability.length) *
+      100
+    )
+      .toFixed(1)
+      .replace(".", ",");
+
+    const homeSeries = reliability.find((r) => r.label === "H");
+    const midBins = (homeSeries?.bins ?? []).filter(
+      (b) => b.count > 0 && b.bin_center >= 0.5 && b.bin_center <= 0.7,
+    );
+
+    if (midBins.length === 0) {
+      return `Sai lệch hiệu chuẩn TB ${avgEce}%.`;
+    }
+
+    const predPcts = midBins.map((b) => Math.round(b.bin_center * 100));
+    const obsVals = midBins.map((b) => b.observed_freq * 100);
+    const minBin = Math.min(...predPcts);
+    const maxBin = Math.max(...predPcts);
+    const minObs = Math.min(...obsVals).toFixed(1).replace(".", ",");
+    const maxObs = Math.max(...obsVals).toFixed(1).replace(".", ",");
+    const totalN = midBins.reduce((s, b) => s + b.count, 0);
+
+    const binRange = minBin === maxBin ? `${minBin}%` : `${minBin}–${maxBin}%`;
+    const obsRange = minObs === maxObs ? `${minObs}%` : `${minObs}–${maxObs}%`;
+
+    return `Sai lệch hiệu chuẩn TB ${avgEce}%: ở mức dự báo ${binRange}, chủ nhà thắng thực tế ${obsRange} (trên ${totalN.toLocaleString("vi-VN")} trận).`;
+  }, [reliability]);
+
   const relOption = useMemo<EChartsOption>(() => {
     const colorMap: Record<string, string> = {
       H: palette.emerald,
@@ -61,7 +93,7 @@ export function CalibrationConfusionPanel({
         type: "value",
         min: 0,
         max: 1,
-        name: "Xác suất AI dự đoán",
+        name: "Xác suất mô hình dự đoán",
         nameLocation: "middle",
         nameGap: 26,
         nameTextStyle: { color: palette.textMuted, fontSize: 11 },
@@ -131,7 +163,7 @@ export function CalibrationConfusionPanel({
           const p = params as { value?: [number, number, number] };
           if (!p.value) return "";
           const [col, row, val] = p.value;
-          return `Thực tế <strong>${escapeHtml(confusionLabels[row] ?? "")}</strong> · AI chọn <strong>${escapeHtml(confusionLabels[col] ?? "")}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
+          return `Thực tế <strong>${escapeHtml(confusionLabels[row] ?? "")}</strong> · Mô hình chọn <strong>${escapeHtml(confusionLabels[col] ?? "")}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
         },
       },
       // Fixed: grid.left = 96 prevents clipping "Thực tế H/D/A"
@@ -191,27 +223,21 @@ export function CalibrationConfusionPanel({
               <span>
                 {isExpert
                   ? "Độ tin cậy xác suất (Reliability & ECE)"
-                  : "Xác suất AI báo có đáng tin không?"}
+                  : "Xác suất mô hình có đáng tin?"}
               </span>
               <TermHelp term="calibration" />
+              <TermHelp term="ece" />
             </h3>
             <p className="dash-card-subtitle">
-              Đường thực tế càng sát nét đứt chéo, con số % mà AI đưa ra càng trung thực
+              Đường thực tế càng sát nét đứt chéo, con số % mà mô hình đưa ra càng trung thực
             </p>
           </div>
         </div>
         <div className="dash-card-body">
           <EChartBase option={relOption} height={300} ariaLabel="Biểu đồ Reliability Diagram" />
-          {!isExpert ? (
+          {calibrationSummary ? (
             <p className="mt-3 pt-3 border-t border-hairline text-xs text-ink-secondary">
-              <strong className="text-ink">
-                Sai lệch hiệu chuẩn TB (
-                {reliability.length > 0
-                  ? `${((reliability.reduce((s, r) => s + r.ece, 0) / reliability.length) * 100).toFixed(1)}%`
-                  : "—"}
-                ):
-              </strong>{" "}
-              Khi AI dự báo xác suất 60%, các đội thắng thực tế khoảng 6/10 trận.
+              {calibrationSummary}
             </p>
           ) : null}
         </div>
@@ -222,8 +248,8 @@ export function CalibrationConfusionPanel({
           <div>
             <h3 className="dash-card-title">
               {isExpert
-                ? "Ma trận nhầm lẫn & Precision / Recall / F1"
-                : "Đối chiếu kết quả đoán nhiều nhất vs Thực tế"}
+                ? "Ma trận nhầm lẫn & Precision/Recall/F1"
+                : "Kết quả đoán nhiều nhất vs Thực tế"}
             </h3>
             <p className="dash-card-subtitle">
               Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản (H/D/A) nên không nên chỉ nhìn nhãn đoán cứng

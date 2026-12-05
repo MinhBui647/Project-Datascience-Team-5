@@ -174,7 +174,7 @@ export function MatchupFeatureRadar({
         <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 px-3 py-1.5 text-[11.5px] text-ink-secondary flex flex-wrap items-center justify-between gap-1.5">
           <span>
             <strong className="text-positive-ink">Lợi thế sân nhà:</strong> {homeTeam} được cộng
-            ngầm ưu thế sân bãi EPL (~+65 điểm sức mạnh quy đổi) bên cạnh 7 chỉ số dưới đây.
+            tham số lợi thế sân nhà mặc định (+65 Elo trong mô hình) bên cạnh 7 chỉ số dưới đây.
           </span>
         </div>
 

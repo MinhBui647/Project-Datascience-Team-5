@@ -91,7 +91,7 @@ export function PostProcessingChart({
             `<div style="color:${palette.emerald}">Macro-F1: <b>${escapeHtml(toPct(row.macro_f1).toFixed(1))}%</b></div>`,
             `<div style="color:${palette.sky}">Accuracy: <b>${escapeHtml(toPct(row.accuracy).toFixed(1))}%</b></div>`,
             `<div style="color:${palette.amber}">Recall Hòa: <b>${escapeHtml(toPct(row.draw_recall).toFixed(1))}%</b> · Precision Hòa: <b>${escapeHtml(toPct(row.draw_precision).toFixed(1))}%</b></div>`,
-            `<div style="margin-top:4px;font-size:11px;opacity:0.8">Số trận dự đoán Hòa: <b>${escapeHtml(row.n_draw_pred)}</b></div>`,
+            `<div style="margin-top:4px;font-size:11px;opacity:0.8">Số trận dự đoán Hòa: <b>${escapeHtml(row.n_draw_pred.toLocaleString("vi-VN"))}</b></div>`,
           ].join("");
         },
       },
@@ -190,7 +190,7 @@ export function PostProcessingChart({
           <h3 className="dash-card-title">
             {isExpert
               ? "Hậu xử lý Out-of-Sample: Lớp Hòa (w_draw) & Temperature Scaling (T*)"
-              : "Chỉnh ngưỡng dự đoán trận Hòa & Hiệu chuẩn nhiệt độ xác suất"}
+              : "Chỉnh ngưỡng trận Hòa & Hiệu chuẩn xác suất"}
           </h3>
           <p className="dash-card-subtitle">
             Khớp tham số trên mùa Val ({valSeason || "Val"}) → kiểm chứng ngoài mẫu trên{" "}

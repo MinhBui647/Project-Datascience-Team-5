@@ -156,8 +156,8 @@ export function SlicedPerformanceChart({
         <div>
           <h3 className="dash-card-title">
             {isExpert
-              ? "Sliced Evaluation theo Giai đoạn mùa & Nhóm CLB"
-              : "AI đoán chuẩn nhất ở giai đoạn nào và nhóm đội nào?"}
+              ? "Sliced Evaluation: Giai đoạn & Nhóm CLB"
+              : "Độ chính xác theo giai đoạn & nhóm đội"}
           </h3>
           <p className="dash-card-subtitle">
             {dim === "phase"

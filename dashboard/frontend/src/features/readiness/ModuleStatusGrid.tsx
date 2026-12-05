@@ -119,6 +119,9 @@ export function ModuleStatusGrid({
             <ul className="space-y-1.5">
               {features.map((module) => {
                 const isSelected = selectedKey === module.key;
+                const summaryReason = module.reasons
+                  .map(formatModuleReason)
+                  .find(Boolean);
                 return (
                   <li key={module.key}>
                     <button
@@ -129,7 +132,14 @@ export function ModuleStatusGrid({
                       onClick={() => onSelect(isSelected ? null : module.key)}
                       className={`flex min-h-11 w-full cursor-pointer items-center justify-between gap-2 rounded-md border px-3 py-2 text-left text-sm font-medium text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink ${isSelected ? "border-current bg-elevated" : "border-hairline bg-surface hover:bg-elevated"}`}
                     >
-                      {formatModuleName(module)}
+                      <span className="min-w-0">
+                        <span className="block">{formatModuleName(module)}</span>
+                        {summaryReason ? (
+                          <span className="mt-0.5 block text-xs font-normal leading-snug text-ink-secondary">
+                            {summaryReason}
+                          </span>
+                        ) : null}
+                      </span>
                       <ChevronDown size={15} className={isSelected ? "shrink-0 rotate-180" : "shrink-0"} aria-hidden="true" />
                     </button>
                   </li>

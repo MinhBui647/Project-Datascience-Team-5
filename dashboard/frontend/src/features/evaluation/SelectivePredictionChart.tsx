@@ -191,8 +191,10 @@ export function SelectivePredictionChart({
         <div>
           <h3 className="dash-card-title">
             {isExpert
-              ? "Selective Prediction & Abstention (Coverage 100% → 50%)"
-              : "Chọn lọc trận tự tin cao: Càng chắc tay, càng ít sai"}
+              ? "Selective Prediction (Coverage 100% → 50%)"
+              : halfRow
+                ? `Top-${halfRow.target_coverage}% tự tin: đúng ${toPct(halfRow.accuracy).toFixed(1).replace(".", ",")}%`
+                : "Chọn lọc trận tự tin cao"}
           </h3>
           <p className="dash-card-subtitle">
             {mode === "oos"
@@ -229,11 +231,11 @@ export function SelectivePredictionChart({
       {fullRow && halfRow ? (
         <div className="dash-card-footer">
           <span>
-            100% ({fullRow.n_predicted} trận):{" "}
+            100% ({fullRow.n_predicted.toLocaleString("vi-VN")} trận):{" "}
             <strong className="font-mono text-ink">
               {toPct(fullRow.accuracy).toFixed(1)}%
             </strong>{" "}
-            → Top 50% ({halfRow.n_predicted} trận):{" "}
+            → Top 50% ({halfRow.n_predicted.toLocaleString("vi-VN")} trận):{" "}
             <strong className="font-mono text-positive-ink">
               {toPct(halfRow.accuracy).toFixed(1)}%
             </strong>

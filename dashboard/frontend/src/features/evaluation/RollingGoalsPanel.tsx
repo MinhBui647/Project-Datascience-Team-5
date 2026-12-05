@@ -147,7 +147,7 @@ export function RollingGoalsPanel({
           data: [goalAverages.actual_home_avg, goalAverages.actual_away_avg],
         },
         {
-          name: isExpert ? "Dự đoán kỳ vọng (λ TB)" : "AI dự kiến TB",
+          name: isExpert ? "Dự đoán kỳ vọng (λ TB)" : "Mô hình dự kiến TB",
           type: "bar",
           barMaxWidth: 38,
           itemStyle: { color: palette.violet, borderRadius: [4, 4, 0, 0] },
@@ -185,7 +185,7 @@ export function RollingGoalsPanel({
           <div className="dash-card-header">
             <div>
               <h3 className="dash-card-title">
-                Độ chính xác trượt 38 trận trên tập Test
+                Độ chính xác trượt 38 trận (Test)
               </h3>
               <p className="dash-card-subtitle">
                 Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%
@@ -208,10 +208,10 @@ export function RollingGoalsPanel({
           <div className="dash-card-header">
             <div>
               <h3 className="dash-card-title">
-                Bàn thắng trung bình: Dự đoán vs Thực tế
+                Bàn thắng TB: Dự đoán vs Thực tế
               </h3>
               <p className="dash-card-subtitle">
-                Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế ({nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test"})
+                Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế ({nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test"})
               </p>
             </div>
             <Badge tone={maxGoalAbsDiff <= 0.08 ? "positive" : "warning"}>

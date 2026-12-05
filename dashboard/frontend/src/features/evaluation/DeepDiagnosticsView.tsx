@@ -85,7 +85,7 @@ export const DeepDiagnosticsView: FC<{ meta?: MetaResponse }> = () => {
             label: isExpert ? "Top-50% Tự tin" : "Độ chính xác Top-50% tự tin",
             value: top50 ? `${toPct(top50.accuracy).toFixed(1)}%` : "—",
             sublabel: top50
-              ? `Log Loss ${top50.log_loss.toFixed(4)} · Coverage ${top50.actual_coverage_pct.toFixed(1)}% (n=${top50.n_predicted})`
+              ? `Log Loss ${top50.log_loss.toFixed(4)} · Coverage ${top50.actual_coverage_pct.toFixed(1)}% (n=${top50.n_predicted.toLocaleString("vi-VN")})`
               : "Chưa có dữ liệu Holdout",
             tone: "emerald",
           },
@@ -112,7 +112,7 @@ export const DeepDiagnosticsView: FC<{ meta?: MetaResponse }> = () => {
             sublabel:
               tempPp && basePp
                 ? `Holdout Log Loss: ${basePp.log_loss.toFixed(4)} → ${tempPp.log_loss.toFixed(4)}`
-                : `Khớp trên ${data.val_season} (${data.n_val} trận)`,
+                : `Khớp trên ${data.val_season} (${data.n_val.toLocaleString("vi-VN")} trận)`,
             tone: "violet",
           },
           {

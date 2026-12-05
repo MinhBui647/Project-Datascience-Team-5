@@ -13,6 +13,7 @@ import {
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { SegmentedControl, type SegmentOption } from "@/components/ui/SegmentedControl";
+import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { TacticalMatchupResponse, TacticalSideMetrics } from "@/types/forecast";
 
@@ -20,7 +21,7 @@ type TacticalTab = "compare" | "details";
 
 const TAB_OPTIONS: ReadonlyArray<SegmentOption<TacticalTab>> = [
   { value: "compare", label: "7 Chỉ số & Badge" },
-  { value: "details", label: "Bản lĩnh & Nhịp độ H2H" },
+  { value: "details", label: "Giữ lợi thế & Nhịp độ H2H" },
 ];
 
 export interface TacticalMatchupPanelProps {
@@ -67,10 +68,10 @@ const AXES: ReadonlyArray<AxisSpec> = [
       `H2 ${fmtSigned(s.second_half_net_goals)} hiệu số (${fmtFixed(s.second_half_goal_share_pct, 0, "%")} bàn H2)`,
   },
   {
-    label: "Bản lĩnh tâm lý",
+    label: "Giữ lợi thế & Ngược dòng",
     getScore: (s) => clamp100(s.resilience_score_100),
     formatRaw: (s) =>
-      `Giữ H1 ${fmtFixed(s.lead_hold_pct, 0, "%")} · Ngược dòng ${fmtFixed(s.comeback_pct, 0, "%")}`,
+      `Tính từ lead_hold_pct (${fmtFixed(s.lead_hold_pct, 0, "%")}) & comeback_pct (${fmtFixed(s.comeback_pct, 0, "%")}) trên mẫu trận đã xét`,
   },
   {
     label: "Xâm nhập vòng cấm",
@@ -387,7 +388,7 @@ export function TacticalMatchupPanel({
   const { home, away } = data;
   const title = isExpert
     ? "Hồ sơ Chiến thuật & Nhịp độ 7 chiều (0–100)"
-    : "Phân tích Chiến thuật & Tâm lý 2 đội";
+    : "Phân tích Chiến thuật & Giữ lợi thế 2 đội";
   const subtitle =
     data.prediction_mode === "pre_match_replay"
       ? `Chỉ số trước giờ bóng lăn${data.snapshot_date ? ` (${data.snapshot_date})` : ""}`
@@ -460,8 +461,14 @@ export function TacticalMatchupPanel({
           <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
             {/* Column 1: Resilience */}
             <div className="rounded-lg border border-hairline bg-subtle/40 p-3.5 space-y-4">
-              <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                Bản lĩnh (Giữ H1 &amp; Ngược dòng)
+              <div>
+                <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  <span>Giữ lợi thế &amp; Ngược dòng</span>
+                  <TermHelp term="resilience" />
+                </div>
+                <p className="mt-0.5 text-[11px] text-ink-muted">
+                  Tính từ lead_hold_pct &amp; comeback_pct trên mẫu trận đã xét
+                </p>
               </div>
               <DualProgressRow
                 label="Giữ lợi thế dẫn H1"

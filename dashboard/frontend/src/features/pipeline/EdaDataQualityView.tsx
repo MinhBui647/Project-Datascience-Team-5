@@ -41,7 +41,7 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
         formatter: (params: unknown) => {
           const index = (params as { dataIndex: number }).dataIndex;
           const cell = data.coverage[index];
-          return cell ? `<strong>${escapeHtml(cell.metric)}</strong><br/>Mùa ${escapeHtml(cell.season)}<br/>${number(cell.n_valid)} / ${number(cell.n_total)} trận<br/><strong>${cell.coverage_pct.toFixed(1)}% có dữ liệu</strong>` : "";
+          return cell ? `<strong>${escapeHtml(cell.metric)}</strong><br/>Mùa ${escapeHtml(cell.season)}<br/>${number(cell.n_valid)} / ${number(cell.n_total)} trận<br/><strong>${cell.coverage_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% có dữ liệu</strong>` : "";
         },
       },
       grid: { top: 10, left: 130, right: 16, bottom: 100 },
@@ -106,9 +106,9 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
         <div>
           <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-info-ink"><ScanLine size={13} /> EDA · Kiểm định dữ liệu</div>
           <h2 className="text-xl font-semibold tracking-tight text-ink">
-            {data.season === "all" ? "Dữ liệu qua các mùa đầy đủ đến đâu?" : "Dữ liệu của mùa này đầy đủ đến đâu?"}
+            {data.season === "all" ? `Độ phủ dữ liệu qua ${data.seasons.length} mùa` : `Độ phủ dữ liệu mùa ${data.season}`}
           </h2>
-          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary">Không phải mùa nào cũng có đủ thống kê. Xem chỉ số nào còn thiếu và những trận cần kiểm tra thêm trước khi so sánh.</p>
+          <p className="mt-1 max-w-3xl text-xs leading-relaxed text-ink-secondary">Theo dõi chỉ số thiếu theo mùa và các trận cần đối chiếu.</p>
         </div>
         <Badge tone="neutral">{scopeLabel}{query.isFetching ? " · Đang cập nhật" : ""}</Badge>
       </div>
@@ -122,14 +122,14 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
 
       <section className="dash-card">
         <div className="dash-card-header">
-          <div><h3 className="dash-card-title">Những thống kê nào có sẵn qua từng mùa?</h3><p className="dash-card-subtitle">Ô càng đậm, càng nhiều trận có số liệu. Rê chuột để xem số trận cụ thể; kéo thanh dưới để xem các mùa khác.</p></div>
+          <div><h3 className="dash-card-title">Bản đồ độ phủ chỉ số theo mùa</h3><p className="dash-card-subtitle">Ô càng đậm càng đủ số liệu; rê chuột để xem số trận.</p></div>
           <Database size={17} className="shrink-0 text-positive-ink" />
         </div>
         <div className="dash-card-body">
           {heatmap ? <EChartBase option={heatmap} height={Math.max(330, data.metrics.length * 39 + 110)} ariaLabel="Bản đồ tỷ lệ dữ liệu hiện có theo mùa và nhóm thống kê" /> : <EmptyState title="Chưa có thông tin độ phủ" />}
         </div>
         <div className="dash-card-footer flex-wrap gap-2">
-          <span className="inline-flex items-center gap-1.5"><ArrowDownRight size={13} className="text-info-ink" />{leastCovered ? `${leastCovered.metric}: ${leastCovered.coverage_pct.toFixed(1)}% có dữ liệu ở mùa ${data.season}` : "Chọn mùa ở bộ lọc chung để xem độ phủ chi tiết"}</span>
+          <span className="inline-flex items-center gap-1.5"><ArrowDownRight size={13} className="text-info-ink" />{leastCovered ? `${leastCovered.metric}: ${leastCovered.coverage_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% có dữ liệu ở mùa ${data.season}` : "Chọn mùa ở bộ lọc chung để xem độ phủ chi tiết"}</span>
           <span>Thiếu số liệu không có nghĩa giá trị bằng 0.</span>
         </div>
       </section>

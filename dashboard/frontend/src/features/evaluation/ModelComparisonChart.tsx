@@ -18,10 +18,15 @@ type MetricKey = "log_loss" | "rps" | "brier" | "accuracy";
 const MODEL_VI: Record<string, string> = {
   "M4 Dixon-Coles": "Dixon–Coles (Tỷ số)",
   "M7 Blend": "Kết hợp cân bằng",
-  "M3 LR 6 + lam_diff": "Mô hình AI chính (M3)",
+  "M3 LR 6 + lam_diff": "Mô hình chính (M3)",
   "M2 LR 6 cols": "Mô hình cơ sở (6 chỉ số)",
   "M0 Frequency": "Đoán theo tần suất cũ",
 };
+
+function isMarketReference(modelName: string): boolean {
+  const lower = modelName.toLowerCase();
+  return lower.includes("bookmaker") || lower.includes("odds");
+}
 
 export function ModelComparisonChart({
   rows,
@@ -38,12 +43,13 @@ export function ModelComparisonChart({
   const isExpert = audienceMode === "expert";
   const [metric, setMetric] = useState<MetricKey>("log_loss");
 
+  const bookmakerRow = useMemo(
+    () => rows.find((r) => isMarketReference(r.model)),
+    [rows],
+  );
+
   const sorted = useMemo(() => {
-    const copy = rows.filter(
-      (r) =>
-        !r.model.toLowerCase().includes("bookmaker") &&
-        !r.model.toLowerCase().includes("odds"),
-    );
+    const copy = [...rows];
     copy.sort((a, b) =>
       metric === "accuracy" ? a[metric] - b[metric] : b[metric] - a[metric],
     );
@@ -72,7 +78,12 @@ export function ModelComparisonChart({
       },
       yAxis: {
         type: "category",
-        data: sorted.map((r) => (isExpert ? r.model : (MODEL_VI[r.model] ?? r.model))),
+        data: sorted.map((r) => {
+          if (isMarketReference(r.model)) {
+            return isExpert ? r.model : "Tham chiếu thị trường (Bookmaker)";
+          }
+          return isExpert ? r.model : (MODEL_VI[r.model] ?? r.model);
+        }),
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: { color: palette.textSecondary, fontSize: 11.5 },
@@ -83,8 +94,24 @@ export function ModelComparisonChart({
           type: "bar",
           barMaxWidth: 22,
           data: sorted.map((r) => {
-            const isMain = r.model.includes("M3");
-            const isTop = r.model.includes("M4");
+            const isRef = isMarketReference(r.model);
+            const isMain = !isRef && r.model.includes("M3");
+            const isTop = !isRef && r.model.includes("M4");
+            if (isRef) {
+              return {
+                value: r[metric],
+                itemStyle: {
+                  color:
+                    theme === "dark"
+                      ? "rgba(148, 163, 184, 0.2)"
+                      : "rgba(100, 116, 139, 0.16)",
+                  borderColor: palette.textMuted,
+                  borderWidth: 1.5,
+                  borderType: "dashed" as const,
+                  borderRadius: [0, 5, 5, 0],
+                },
+              };
+            }
             const color = isMain
               ? palette.emerald
               : isTop
@@ -120,15 +147,25 @@ export function ModelComparisonChart({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? `So sánh hiệu năng mô hình M0–M7 (${nTest.toLocaleString()} trận Test)`
-                : `So sánh các mô hình AI trên ${nTest.toLocaleString()} trận thực tế`}
+                ? `Hiệu năng M0–M7 & Bookmaker (${nTest.toLocaleString("vi-VN")} trận)`
+                : `So sánh mô hình (${nTest.toLocaleString("vi-VN")} trận)`}
             </span>
             <TermHelp term="log_loss" />
           </h3>
           <p className="dash-card-subtitle">
             {metric === "accuracy"
-              ? "Tỷ lệ đoán đúng kết quả cuối cùng (cao hơn tốt hơn)"
-              : `Đo sai số xác suất trên ${nTest.toLocaleString()} trận thực tế (thấp hơn = chính xác hơn)`}
+              ? `Tỷ lệ đoán đúng kết quả cuối cùng (cao hơn tốt hơn)${
+                  bookmakerRow
+                    ? ` · Mốc tham chiếu Bookmaker đạt ${(bookmakerRow.accuracy * 100).toFixed(1).replace(".", ",")}%`
+                    : ""
+                }`
+              : `Đo sai số xác suất trên ${nTest.toLocaleString("vi-VN")} trận thực tế (thấp hơn = chính xác hơn)${
+                  bookmakerRow
+                    ? metric === "log_loss"
+                      ? ` · Mốc tham chiếu Bookmaker đạt LL ${bookmakerRow.log_loss.toFixed(4).replace(".", ",")} — thấp hơn các mô hình thuần bóng đá`
+                      : ` · Mốc tham chiếu Bookmaker đạt ${bookmakerRow[metric].toFixed(4).replace(".", ",")}`
+                    : ""
+                }`}
           </p>
         </div>
 

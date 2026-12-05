@@ -16,8 +16,8 @@ import type { MetaResponse } from "@/types/forecast";
 function buildPipelineStages(meta?: MetaResponse) {
   const seasonsLabel = meta ? `${meta.total_seasons} mùa` : "toàn bộ các mùa";
   const clubsLabel = meta ? `${meta.total_clubs} CLB` : "các CLB";
-  const matchesLabel = meta ? meta.total_matches.toLocaleString() : "toàn bộ";
-  const testLabel = meta?.n_test_matches ? meta.n_test_matches.toLocaleString() : "tập";
+  const matchesLabel = meta ? meta.total_matches.toLocaleString("vi-VN") : "toàn bộ";
+  const testLabel = meta?.n_test_matches ? meta.n_test_matches.toLocaleString("vi-VN") : "tập";
 
   return [
     {
@@ -46,7 +46,7 @@ function buildPipelineStages(meta?: MetaResponse) {
       desc: `Hợp nhất toàn bộ ${matchesLabel} trận đấu và 107 đặc trưng trước giờ bóng lăn.`,
     },
     {
-      stage: "Bước 5 · Huấn luyện Mô hình AI",
+      stage: "Bước 5 · Huấn luyện Mô hình Thống kê",
       owner: "TV7 · Mỵ Duy Hải Anh",
       desc: `Huấn luyện Poisson + Dixon–Coles & Logistic Regression, kiểm thử trên ${testLabel} trận thực tế.`,
     },
@@ -122,7 +122,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
             label: "Mô hình đang phục vụ",
             value: isExpert
               ? String(data.run_info.final_model ?? "M3 LR 6 + lam_diff")
-              : "AI Dự đoán EPL (M3)",
+              : "Mô hình Dự đoán EPL (M3)",
             sublabel: `Huấn luyện ${String(data.run_info.train_seasons ?? "")} · Test từ ${String(data.run_info.test_from ?? "2024/25")}`,
             tone: "violet",
           },

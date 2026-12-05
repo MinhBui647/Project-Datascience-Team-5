@@ -99,13 +99,12 @@ export function TestPredictionsTable({
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title">
-            Khám phá {nTest ? `${nTest.toLocaleString()} ` : ""}trận thực tế
-            {testSeasons.length > 0
-              ? ` (${testSeasons[0]} – ${testSeasons[testSeasons.length - 1]})`
-              : ""}{" "}
-            &amp; Địa chấn Big Upset
+            Khám phá {nTest ? `${nTest.toLocaleString("vi-VN")} ` : ""}trận Test &amp; Big Upset
           </h3>
           <p className="dash-card-subtitle">
+            {testSeasons.length > 0
+              ? `Mùa ${testSeasons[0]} – ${testSeasons[testSeasons.length - 1]} · `
+              : ""}
             Bấm &ldquo;Mổ xẻ →&rdquo; ở bất kỳ trận nào để xem phân tích chi tiết tại màn hình Dự đoán
           </p>
         </div>
@@ -168,8 +167,8 @@ export function TestPredictionsTable({
           >
             <option value="all">Tất cả trận</option>
             <option value="upset">Địa chấn Big Upset (tin ≥ 50% nhưng sai)</option>
-            <option value="correct">AI đoán đúng</option>
-            <option value="wrong">AI đoán sai</option>
+            <option value="correct">Mô hình đoán đúng</option>
+            <option value="wrong">Mô hình đoán sai</option>
           </select>
 
           <select
@@ -185,7 +184,7 @@ export function TestPredictionsTable({
               {isExpert ? "Log Loss cao nhất" : "Bất ngờ nặng nhất"}
             </option>
             <option value="date_desc">Ngày mới nhất</option>
-            <option value="confidence_desc">AI tự tin nhất</option>
+            <option value="confidence_desc">Mô hình tự tin nhất</option>
           </select>
         </div>
       </div>
@@ -288,7 +287,7 @@ export function TestPredictionsTable({
                           inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
                             tab: "lab",
                             subTab: "performance",
-                            label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
+                            label: nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test",
                           })
                         }
                         className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
@@ -376,7 +375,7 @@ export function TestPredictionsTable({
                       inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
                         tab: "lab",
                         subTab: "performance",
-                        label: nTest ? `${nTest.toLocaleString()} trận Test` : "tập Test",
+                        label: nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test",
                       })
                     }
                     className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer"
@@ -392,7 +391,7 @@ export function TestPredictionsTable({
 
       <div className="dash-card-footer">
         <span>
-          Tổng {data?.total ?? 0} trận · Trang {page + 1} / {totalPages}
+          Tổng {(data?.total ?? 0).toLocaleString("vi-VN")} trận · Trang {page + 1} / {totalPages}
         </span>
         <div className="flex items-center gap-2">
           <button

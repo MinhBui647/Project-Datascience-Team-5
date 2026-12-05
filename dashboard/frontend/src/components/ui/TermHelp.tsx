@@ -9,7 +9,11 @@ export type TermKey =
   | "score_matrix"
   | "log_loss"
   | "calibration"
-  | "network";
+  | "network"
+  | "monte_carlo"
+  | "ece"
+  | "pagerank"
+  | "resilience";
 
 const TERMS: Record<TermKey, { title: string; body: string }> = {
   elo: {
@@ -26,15 +30,31 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
   },
   log_loss: {
     title: "Độ chuẩn xác xác suất (Log Loss)",
-    body: "Đánh giá AI không chỉ đoán đúng Thắng/Thua mà còn đo độ tự tin hợp lý. Nếu AI tự tin 85% mà thua sốc thì bị phạt điểm rất nặng; số càng thấp càng tốt.",
+    body: "Đánh giá mô hình không chỉ đoán đúng Thắng/Thua mà còn đo độ tự tin hợp lý. Nếu mô hình tự tin 85% mà thua sốc thì bị phạt điểm rất nặng; số càng thấp càng tốt.",
   },
   calibration: {
     title: "Độ tin cậy xác suất (Calibration)",
-    body: "Kiểm tra xem khi AI dự đoán 60% thắng, thực tế có đúng khoảng 6 trên 10 trận đội đó thắng hay không. Đường thực tế càng bám sát đường chéo lý tưởng càng đáng tin.",
+    body: "Kiểm tra mức độ khớp giữa xác suất mô hình dự báo và tỷ lệ thắng thực tế. Ví dụ: đường thực tế bám sát đường chéo lý tưởng nghĩa là tỷ lệ thắng thực tế khớp với mức % mô hình dự báo.",
   },
   network: {
     title: "Mạng lưới đối đầu các CLB",
     body: "Kết nối các đội bóng dựa trên số lần chạm trán qua toàn bộ các mùa giải EPL. Chấm tròn càng lớn thể hiện đội bóng trụ hạng lâu và có thành tích đối đầu mạnh (PageRank), tương quan sát với thứ hạng BXH.",
+  },
+  monte_carlo: {
+    title: "Mô phỏng Monte Carlo (20.000 lượt)",
+    body: "Mô phỏng toàn bộ các vòng đấu còn lại của mùa giải 20.000 lần dựa trên xác suất Thắng/Hòa/Thua từng trận, từ đó ước tính xác suất Vô địch, Top 4 hoặc Xuống hạng của mỗi CLB.",
+  },
+  ece: {
+    title: "Sai lệch hiệu chuẩn trung bình (ECE)",
+    body: "Expected Calibration Error đo chênh lệch trung bình có trọng số giữa xác suất mô hình dự báo và tỷ lệ thắng thực tế qua các nhóm xác suất. Giá trị ECE càng gần 0% thì xác suất dự báo càng khớp với thực tế.",
+  },
+  pagerank: {
+    title: "Điểm PageRank đối đầu (46 CLB)",
+    body: "Thước đo vị thế của mỗi CLB trong mạng lưới đối đầu 46 đội từng dự EPL: thắng hoặc giành điểm trước các đối thủ mạnh giúp điểm PageRank tăng cao hơn so với chỉ tính tổng số trận thắng.",
+  },
+  resilience: {
+    title: "Giữ lợi thế & Ngược dòng",
+    body: "Gồm hai chỉ số phong độ theo diễn biến trận đấu: Giữ lợi thế (lead_hold_pct) đo tỷ lệ trận đội giữ được chiến thắng khi đã dẫn trước, và Ngược dòng (comeback_pct) đo tỷ lệ trận đội giành điểm khi bị dẫn trước.",
   },
 };
 

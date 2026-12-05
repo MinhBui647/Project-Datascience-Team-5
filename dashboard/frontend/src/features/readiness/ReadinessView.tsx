@@ -26,7 +26,7 @@ function PredictionProgress({ resolved, minimum, publish }: {
   return (
     <div className="max-w-lg space-y-2">
       <p className="text-sm text-ink-secondary">
-        <strong className="mr-2 text-xl tabular-nums text-ink">{resolved}/{minimum}</strong>
+        <strong className="mr-2 text-xl tabular-nums text-ink">{resolved.toLocaleString("vi-VN")}/{minimum.toLocaleString("vi-VN")}</strong>
         dự đoán đã có kết quả
       </p>
       <progress
@@ -36,7 +36,7 @@ function PredictionProgress({ resolved, minimum, publish }: {
         aria-label="Số dự đoán đã có kết quả so với ngưỡng công bố"
       />
       <p className="text-sm text-ink-secondary">
-        {publish ? "Đủ để công bố tỉ lệ đúng." : `Cần ${minimum} để công bố tỉ lệ đúng.`}
+        {publish ? "Đủ để công bố tỉ lệ đúng." : `Cần ${minimum.toLocaleString("vi-VN")} để công bố tỉ lệ đúng.`}
       </p>
     </div>
   );

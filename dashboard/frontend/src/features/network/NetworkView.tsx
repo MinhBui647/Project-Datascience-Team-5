@@ -48,7 +48,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           {
             label: "Quy mô bản đồ đối đầu",
             value: `${data.summary.n_teams} CLB / ${data.summary.n_edges_undirected} cặp`,
-            sublabel: `Tổng hợp từ ${data.summary.n_matches.toLocaleString()} trận EPL`,
+            sublabel: `Tổng hợp từ ${data.summary.n_matches.toLocaleString("vi-VN")} trận EPL`,
             tone: "emerald",
           },
           {

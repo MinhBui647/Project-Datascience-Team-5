@@ -160,8 +160,8 @@ export function HypothesisForestChart({
         <div>
           <h3 className="dash-card-title">
             {isExpert
-              ? "Kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10)"
-              : "Yếu tố bóng đá nào thực sự giúp AI đoán đúng hơn?"}
+              ? "Kiểm định 9 giả thuyết (H1–H8 & H10)"
+              : "Chỉ Elo, Phong độ, xG giảm sai số"}
           </h3>
           <p className="dash-card-subtitle">
             Chỉ những yếu tố nằm hẳn bên trái vạch 0 (H1, H2, H3) mới thực sự giúp giảm sai số dự đoán

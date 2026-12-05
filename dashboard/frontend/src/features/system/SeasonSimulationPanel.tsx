@@ -2,12 +2,13 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, CalendarClock, Info, Trophy } from "lucide-react";
+import { ArrowUpRight, Info, Trophy } from "lucide-react";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import { TermHelp } from "@/components/ui/TermHelp";
 import { forecastApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
 import { useDashboardStore } from "@/stores/useDashboardStore";
@@ -194,11 +195,10 @@ export function SeasonSimulationPanel({
         <div>
           <div className="flex flex-wrap items-center gap-2">
             <Trophy size={16} className="text-positive-mark shrink-0" />
-            <h3 className="dash-card-title">Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</h3>
-            <Badge tone="info" size="sm">
-              <CalendarClock size={11} className="shrink-0" />
-              Dữ liệu mô phỏng tính đến {data.data_as_of ?? "Không rõ"}
-            </Badge>
+            <h3 className="dash-card-title flex items-center gap-1.5">
+              <span>Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</span>
+              <TermHelp term="monte_carlo" />
+            </h3>
             {data.readiness_verdict ? (
               <button
                 type="button"
@@ -496,12 +496,14 @@ export function SeasonSimulationPanel({
               </span>
             )}
           </span>
-          <span>
-            Dữ liệu tính đến:{" "}
-            <strong className="text-ink-secondary font-mono">
-              {data.data_as_of ?? "Không rõ"}
-            </strong>
-          </span>
+          {propData === undefined ? (
+            <span>
+              Dữ liệu tính đến:{" "}
+              <strong className="text-ink-secondary font-mono">
+                {data.data_as_of ?? "Không rõ"}
+              </strong>
+            </span>
+          ) : null}
           <span>
             {isExpert ? (
               <>

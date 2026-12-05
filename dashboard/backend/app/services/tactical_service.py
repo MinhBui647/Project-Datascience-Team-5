@@ -377,35 +377,35 @@ def _generate_team_badges(
 ) -> list[str]:
     badges: list[str] = []
     if dom >= 70.0:
-        badges.append("Ép sân áp đảo")
+        badges.append("Áp đảo thế trận")
     elif dom <= 30.0:
-        badges.append("Chơi chịu trận")
+        badges.append("Kiểm soát thấp (≤30)")
 
     if h2 >= 70.0:
-        badges.append("Bùng nổ Hiệp 2")
+        badges.append("Hiệp 2 tốt (≥70)")
     elif h2 <= 30.0:
-        badges.append("Hụt hơi cuối trận")
+        badges.append("Hiệp 2 kém (≤30)")
 
     if fin >= 70.0:
-        badges.append("Dứt điểm sát thủ")
+        badges.append("Dứt điểm tốt (≥70)")
     elif fin <= 30.0:
-        badges.append("Chân gỗ / Phung phí")
+        badges.append("Dứt điểm kém (≤30)")
 
     if cq >= 72.0:
-        badges.append("Khoan phá vòng cấm")
+        badges.append("Cơ hội vòng cấm cao (≥72)")
 
     if res >= 72.0:
-        badges.append("Bản lĩnh thép")
+        badges.append("Giữ lợi thế tốt")
     elif res <= 30.0:
-        badges.append("Dễ đánh rơi lợi thế")
+        badges.append("Giữ lợi thế kém (≤30)")
 
     if ven is not None:
         if side == "home" and ven >= 70.0:
-            badges.append("Pháo đài sân nhà")
+            badges.append("Hiệu suất sân nhà cao")
         elif side == "away" and ven >= 70.0:
-            badges.append("Vua sân khách")
+            badges.append("Hiệu suất sân khách cao")
         elif side == "away" and ven <= 30.0:
-            badges.append("Yếu bóng vía xa nhà")
+            badges.append("Sân khách yếu")
 
     return badges[:3] if badges else ["Phong độ cân bằng"]
 
@@ -421,9 +421,9 @@ def _generate_match_badges(
 ) -> list[str]:
     tags: list[str] = []
     if h2h_tempo >= 65.0:
-        tags.append("H2H Mưa bàn thắng")
+        tags.append("H2H nhiều bàn")
     elif h2h_tempo <= 35.0:
-        tags.append("H2H Giằng co ít bàn")
+        tags.append("H2H ít bàn")
     else:
         tags.append("H2H Nhịp độ trung bình")
 
@@ -433,9 +433,9 @@ def _generate_match_badges(
         tags.append("Thế trận giằng co")
 
     if home_h2h_edge >= 70.0:
-        tags.append(f"Lịch sử ủng hộ {home_team}")
+        tags.append(f"H2H nghiêng về {home_team}")
     elif away_h2h_edge >= 70.0:
-        tags.append(f"Khắc tinh: {away_team}")
+        tags.append(f"H2H nghiêng về {away_team}")
     return tags
 
 
@@ -447,44 +447,16 @@ def _generate_auto_insights(
     h2h_tempo: float,
 ) -> list[str]:
     h, a = home_side.team_name, away_side.team_name
-    lines: list[str] = []
-
-    hd, ad = home_side.dominance_score_100, away_side.dominance_score_100
-    hcq, acq = home_side.chance_quality_score_100, away_side.chance_quality_score_100
-    if abs(hd - ad) < 10.0:
-        lines.append(
-            f"• Cục diện thế trận: Hai đội có mức áp đảo khá tương đương ({h}: {hd:.0f}/100 vs {a}: {ad:.0f}/100), chất lượng xâm nhập vòng cấm lần lượt đạt {hcq:.0f} và {acq:.0f}/100."
-        )
-    elif hd > ad:
-        lines.append(
-            f"• Cục diện thế trận: {h} nắm quyền kiểm soát vượt trội ({hd:.0f}/100 so với {ad:.0f}/100 của {a}) cùng chỉ số xâm nhập vòng cấm {hcq:.0f}/100 — dự báo thế trận chủ nhà ép sân."
-        )
-    else:
-        lines.append(
-            f"• Cảnh báo thế trận: Dù làm khách, {a} lại áp đảo tốt hơn gần đây ({ad:.0f}/100 vs {hd:.0f}/100) với chất lượng cơ hội {acq:.0f}/100 — chủ nhà dễ bị cuốn vào lối chơi của đối thủ."
-        )
-
-    h2h, a2h = home_side.second_half_score_100, away_side.second_half_score_100
-    hfin, afin = home_side.finishing_score_100, away_side.finishing_score_100
-    hres, ares = home_side.resilience_score_100, away_side.resilience_score_100
-    top_2h = h if h2h >= a2h else a
-    lines.append(
-        f"• Hiệp 2 & Độ sắc bén: {top_2h} nhỉnh hơn ở khả năng bùng nổ hiệp 2 ({max(h2h, a2h):.0f}/100 vs {min(h2h, a2h):.0f}/100); "
-        f"độ sắc bén dứt điểm của {h} đạt {hfin:.0f}/100 ({home_side.finishing_conv_pct:.1f}%) so với {a} đạt {afin:.0f}/100 ({away_side.finishing_conv_pct:.1f}%), "
-        f"điểm bản lĩnh tâm lý {hres:.0f} vs {ares:.0f}/100."
-    )
-
     tempo_desc = (
-        "cởi mở, giàu bàn thắng"
+        "cởi mở, nhiều bàn thắng"
         if h2h_tempo >= 65.0
         else ("chặt chẽ, ít bàn" if h2h_tempo <= 35.0 else "cân bằng")
     )
-    lines.append(
-        f"• Đối đầu H2H & Sân bãi: Lịch sử 5 lần gặp gần nhất có nhịp độ {tempo_desc} "
+    return [
+        f"Đối đầu H2H & Sân bãi: 5 lần gặp gần nhất có nhịp độ {tempo_desc} "
         f"(TB {h2h_avg_goals:.2f} bàn/trận, {h2h_over25_pct:.0f}% trận có ≥ 3 bàn); "
-        f"điểm lợi thế sân bãi {h} đạt {home_side.venue_score_100:.0f}/100 so với bản lĩnh sân khách {a} đạt {away_side.venue_score_100:.0f}/100."
-    )
-    return lines
+        f"chênh lệch điểm sân bãi của {h} trên sân nhà là {home_side.venue_raw:+.2f} so với sân khách của {a} là {away_side.venue_raw:+.2f}."
+    ]
 
 
 def _compute_h2h_tactical(

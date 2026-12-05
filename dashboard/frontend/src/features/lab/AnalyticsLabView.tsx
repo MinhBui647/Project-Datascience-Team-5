@@ -46,28 +46,28 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
 
   const nTest = meta?.n_test_matches;
   const totalClubs = meta?.total_clubs ?? 46;
-  const testBadgeText = nTest ? `${nTest.toLocaleString()} trận kiểm định` : "Tập kiểm định Test";
+  const testBadgeText = nTest ? `${nTest.toLocaleString("vi-VN")} trận kiểm định` : "Tập kiểm định Test";
 
   return (
     <div className="space-y-5">
       <PageHeader
-        title={labSubTab === "quality" ? "Khám phá dữ liệu Ngoại hạng Anh" : "Độ tin cậy AI & Góc Khoa học Dữ liệu"}
+        title={labSubTab === "quality" ? "Khám phá dữ liệu Ngoại hạng Anh" : "Độ tin cậy Mô hình & Góc KHDL"}
         description={
           labSubTab === "quality"
-            ? "Từ câu hỏi bóng đá đến bằng chứng trong dữ liệu: xem sự khác biệt, tìm mối liên hệ và hiểu giới hạn của từng kết luận."
+            ? "Khám phá xu hướng, mối liên hệ dữ liệu và độ phủ các chỉ số qua các mùa."
             : labSubTab === "performance"
               ? isExpert
-                ? `Theo dõi cổng kiểm chứng thực chiến sau khóa cổng và bộ kiểm định chuẩn Pipeline (${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test — 1 nguồn KPI & Calibration chính thức, kèm tùy chọn đối chiếu Live 4a).`
-                : `Theo dõi tiến độ cổng kiểm chứng thực tế và xem độ chính xác trên bộ kiểm định lịch sử duy nhất (${nTest ? nTest.toLocaleString() : "hàng trăm"} trận) ở ngay bên dưới.`
+                ? `Theo dõi cổng kiểm chứng thực chiến sau khóa cổng và bộ kiểm định chuẩn Pipeline (${nTest ? nTest.toLocaleString("vi-VN") : "toàn bộ"} trận Test — 1 nguồn KPI & Calibration chính thức, kèm tùy chọn đối chiếu Live 4a).`
+                : "Theo dõi cổng kiểm chứng thực tế và hiệu năng trên tập kiểm định lịch sử."
               : isExpert
-                ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString() : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
-                : "Kiểm chứng xem AI dự đoán có đáng tin không và yếu tố nào thực sự quyết định thắng thua."
+                ? `Kiểm định thực nghiệm mô hình trên ${nTest ? nTest.toLocaleString("vi-VN") : "toàn bộ"} trận Test, kiểm định 9 giả thuyết đặc trưng bóng đá (H1–H8 & H10) và đồ thị ${totalClubs} CLB.`
+                : "Kiểm chứng độ tin cậy của mô hình dự đoán và các yếu tố gắn với kết quả trận đấu."
         }
         badges={<Badge tone="info">{labSubTab === "quality" ? "Phân tích dữ liệu" : testBadgeText}</Badge>}
         rightSlot={
           <div className="max-w-[calc(100vw-3rem)]">
           <SegmentedControl
-            ariaLabel="Chọn mục con Độ tin cậy AI"
+            ariaLabel="Chọn mục con Độ tin cậy Mô hình"
             value={labSubTab}
             onChange={setLabSubTab}
             options={[
@@ -90,18 +90,18 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
       <div key={labSubTab} className="lab-fade-in space-y-5">
         {labSubTab === "performance" ? (
           <>
-            <TrackRecordGateCard />
+            <TrackRecordGateCard pipelineBaseCount={nTest} />
             <div className="flex flex-wrap items-center justify-between gap-2 border-t border-hairline pt-4">
               <div>
                 <h2 className="text-sm font-bold text-ink">
                   {isExpert
-                    ? `Bộ kiểm định chuẩn Pipeline (${nTest ? `${nTest.toLocaleString()} trận Test` : "Tập Test"})`
-                    : `Độ chính xác trên tập kiểm thử lịch sử (${nTest ? `${nTest.toLocaleString()} trận` : "Tập Test"})`}
+                    ? `Bộ kiểm định chuẩn Pipeline (${nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "Tập Test"})`
+                    : `Độ chính xác trên tập kiểm thử lịch sử (${nTest ? `${nTest.toLocaleString("vi-VN")} trận` : "Tập Test"})`}
                 </h2>
                 <p className="text-xs text-ink-muted">
                   {isExpert
                     ? "1 nguồn KPI hiệu năng, biểu đồ Calibration và danh sách trận kiểm định chính thức của hệ thống."
-                    : "1 bộ KPI hiệu năng, biểu đồ hiệu chỉnh và từng trận kiểm thử lịch sử của AI."}
+                    : "1 bộ KPI hiệu năng, biểu đồ hiệu chỉnh và từng trận kiểm thử lịch sử của mô hình."}
                 </p>
               </div>
               <Badge tone="neutral" size="sm">
@@ -155,8 +155,8 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
             <div className="rounded-xl border border-hairline bg-subtle/70 px-4 py-2.5 text-xs text-ink-secondary leading-relaxed">
               <strong className="text-ink">Giả thuyết H10 (Mạng lưới {totalClubs} CLB):</strong>{" "}
               {isExpert
-                ? `Đồ thị đối đầu ${totalClubs} CLB dưới đây minh họa trực quan cho H10 — cho thấy độ trung tâm mạng lưới phản chiếu sát Elo (r = 0.65–0.94) nên được chủ động loại khỏi mô hình cuối để tránh dư thừa đặc trưng.`
-                : `Bản đồ ${totalClubs} CLB dưới đây minh họa cho Giả thuyết H10: độ trung tâm mạng lưới phản chiếu sát sức mạnh Elo (r = 0.65–0.94) nên được chủ động loại khỏi mô hình cuối để tránh trùng lặp.`}
+                ? `Đồ thị đối đầu ${totalClubs} CLB dưới đây minh họa trực quan cho H10 — cho thấy độ trung tâm mạng lưới phản chiếu sát Elo (r = 0,65–0,94) nên được chủ động loại khỏi mô hình cuối để tránh dư thừa đặc trưng.`
+                : `Bản đồ ${totalClubs} CLB dưới đây minh họa cho Giả thuyết H10: độ trung tâm mạng lưới phản chiếu sát sức mạnh Elo (r = 0,65–0,94) nên được chủ động loại khỏi mô hình cuối để tránh trùng lặp.`}
             </div>
             <NetworkView meta={meta} />
           </>

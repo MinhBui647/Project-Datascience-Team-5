@@ -27,7 +27,7 @@ const TABS: ReadonlyArray<{
   { id: "predict", label: "Phân tích & Dự đoán", shortLabel: "Dự đoán", icon: Sparkles },
   { id: "overview", label: "Toàn cảnh mùa giải & CLB", shortLabel: "Giải đấu & CLB", icon: Trophy },
   { id: "readiness", label: "Kiểm tra dữ liệu", shortLabel: "Kiểm tra", icon: ClipboardCheck },
-  { id: "lab", label: "Độ tin cậy AI & Góc KHDL", shortLabel: "Độ tin cậy AI", icon: ShieldCheck },
+  { id: "lab", label: "Độ tin cậy Mô hình & Góc KHDL", shortLabel: "Độ tin cậy", icon: ShieldCheck },
 ];
 
 export function AppHeader({
@@ -192,7 +192,7 @@ export function AppHeader({
           ) : (
             <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-[11.5px] font-mono text-ink-muted leading-none">
               {meta
-                ? `${meta.total_seasons} mùa · ${(meta.n_test_matches ?? 0).toLocaleString()} Test`
+                ? `${meta.total_seasons} mùa · ${(meta.n_test_matches ?? 0).toLocaleString("vi-VN")} Test`
                 : "Đang tải..."}
             </span>
           )}

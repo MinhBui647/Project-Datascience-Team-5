@@ -68,7 +68,11 @@ function formatPct(val: number | null, digits = 1): string {
   return val !== null ? `${(val * 100).toFixed(digits)}%` : "—";
 }
 
-export function TrackRecordGateCard() {
+export function TrackRecordGateCard({
+  pipelineBaseCount,
+}: {
+  pipelineBaseCount?: number;
+} = {}) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
@@ -300,12 +304,15 @@ export function TrackRecordGateCard() {
   const eceD = asFiniteNumber(eceObj.D);
   const eceA = asFiniteNumber(eceObj.A);
 
-  const pipelineBaseCount = 840;
-  const live4aCount = nTest !== null ? nTest : 889;
+  const baseCount =
+    typeof pipelineBaseCount === "number" && Number.isFinite(pipelineBaseCount)
+      ? pipelineBaseCount
+      : null;
+  const live4aCount = nTest;
   const live4aDelta =
-    nTest !== null && nTest > pipelineBaseCount
-      ? nTest - pipelineBaseCount
-      : 49;
+    nTest !== null && baseCount !== null && nTest > baseCount
+      ? nTest - baseCount
+      : null;
 
   return (
     <section className="space-y-4">
@@ -369,11 +376,11 @@ export function TrackRecordGateCard() {
                   </>
                 ) : (
                   <>
-                    Đang tích lũy đủ{" "}
+                    Đang tích lũy{" "}
                     <span className="font-mono font-semibold tabular-nums">
-                      {minResolved}
+                      {resolved}/{minResolved}
                     </span>{" "}
-                    trận thực tế trước khi công bố tỷ lệ đoán đúng live; xem độ chính xác trên tập kiểm thử lịch sử ở ngay bên dưới.
+                    trận thực tế trước khi mở công bố tỷ lệ đúng.
                   </>
                 )}
               </p>
@@ -428,11 +435,16 @@ export function TrackRecordGateCard() {
               <div className="flex flex-wrap items-center gap-2">
                 <BarChart3 size={16} className="text-info-ink shrink-0" />
                 <span className="text-sm font-bold text-ink">
-                  Tập kiểm thử mở rộng Live 4a ({live4aCount.toLocaleString()} trận)
+                  Tập kiểm thử mở rộng Live 4a
+                  {live4aCount !== null
+                    ? ` (${live4aCount.toLocaleString("vi-VN")} trận)`
+                    : ""}
                 </span>
-                <Badge tone="info" size="sm">
-                  +{live4aDelta} trận mới mùa 2026/27 so với tập khóa chuẩn Pipeline ({pipelineBaseCount} trận)
-                </Badge>
+                {live4aDelta !== null && baseCount !== null ? (
+                  <Badge tone="info" size="sm">
+                    +{live4aDelta.toLocaleString("vi-VN")} trận mới so với tập chuẩn Pipeline ({baseCount.toLocaleString("vi-VN")} trận)
+                  </Badge>
+                ) : null}
               </div>
               <p className="text-xs text-ink-muted">
                 Đối chiếu thêm Calibration 4a, 4 chỉ số tổng hợp và khoảng cách với Mốc tham chiếu bên ngoài (không thay thế bộ kiểm định chuẩn Pipeline phía dưới).
@@ -501,9 +513,14 @@ export function TrackRecordGateCard() {
                       Chỉ số Tập kiểm thử mở rộng Live 4a
                     </h4>
                   </div>
-                  <Badge tone="neutral" size="sm">
-                    {live4aCount.toLocaleString()} trận{testFrom ? ` · từ ${testFrom}` : ""}
-                  </Badge>
+                  {live4aCount !== null || testFrom ? (
+                    <Badge tone="neutral" size="sm">
+                      {live4aCount !== null
+                        ? `${live4aCount.toLocaleString("vi-VN")} trận`
+                        : "Tập mở rộng"}
+                      {testFrom ? ` · từ ${testFrom}` : ""}
+                    </Badge>
+                  ) : null}
                 </div>
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

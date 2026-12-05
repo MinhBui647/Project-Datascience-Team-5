@@ -57,7 +57,7 @@ export function buildMatchBriefing(
   } else if (pH > pA) {
     const gapText = pH >= 55 ? "vượt trội rõ rệt" : "nhỉnh hơn";
     favoriteLabel = `${hName} nhỉnh hơn`;
-    headline = `${hName} ${gapText} nhờ điểm tựa sân nhà (${pH.toFixed(1)}% thắng) với khoảng ${data.lam_home.toFixed(2)} bàn dự kiến. Tỷ số khả dĩ nhất là ${top1} hoặc ${top2}.`;
+    headline = `${hName} ${gapText} với lợi thế sân nhà (${pH.toFixed(1)}% thắng) với khoảng ${data.lam_home.toFixed(2)} bàn dự kiến. Tỷ số khả dĩ nhất là ${top1} hoặc ${top2}.`;
   } else {
     const gapText = pA >= 55 ? "áp đảo dù đá khách" : "nhỉnh hơn dù làm khách";
     favoriteLabel = `${aName} nhỉnh hơn`;
@@ -117,11 +117,11 @@ export function buildMatchBriefing(
   const homeAdvantageReason: MatchReason = {
     title:
       pH >= pA
-        ? `Điểm tựa sân nhà giúp ${hName} cân bằng & lấn át`
-        : `Sân nhà là điểm tựa để ${hName} tìm bàn gỡ`,
+        ? `Lợi thế sân nhà của ${hName}`
+        : `Yếu tố sân nhà cho ${hName}`,
     detail: isExpert
-      ? `Lợi thế sân nhà EPL (~+65 điểm Elo quy đổi) hỗ trợ ${hName} cải thiện xác suất thắng và kỳ vọng ghi bàn.`
-      : `Thi đấu tại sân nhà mang lại ưu thế tâm lý (~+65 điểm sức mạnh quy đổi) cho ${hName}.`,
+      ? `Tham số lợi thế sân nhà mặc định (+65 Elo trong mô hình) được cộng thêm cho ${hName} khi tính xác suất thắng và kỳ vọng ghi bàn.`
+      : `Thi đấu tại sân nhà mang lại tham số lợi thế sân nhà mặc định (+65 Elo trong mô hình) cho ${hName}.`,
     favors: "home",
   };
 
