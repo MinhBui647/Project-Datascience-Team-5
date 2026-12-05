@@ -476,22 +476,26 @@ def _team_form(lb: pd.DataFrame, team: str, has_xg: bool) -> Tv6TeamForm:
                        finishing_delta=fin, defending_delta=dfn, verdict=verdict)
 
 
+def _vi_1(v: float) -> str:
+    return f"{v:.1f}".replace(".", ",")
+
+
 def _form_verdict(team: str, fin: float | None, dfn: float | None, n_xg: int, pts: int, n: int) -> str:
     if n == 0:
         return "Chưa có trận nào trước thời điểm này."
     if fin is None or dfn is None or n_xg < 5:
-        return f"{pts} điểm sau {n} trận. Chưa đủ dữ liệu xG để tách phần chơi tốt và phần may mắn."
+        return f"{pts} điểm sau {n} trận. Chưa đủ dữ liệu xG để tách hiệu quả dứt điểm với chất lượng cơ hội."
     parts = []
     if fin >= 2.5:
-        parts.append(f"ghi nhiều hơn xG {fin:.1f} bàn, hiệu suất dứt điểm này thường khó duy trì")
+        parts.append(f"ghi nhiều hơn xG {_vi_1(fin)} bàn (hiệu suất dứt điểm cao hơn kỳ vọng)")
     elif fin <= -2.5:
-        parts.append(f"ghi ít hơn xG {abs(fin):.1f} bàn, hàng công tạo đủ cơ hội và có thể sớm cải thiện")
+        parts.append(f"ghi ít hơn xG {_vi_1(abs(fin))} bàn (hiệu suất dứt điểm thấp hơn cơ hội tạo ra)")
     if dfn <= -2.5:
-        parts.append(f"thủng lưới ít hơn xGA {abs(dfn):.1f} bàn (thủ môn xuất sắc hoặc may mắn)")
+        parts.append(f"thủng lưới ít hơn xGA {_vi_1(abs(dfn))} bàn (có thể do cản phá tốt hoặc dao động dứt điểm đối thủ)")
     elif dfn >= 2.5:
-        parts.append(f"thủng lưới nhiều hơn xGA {dfn:.1f} bàn, phòng ngự thực chất không tệ như kết quả")
+        parts.append(f"thủng lưới nhiều hơn xGA {_vi_1(dfn)} bàn (số bàn thua vượt mức xGA đối thủ tạo ra)")
     if not parts:
-        return f"{pts} điểm sau {n} trận. Bàn thắng và bàn thua khớp với xG: kết quả phản ánh đúng lối chơi."
+        return f"{pts} điểm sau {n} trận. Bàn thắng và bàn thua gần sát mức kỳ vọng xG/xGA."
     return f"{pts} điểm sau {n} trận. Đội " + "; ".join(parts) + "."
 
 
@@ -553,14 +557,14 @@ def _chances_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6ChancesPanel:
             if f_pct is None or a_pct is None:
                 continue
             if f_pct >= 0.7 and a_pct >= 0.7:
-                insights.append(f"{m.label}: {att} thuộc nhóm tạo nhiều nhất giải, còn {dfn} thuộc nhóm để đối thủ tạo nhiều nhất. Đây là điểm mạnh gặp đúng điểm yếu.")
+                insights.append(f"{m.label}: {att} ở nhóm tạo nhiều nhất giải, {dfn} ở nhóm để đối thủ tạo nhiều nhất.")
             elif f_pct >= 0.7 and a_pct <= 0.3:
-                insights.append(f"{m.label}: điểm mạnh tấn công của {att} gặp hàng thủ thuộc nhóm chắc nhất giải của {dfn}.")
+                insights.append(f"{m.label}: {att} tạo nhiều cơ hội gặp hàng thủ ít để đối thủ tạo cơ hội của {dfn}.")
             elif f_pct <= 0.3 and a_pct >= 0.7:
-                insights.append(f"{m.label}: {att} tạo ít nhưng {dfn} lại để đối thủ tạo nhiều. Đây là cơ hội để {att} cải thiện.")
+                insights.append(f"{m.label}: {att} tạo ít cơ hội nhưng {dfn} thuộc nhóm để đối thủ tạo nhiều nhất.")
     return Tv6ChancesPanel(
         status=Tv6PanelStatus(available=True, source=data.source_file),
-        window=CHANCE_WINDOW, season=season, n_teams=len(means), metrics=metrics, insights=insights[:5],
+        window=CHANCE_WINDOW, season=season, n_teams=len(means), metrics=metrics, insights=insights[:2],
     )
 
 

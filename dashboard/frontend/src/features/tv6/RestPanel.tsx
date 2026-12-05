@@ -159,7 +159,7 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
     <Tv6Card
       index="4"
       title="Lịch và thể lực"
-      question="Đội nào mệt hơn, và lợi thế nghỉ ngơi có thật sự ảnh hưởng tới kết quả?"
+      question="Đội nào nghỉ nhiều hơn, và chênh lệch ngày nghỉ đi cùng kết quả thế nào?"
       status={data.status}
       icon={<BatteryMedium size={15} className="text-warning-ink" />}
     >

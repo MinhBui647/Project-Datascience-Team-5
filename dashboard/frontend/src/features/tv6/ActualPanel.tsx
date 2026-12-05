@@ -141,7 +141,7 @@ export function ActualPanel({ data, theme }: { data: Tv6PrematchResponse; theme:
             <p className="text-xs text-ink-muted">Không có tín hiệu trước trận nào đủ rõ để đối chiếu.</p>
           )}
           <p className="text-[11px] text-ink-muted">
-            Một trận đơn lẻ không chứng minh tín hiệu đúng hay sai. Hãy xem nhiều trận để thấy xu hướng.
+            Một trận đơn lẻ không đủ đánh giá độ ổn định của tín hiệu trước trận. Hãy xem nhiều trận để thấy xu hướng.
           </p>
         </div>
       </div>

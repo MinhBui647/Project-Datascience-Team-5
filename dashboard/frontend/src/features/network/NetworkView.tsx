@@ -93,10 +93,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         question="Dữ liệu phân tích gồm những gì?"
         answer={
           <>
-            Dữ liệu gồm {summary.n_matches.toLocaleString("vi-VN")} trận đấu Ngoại hạng Anh của {summary.n_teams} CLB
-            trong {nSeasons} mùa giải. Mỗi mùa có 20 đội, nhưng thành phần thay đổi liên tục do cơ chế lên xuống hạng:
-            chỉ một số ít CLB có mặt ở tất cả các mùa, trong khi nhiều CLB chỉ tham dự trong thời gian ngắn. Đặc điểm này
-            cần được lưu ý khi phân tích mạng lưới, vì CLB tham dự càng lâu thì càng có nhiều trận đấu và liên kết.
+            {summary.n_matches.toLocaleString("vi-VN")} trận của {summary.n_teams} CLB qua {nSeasons} mùa. Đội trụ hạng lâu có nhiều trận và liên kết hơn.
           </>
         }
       >
@@ -131,9 +128,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         question="Tổng quan mạng lưới đối đầu"
         answer={
           <>
-            Mạng lưới có mật độ rất cao: {densityPct} số cặp CLB đã từng đối đầu. Các CLB lớn nằm ở trung tâm và có biểu
-            tượng lớn nhất, do vừa thi đấu nhiều trận vừa giành chiến thắng trước nhiều đối thủ mạnh. Chọn một CLB trên đồ
-            thị để xem các đối thủ mà CLB đó chiếm ưu thế hoặc gặp bất lợi.
+            Mật độ {densityPct} số cặp đã gặp; các CLB trụ hạng lâu ở trung tâm. Chọn một CLB để xem các cặp đối đầu.
           </>
         }
       >
@@ -157,13 +152,12 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         question="Đội nào dẫn đầu qua từng mùa giải?"
         answer={
           <>
-            Dù không sử dụng điểm số, đội đứng đầu mạng lưới trùng với đội vô địch ở{" "}
+            Đội vô địch đứng đầu mạng lưới ở{" "}
             <strong className="text-ink">
               {data.champions_top_pagerank}/{data.full_seasons}
             </strong>{" "}
-            mùa giải đủ trận
-            {championMisses.length > 0 ? `; ở các mùa còn lại, đội vô địch xếp thứ ${worstChampionRank}` : ""}. Chọn một
-            mùa trên dòng thời gian để so sánh thứ hạng mạng lưới với bảng xếp hạng của mùa đó.
+            mùa đủ trận
+            {championMisses.length > 0 ? ` (các mùa còn lại đều hạng ${worstChampionRank})` : ""}. Chọn một mùa để xem chi tiết.
           </>
         }
       >
@@ -199,12 +193,10 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-highlights"
         step={4}
-        question="Các điểm nổi bật: cặp đối đầu chênh lệch, cặp cân bằng và các giai đoạn của giải"
+        question="Cặp đấu chênh lệch nhất & 3 giai đoạn tham dự"
         answer={
           <>
-            Mạng lưới lưu lại kết quả của từng cặp đối đầu, qua đó thể hiện được những thông tin mà bảng xếp hạng hay một
-            chỉ số sức mạnh đơn lẻ không phản ánh: cặp nào có kết quả nghiêng hẳn về một phía trong nhiều năm, cặp nào cân
-            bằng, và giải đấu được chia thành những giai đoạn nào.
+            Tổng hợp các cặp đối đầu chênh lệch nhất, cân bằng nhất và 3 nhóm CLB theo giai đoạn tham dự.
           </>
         }
       >
@@ -227,8 +219,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         question="Kết quả của đồ thị"
         answer={
           <>
-            Tổng hợp các kết quả tính được từ mạng lưới: mức độ khớp giữa thứ hạng mạng lưới và bảng xếp hạng qua từng
-            mùa, cùng các nhận xét rút ra từ những phần trên.
+            Độ khớp thứ hạng mạng lưới vs BXH qua từng mùa và các giới hạn cần lưu ý.
           </>
         }
       >
@@ -243,10 +234,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           nodes={data.nodes}
           seasons={data.season_story}
           communitiesCount={data.communities.length}
-          championsTop={data.champions_top_pagerank}
           fullSeasons={data.full_seasons}
-          lopsided={data.lopsided_pairs[0] ?? null}
-          balanced={data.balanced_pairs[0] ?? null}
           audienceMode={audienceMode}
         />
       </StoryChapter>

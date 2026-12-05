@@ -23,19 +23,26 @@ export function resultColors(theme: Tv6Theme): Record<Tv6Result, string> {
 
 export const RESULT_VI: Record<Tv6Result, string> = { W: "Thắng", D: "Hòa", L: "Thua" };
 
+function fmtVi(v: number, digits: number): string {
+  return v.toLocaleString("vi-VN", {
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  });
+}
+
 export function pct(v: number | null | undefined, digits = 0): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
-  return `${(v * 100).toFixed(digits)}%`;
+  return `${fmtVi(v * 100, digits)}%`;
 }
 
 export function num(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
-  return v.toFixed(digits);
+  return fmtVi(v, digits);
 }
 
 export function signed(v: number | null | undefined, digits = 1): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return "—";
-  return `${v > 0 ? "+" : v < 0 ? "−" : "±"}${Math.abs(v).toFixed(digits)}`;
+  return `${v > 0 ? "+" : v < 0 ? "−" : "±"}${fmtVi(Math.abs(v), digits)}`;
 }
 
 export function shortDate(iso: string | null | undefined): string {

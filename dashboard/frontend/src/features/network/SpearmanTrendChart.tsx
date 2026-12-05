@@ -80,7 +80,7 @@ export function SpearmanTrendChart({
             symbol: "none",
             lineStyle: { color: palette.textMuted, type: "dashed" },
             label: {
-              formatter: `TB ${spearmanMean.toFixed(2)}`,
+              formatter: `TB ${spearmanMean.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
               color: palette.textMuted,
               fontSize: 10,
               position: "insideEndTop",
@@ -106,13 +106,13 @@ export function SpearmanTrendChart({
       <div className="dash-card-body space-y-3">
         <EChartBase option={option} height={220} ariaLabel="Độ khớp thứ hạng qua các mùa" />
         <p className="text-xs text-ink-secondary leading-relaxed">
-          Tất cả các mùa đủ trận đều có độ khớp cao
+          Tất cả mùa đủ trận có độ khớp cao
           {worst && best
-            ? `, thấp nhất ${worst.season} (${(worst.spearman ?? 0).toFixed(2)}), cao nhất ${best.season} (${(best.spearman ?? 0).toFixed(2)})`
+            ? ` (${worst.season}: ${(worst.spearman ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} – ${best.season}: ${(best.spearman ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`
             : ""}
           .{" "}
           {current
-            ? `Mùa ${current.season} mới diễn ra ${current.max_played} vòng nên chỉ đạt ${(current.spearman ?? 0).toFixed(2)}: số trận càng ít, mạng lưới càng thưa và thứ hạng càng dễ sai lệch.`
+            ? `Mùa ${current.season} mới đá ${current.max_played} vòng nên đạt ${(current.spearman ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}.`
             : ""}
         </p>
       </div>

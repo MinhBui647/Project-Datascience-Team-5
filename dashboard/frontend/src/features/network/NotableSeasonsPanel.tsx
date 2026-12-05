@@ -61,13 +61,12 @@ export function NotableSeasonsPanel({
       <div className="dash-card-body space-y-4">
         {fullSeasons > 0 ? (
           <p className="text-xs text-ink-secondary leading-relaxed">
-            Đội vô địch đứng đầu mạng lưới ở{" "}
+            Vô địch đứng đầu mạng lưới ở{" "}
             <strong className="text-ink font-mono">
               {championsTop}/{fullSeasons}
             </strong>{" "}
             mùa đủ trận
-            {championMisses.length > 0 ? ` và chưa lần nào xếp dưới hạng ${worstChampionRank}` : ""}. Các trường
-            hợp chênh lệch hiếm khi xảy ra, vì vậy mỗi trường hợp đều đáng được phân tích kỹ.
+            {championMisses.length > 0 ? ` (các mùa khác đều hạng ${worstChampionRank})` : ""}.
           </p>
         ) : null}
 
@@ -111,8 +110,7 @@ export function NotableSeasonsPanel({
         })}
 
         <p className="text-[11px] text-ink-muted leading-relaxed">
-          Đây là gợi ý để phân tích thêm, chưa phải kết luận: để xác định nguyên nhân chênh lệch, cần đối chiếu lịch thi
-          đấu và tỷ số của đội trong mùa giải đó.
+          Gợi ý đối chiếu thêm lịch thi đấu và tỷ số, chưa phải kết luận nguyên nhân.
         </p>
       </div>
     </div>

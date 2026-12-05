@@ -78,42 +78,41 @@ export function LinkAnalysisIntro({
             </p>
           ) : null}
           <h2 className="text-lg font-semibold text-ink leading-snug">
-            {nMatches.toLocaleString("vi-VN")} trận đấu cung cấp những thông tin gì về {nTeams} CLB Ngoại hạng Anh?
+            Mạng lưới đối đầu {nTeams} CLB ({nMatches.toLocaleString("vi-VN")} trận)
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed max-w-4xl">
-            Mỗi CLB được biểu diễn là một nút, mỗi trận đấu là một liên kết từ đội thua sang đội thắng. Chỉ dựa trên kết
-            quả đối đầu, không sử dụng bảng điểm, mạng lưới vẫn xác định được các đội mạnh, những cặp đối đầu có kết quả
-            nghiêng hẳn về một phía, cũng như các giai đoạn của giải đấu.
+            Mỗi CLB là một nút, mỗi trận là một liên kết từ đội thua sang đội thắng (không dùng điểm số).
           </p>
           {isExpert ? (
-            <p className="text-xs text-ink-muted leading-relaxed max-w-4xl">
-              Đồ thị có hướng từ đội thua sang đội thắng; trọng số mỗi trận phụ thuộc hiệu số (thắng cách biệt từ 3 bàn nhận
-              toàn bộ, hòa chia đều). PageRank của một đội cao khi đội đó thắng các đội có PageRank cao, và được chuẩn hóa
-              để giá trị trung bình mỗi CLB bằng 1. Cộng đồng được xác định bằng thuật toán Louvain.
-            </p>
+            <details className="text-xs text-ink-muted max-w-4xl">
+              <summary className="cursor-pointer font-medium hover:text-ink">Cách tính PageRank &amp; Louvain</summary>
+              <p className="mt-1 leading-relaxed">
+                Đồ thị có hướng từ đội thua sang đội thắng; trọng số phụ thuộc hiệu số (≥3 bàn nhận tối đa, hòa chia đều), chuẩn hóa TB = 1, phân nhóm bằng Louvain.
+              </p>
+            </details>
           ) : null}
         </div>
 
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <Highlight
             value={`${nSeasons} mùa`}
-            label={`${nMatches.toLocaleString("vi-VN")} trận đấu của ${nTeams} CLB; ${densityPct} số cặp CLB đã từng đối đầu.`}
+            label={`${nMatches.toLocaleString("vi-VN")} trận · ${nTeams} CLB · ${densityPct} cặp đã gặp`}
           />
           <Highlight
             value={`${championsTop}/${fullSeasons}`}
-            label="Số mùa giải đủ trận mà đội vô địch đồng thời đứng đầu mạng lưới, dù mạng lưới không sử dụng điểm số."
+            label="Mùa đủ trận có đội vô địch đứng đầu mạng lưới"
           />
           {topRivalry ? (
             <Highlight
               value={`${topRivalry.wins_a}–${topRivalry.draws}–${topRivalry.wins_b}`}
-              label={`Thành tích thắng–hòa–thua của ${topRivalry.team_a} trước ${topRivalry.team_b} sau ${topRivalry.meetings} trận: cặp đối đầu chênh lệch nhất.`}
+              label={`${topRivalry.team_a} vs ${topRivalry.team_b} (${topRivalry.meetings} trận): chênh lệch nhất`}
             >
               <ClubCrest teamName={topRivalry.team_a} size="xs" />
             </Highlight>
           ) : null}
           <Highlight
-            value={spearmanMean.toFixed(2)}
-            label="Mức độ khớp trung bình giữa thứ hạng mạng lưới và bảng xếp hạng (thang 0–1, 1 là trùng khớp)."
+            value={spearmanMean.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+            label="Độ khớp TB mạng lưới vs BXH (thang 0–1)"
           />
         </div>
 

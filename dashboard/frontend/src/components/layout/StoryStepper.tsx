@@ -90,7 +90,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
         {
           title: "Vì sao lịch sử H2H không đủ để đoán thắng thua?",
           narration:
-            "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0008).",
+            "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0011).",
           tab: "lab",
           subTab: "diagnostics",
         },

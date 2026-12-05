@@ -162,10 +162,8 @@ export function TopPageRankChart({
         <p className="text-xs text-ink-secondary leading-relaxed">
           {mode === "alltime" ? (
             <>
-              Thứ hạng tính trên toàn giai đoạn gần như trùng với số mùa tham dự
-              {isExpert ? ` (Spearman ${tenureCorr.toFixed(3)} giữa PageRank và số mùa)` : ""}: CLB tham dự lâu có
-              nhiều trận đấu và liên kết hơn. Vì vậy, chỉ số này phản ánh mức độ duy trì vị trí ở Ngoại hạng Anh nhiều hơn
-              là sức mạnh. Chọn <strong className="text-ink">Trung bình mỗi mùa</strong> để so sánh công bằng hơn.
+              Thứ hạng cả giai đoạn gắn sát số mùa tham dự
+              {isExpert ? ` (Spearman ${tenureCorr.toLocaleString("vi-VN", { minimumFractionDigits: 3, maximumFractionDigits: 3 })})` : ""}, phản ánh thâm niên dự giải nhiều hơn sức mạnh. Chọn <strong className="text-ink">Trung bình mỗi mùa</strong> để so sánh công bằng hơn.
             </>
           ) : (
             <>

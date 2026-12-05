@@ -154,9 +154,7 @@ export function FormPanel({ data, theme }: { data: Tv6FormPanel; theme: Tv6Theme
       icon={<TrendingUp size={15} className="text-positive-ink" />}
     >
       <p className="text-xs text-ink-secondary">
-        {data.window} trận gần nhất mỗi đội. Cột phía trên trục là bàn thắng, phía dưới là bàn thua
-        {data.has_xg ? "; hình thoi là xG (chất lượng cơ hội) tạo ra và để thủng. Cột vượt xa hình thoi nghĩa là dứt điểm hoặc thủ môn đang hơn mức bình thường." : "."}
-        {data.xg_label ? <span className="text-ink-muted"> Nguồn xG: {data.xg_label}.</span> : null}
+        {data.window} trận gần nhất: cột = bàn thắng/thua; hình thoi = xG/xGA{data.has_xg ? " (Understat, bù FotMob khi thiếu)" : ""}.
       </p>
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         {data.home ? <TeamForm data={data.home} color={c.home} theme={theme} hasXg={data.has_xg} yMax={yMax} /> : null}

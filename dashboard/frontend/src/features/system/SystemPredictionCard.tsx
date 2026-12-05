@@ -113,20 +113,20 @@ function resolveReadinessBadge(
   const norm = verdict.trim().toUpperCase();
   if (norm === "PASS") {
     return {
-      label: isExpert ? "Readiness: PASS" : "Dữ liệu đã kiểm tra",
+      label: isExpert ? "Readiness: Đạt" : "Dữ liệu đã kiểm tra",
       tone: "positive",
     };
   }
   if (norm === "PASS_WITH_WARNINGS") {
     return {
       label: isExpert
-        ? "Readiness: PASS_WITH_WARNINGS"
+        ? "Readiness: Dùng được (có lưu ý)"
         : "Dữ liệu đã kiểm tra · Có lưu ý",
       tone: "warning",
     };
   }
   return {
-    label: isExpert ? `Readiness: ${norm}` : "Dữ liệu cần kiểm tra lại",
+    label: isExpert ? "Readiness: Cần kiểm tra lại" : "Dữ liệu cần kiểm tra lại",
     tone: "negative",
   };
 }
