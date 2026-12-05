@@ -1,22 +1,9 @@
 "use client";
 
-import { ArrowUpRight } from "lucide-react";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import type { RivalryRow } from "@/types/forecast";
 
-type OpenPair = (teamA: string, teamB: string) => void;
-
-function RivalryList({
-  title,
-  note,
-  rows,
-  onOpenPair,
-}: {
-  title: string;
-  note: string;
-  rows: RivalryRow[];
-  onOpenPair?: OpenPair | null;
-}) {
+function RivalryList({ title, note, rows }: { title: string; note: string; rows: RivalryRow[] }) {
   return (
     <div className="space-y-2">
       <div>
@@ -38,17 +25,6 @@ function RivalryList({
               <span className="font-medium text-ink truncate">{r.team_b}</span>
               <ClubCrest teamName={r.team_b} size="xs" />
               <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-muted">{r.meetings} trận</span>
-              {onOpenPair ? (
-                <button
-                  type="button"
-                  onClick={() => onOpenPair(r.team_a, r.team_b)}
-                  title={`Xem lịch sử đối đầu ${r.team_a} – ${r.team_b} ở tab Dự đoán`}
-                  className="inline-flex shrink-0 items-center gap-0.5 rounded-md border border-hairline px-1.5 py-0.5 text-[11px] text-ink-secondary hover:text-ink cursor-pointer"
-                >
-                  Chi tiết
-                  <ArrowUpRight size={11} />
-                </button>
-              ) : null}
             </div>
             <div
               className="h-1.5 rounded-full bg-hairline overflow-hidden"
@@ -69,12 +45,9 @@ function RivalryList({
 export function RivalryBalancePanel({
   lopsided,
   balanced,
-  onOpenPair = null,
 }: {
   lopsided: RivalryRow[];
   balanced: RivalryRow[];
-  /** Opens the pair in the Predict tab (head-to-head history); hidden when null */
-  onOpenPair?: OpenPair | null;
 }) {
   if (lopsided.length === 0 && balanced.length === 0) return null;
 
@@ -85,7 +58,7 @@ export function RivalryBalancePanel({
           <h3 className="dash-card-title">Các cặp đối đầu chênh lệch và cân bằng nhất</h3>
           <p className="dash-card-subtitle">
             Các cặp đã gặp nhau từ 20 trận · thắng–hòa–thua tính theo đội bên trái · thanh màu: tỷ lệ điểm đội bên trái
-            giành được{onOpenPair ? " · chọn Chi tiết để xem lịch sử đối đầu ở tab Dự đoán" : ""}
+            giành được
           </p>
         </div>
       </div>
@@ -95,13 +68,11 @@ export function RivalryBalancePanel({
             title="Chênh lệch nhất"
             note="Đều là đội thuộc nhóm đầu gặp đội yếu hơn rõ rệt"
             rows={lopsided}
-            onOpenPair={onOpenPair}
           />
           <RivalryList
             title="Cân bằng nhất"
             note="Hai đội có thực lực tương đương qua nhiều năm"
             rows={balanced}
-            onOpenPair={onOpenPair}
           />
         </div>
         <p className="text-sm text-ink-secondary leading-relaxed">

@@ -25,7 +25,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
-  const inspectMatchup = useDashboardStore((s) => s.inspectMatchup);
   const isExpert = audienceMode === "expert";
 
   const [season, setSeason] = useState("all");
@@ -56,22 +55,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const latestSeason = data.season_story[data.season_story.length - 1] ?? null;
   const championMisses = data.notable_seasons.filter((r) => r.kind === "champion_not_top");
   const worstChampionRank = Math.max(1, ...championMisses.map((r) => r.rank_pagerank));
-
-  // The Predict tab only accepts clubs that play in the selected season, so open the pair
-  // in the latest season where both clubs were in the league.
-  const openPair = (teamA: string, teamB: string) => {
-    const seasonsDesc = [...(meta?.seasons ?? [])].sort().reverse();
-    const shared = seasonsDesc.find((s) => {
-      const teams = meta?.season_teams[s] ?? [];
-      return teams.includes(teamA) && teams.includes(teamB);
-    });
-    if (!shared) return;
-    inspectMatchup(teamA, teamB, shared, undefined, {
-      tab: "lab",
-      subTab: "network",
-      label: "Phân tích mạng lưới đối đầu",
-    });
-  };
 
   const pickSeason = (s: string, clubId: string) => {
     setSeason(s);
@@ -228,7 +211,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         <RivalryBalancePanel
           lopsided={data.lopsided_pairs}
           balanced={data.balanced_pairs}
-          onOpenPair={meta ? openPair : null}
         />
         <EraCards
           communities={data.communities}
