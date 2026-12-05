@@ -1,0 +1,26 @@
+#!/bin/sh
+# Require a committed working tree before updating remote refs.
+set -eu
+
+pending=$(git status --porcelain=v1 --untracked-files=normal) || {
+    printf '%s\n' 'Push blocked: could not inspect repository status.' >&2
+    exit 1
+}
+
+if [ -n "$pending" ]; then
+    printf '%s\n' \
+        'Push blocked: commit all tracked and non-ignored changes first.' \
+        'Run git status to inspect pending changes. Do not bypass this hook.' >&2
+    exit 1
+fi
+
+# Scan the complete ancestry of every proposed tip, including new branches/tags.
+# Apply to every remote: an SSH alias or URL change must not bypass the boundary.
+if command -v python >/dev/null 2>&1; then
+    exec python .githooks/check_public_boundary.py --pre-push
+elif command -v python3 >/dev/null 2>&1; then
+    exec python3 .githooks/check_public_boundary.py --pre-push
+else
+    printf '%s\n' 'Push blocked: Python is required for the publication audit.' >&2
+    exit 1
+fi

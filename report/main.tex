@@ -1,0 +1,202 @@
+% =====================================================================
+
+\documentclass[14pt,a4paper]{extarticle}
+
+% ---------------- Font & ngôn ngữ ----------------
+\usepackage[T5]{fontenc}               % bảng mã tiếng Việt (vntex)
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes}                  % TeX Gyre Termes, tương đương Times New Roman, hỗ trợ T5
+\usepackage[vietnamese]{babel}
+\usepackage[scale=0.85]{tgcursor}
+
+% ---------------- Trình bày trang ----------------
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}\setstretch{1.3}
+\usepackage{indentfirst}\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{labelsep=period,font=small}
+\usepackage{booktabs,longtable,array,tabularx,multirow}
+\usepackage{enumitem}\setlist{nosep,leftmargin=1.2cm}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% Đánh số hình / bảng theo mẫu: "Hình 1.", "Bảng 1."
+% Dùng \addto\captionsvietnamese vì babel đặt lại các tên này khi bắt đầu \begin{document}.
+\addto\captionsvietnamese{%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}%
+  \renewcommand{\refname}{TÀI LIỆU THAM KHẢO}%
+}
+
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Báo cáo BTL -- Khoa học dữ liệu}
+\fancyhead[R]{\small Nhóm 5}
+\fancyfoot[C]{\thepage}
+
+% listings không tự đọc ký tự UTF-8 nhiều byte trong pdfLaTeX: ánh xạ toàn bộ chữ tiếng Việt có dấu.
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,
+  extendedchars=true,literate=
+  {à}{{à}}1{á}{{á}}1{ả}{{ả}}1{ã}{{ã}}1{ạ}{{ạ}}1{ă}{{ă}}1{ằ}{{ằ}}1{ắ}{{ắ}}1{ẳ}{{ẳ}}1{ẵ}{{ẵ}}1
+  {ặ}{{ặ}}1{â}{{â}}1{ầ}{{ầ}}1{ấ}{{ấ}}1{ẩ}{{ẩ}}1{ẫ}{{ẫ}}1{ậ}{{ậ}}1{è}{{è}}1{é}{{é}}1{ẻ}{{ẻ}}1
+  {ẽ}{{ẽ}}1{ẹ}{{ẹ}}1{ê}{{ê}}1{ề}{{ề}}1{ế}{{ế}}1{ể}{{ể}}1{ễ}{{ễ}}1{ệ}{{ệ}}1{ì}{{ì}}1{í}{{í}}1
+  {ỉ}{{ỉ}}1{ĩ}{{ĩ}}1{ị}{{ị}}1{ò}{{ò}}1{ó}{{ó}}1{ỏ}{{ỏ}}1{õ}{{õ}}1{ọ}{{ọ}}1{ô}{{ô}}1{ồ}{{ồ}}1
+  {ố}{{ố}}1{ổ}{{ổ}}1{ỗ}{{ỗ}}1{ộ}{{ộ}}1{ơ}{{ơ}}1{ờ}{{ờ}}1{ớ}{{ớ}}1{ở}{{ở}}1{ỡ}{{ỡ}}1{ợ}{{ợ}}1
+  {ù}{{ù}}1{ú}{{ú}}1{ủ}{{ủ}}1{ũ}{{ũ}}1{ụ}{{ụ}}1{ư}{{ư}}1{ừ}{{ừ}}1{ứ}{{ứ}}1{ử}{{ử}}1{ữ}{{ữ}}1
+  {ự}{{ự}}1{ỳ}{{ỳ}}1{ý}{{ý}}1{ỷ}{{ỷ}}1{ỹ}{{ỹ}}1{ỵ}{{ỵ}}1{À}{{À}}1{Á}{{Á}}1{Ả}{{Ả}}1{Ã}{{Ã}}1
+  {Ạ}{{Ạ}}1{Ă}{{Ă}}1{Ằ}{{Ằ}}1{Ắ}{{Ắ}}1{Ẳ}{{Ẳ}}1{Ẵ}{{Ẵ}}1{Ặ}{{Ặ}}1{Â}{{Â}}1{Ầ}{{Ầ}}1{Ấ}{{Ấ}}1
+  {Ẩ}{{Ẩ}}1{Ẫ}{{Ẫ}}1{Ậ}{{Ậ}}1{È}{{È}}1{É}{{É}}1{Ẻ}{{Ẻ}}1{Ẽ}{{Ẽ}}1{Ẹ}{{Ẹ}}1{Ê}{{Ê}}1{Ề}{{Ề}}1
+  {Ế}{{Ế}}1{Ể}{{Ể}}1{Ễ}{{Ễ}}1{Ệ}{{Ệ}}1{Ì}{{Ì}}1{Í}{{Í}}1{Ỉ}{{Ỉ}}1{Ĩ}{{Ĩ}}1{Ị}{{Ị}}1{Ò}{{Ò}}1
+  {Ó}{{Ó}}1{Ỏ}{{Ỏ}}1{Õ}{{Õ}}1{Ọ}{{Ọ}}1{Ô}{{Ô}}1{Ồ}{{Ồ}}1{Ố}{{Ố}}1{Ổ}{{Ổ}}1{Ỗ}{{Ỗ}}1{Ộ}{{Ộ}}1
+  {Ơ}{{Ơ}}1{Ờ}{{Ờ}}1{Ớ}{{Ớ}}1{Ở}{{Ở}}1{Ỡ}{{Ỡ}}1{Ợ}{{Ợ}}1{Ù}{{Ù}}1{Ú}{{Ú}}1{Ủ}{{Ủ}}1{Ũ}{{Ũ}}1
+  {Ụ}{{Ụ}}1{Ư}{{Ư}}1{Ừ}{{Ừ}}1{Ứ}{{Ứ}}1{Ử}{{Ử}}1{Ữ}{{Ữ}}1{Ự}{{Ự}}1{Ỳ}{{Ỳ}}1{Ý}{{Ý}}1{Ỷ}{{Ỷ}}1
+  {Ỹ}{{Ỹ}}1{Ỵ}{{Ỵ}}1{đ}{{đ}}1{Đ}{{Đ}}1
+}
+
+% =====================================================================
+\begin{document}
+
+
+% =====================================================================
+\section{Thu thập dữ liệu (Web Crawling)}
+\label{sec:giang-crawling}
+
+\noindent\textbf{Người phụ trách: Lê Trường Giang.}
+
+\subsection{Nguồn dữ liệu}
+
+Dữ liệu được thu thập từ nhiều nguồn nhằm kết hợp chuỗi kết quả thi đấu dài hạn với thông tin chi tiết về trận đấu, cầu thủ và điều kiện thời tiết. Football-Data cung cấp dữ liệu nền theo mùa; FPL bổ sung lịch thi đấu và thông tin cầu thủ; FotMob và WhoScored cung cấp nội dung ở cấp trận đấu; Open-Meteo bổ sung các yếu tố thời tiết. Bảng~\ref{tab:giang-sources} trình bày đặc điểm và phạm vi sử dụng của từng nguồn.
+
+\begin{table}[htbp]
+\centering
+\caption{Các nguồn dữ liệu và phương thức thu thập}
+\label{tab:giang-sources}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}p{2.5cm}Xp{3.1cm}@{}}
+\toprule
+\textbf{Nguồn} & \textbf{Nội dung thu thập} & \textbf{Phương thức} \\
+\midrule
+Football-Data & Kết quả, bàn thắng, thống kê trận và tỷ lệ cược theo từng mùa. & Tải CSV lịch sử 2000/01--2025/26 và cập nhật mùa 2026/27. \\
+FPL & Thông tin cầu thủ, đội bóng, lịch thi đấu và trạng thái trận của mùa hiện tại. & Lấy hai bộ dữ liệu JSON qua HTTP. \\
+Open-Meteo & Nhiệt độ, độ ẩm, lượng mưa, gió và mã thời tiết theo vị trí, thời gian. & Truy vấn API theo tọa độ sân và thời điểm thi đấu. \\
+FotMob & Chi tiết trận, đội hình, thống kê, sự kiện và dữ liệu cú sút tùy trận. & Dùng trình duyệt; hỗ trợ luồng lịch sử từ 2010/11 và mùa hiện tại. \\
+WhoScored & Lịch thi đấu; trang thống kê, tường thuật và nhận định trận đấu. & Dùng trình duyệt, lưu JSON và HTML cho mùa 2026/27. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Football-Data được chọn làm nguồn kết quả dài hạn nhờ cách tổ chức CSV theo mùa, thuận tiện cho việc tải và kiểm đếm số trận. FPL cung cấp riêng bộ thông tin cầu thủ, đội bóng và bộ lịch thi đấu. FotMob và WhoScored bổ sung mức chi tiết mà các bảng kết quả theo mùa chưa thể hiện đầy đủ.
+
+Dữ liệu Open-Meteo được xác định theo tọa độ sân vận động và thời điểm diễn ra trận đấu. Đây là dữ liệu thời tiết theo vị trí truy vấn; độ chính xác khi gắn với trận đấu phụ thuộc vào thông tin sân và giờ thi đấu trong dữ liệu đầu vào.
+
+Dữ liệu lịch sử từ Understat, Transfermarkt và FBref được kế thừa từ các đợt thu thập trước. Luồng cập nhật hiện tại sử dụng năm nguồn trong Bảng~\ref{tab:giang-sources}; riêng Understat đã ngừng thu thập mới và chỉ sử dụng các tệp lịch sử đã lưu.
+
+\subsection{Thiết kế crawler}
+
+Phân hệ crawler được tổ chức trong thư mục \texttt{crawlers/}, gồm bộ điều phối chung và các mô-đun truy cập từng nguồn. Bộ điều phối tiếp nhận tác vụ, gọi mô-đun tương ứng, tổng hợp kết quả và thực hiện đồng bộ lên Hugging Face. Mỗi mô-đun cung cấp hai thao tác: lập kế hoạch thu thập và thực thi. Cấu trúc này cho phép dùng chung cách quản lý tác vụ và kết quả, trong khi vẫn giữ cách truy cập phù hợp với từng website.
+
+Hệ thống phân tách hai môi trường thực thi. Football-Data, FPL và Open-Meteo sử dụng HTTP, được đưa vào luồng tự động trên GitHub Actions (CI). FotMob và WhoScored chạy tại máy cá nhân với trình duyệt Chrome để tải nội dung trang và dữ liệu trận đấu. Hai luồng cùng sử dụng bộ điều phối và cơ chế lưu trữ HF. Các tệp \texttt{start\_crawlers.ps1} và \texttt{start\_crawlers.bat} hỗ trợ khởi chạy từ thư mục gốc.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  stage/.style={draw,rounded corners,align=center,text width=7.5cm,minimum height=0.9cm,fill=blue!4,font=\small},
+  store/.style={draw,align=center,text width=2.7cm,minimum height=1.1cm,fill=green!5,font=\small},
+  flow/.style={-{Latex[length=2.5mm]},thick}
+]
+\node[stage] (source) at (0,0) {Nguồn HTTP trên CI / trình duyệt tại máy cá nhân};
+\node[stage] (select) at (0,-1.4) {Xác định phạm vi thu thập và đối chiếu kho HF};
+\node[stage] (capture) at (0,-2.8) {Tải dữ liệu vào thư mục tạm};
+\node[stage] (valid) at (0,-4.2) {Kiểm tra nội dung, lập metadata và SHA256};
+\node[stage] (publish) at (0,-5.6) {Đồng bộ dữ liệu và ghi nhận kết quả};
+\node[store] (hf) at (6,-1.4) {Hugging Face: kho dữ liệu thô trung tâm};
+\draw[flow] (source) -- (select);
+\draw[flow] (select) -- (capture);
+\draw[flow] (capture) -- (valid);
+\draw[flow] (valid) -- (publish);
+\draw[flow] (hf.west) -- (select.east);
+\draw[flow] (publish.east) -| (hf.south);
+\end{tikzpicture}
+\caption{Quy trình thu thập và đồng bộ dữ liệu thô}
+\label{fig:giang-crawl-flow}
+\end{figure}
+
+Chính sách cập nhật được thiết kế theo đặc điểm dữ liệu. Với dữ liệu lịch sử hoặc chi tiết từng trận, hệ thống xác định các mùa/trận cần thu thập, đối chiếu với danh sách đã lưu trên HF và tải phần còn thiếu. Đối với FotMob lịch sử, việc đối chiếu bao gồm các tệp chi tiết bên trong kho lưu trữ nén. Với dữ liệu thay đổi thường xuyên như lịch thi đấu, thông tin FPL và CSV mùa hiện tại, hệ thống lấy lại bản dữ liệu từ nguồn để cập nhật nội dung.
+
+Cách duyệt dữ liệu cũng được cài đặt riêng theo nguồn. Football-Data được tải theo mùa; FPL cung cấp hai bộ dữ liệu JSON; WhoScored được duyệt lịch theo tháng để phân loại trận đã đấu và sắp đấu. FotMob sử dụng danh sách trận để chọn các trận đã kết thúc còn thiếu dữ liệu, sau đó tải gói chi tiết. Open-Meteo dựa vào lịch trận và tọa độ sân để xác định các thời điểm chưa có trong bộ nhớ đệm, rồi truy vấn dữ liệu lịch sử hoặc dự báo phù hợp.
+
+Đầu ra được giữ ở định dạng CSV, JSON hoặc HTML của nguồn, kèm siêu dữ liệu (metadata) mô tả lần thu thập. Việc chuẩn hóa tên đội, đối sánh cầu thủ và tích hợp các bản ghi giữa nguồn được thực hiện ở phân hệ xử lý dữ liệu tiếp theo.
+
+\subsection{Xử lý lỗi và đảm bảo độ tin cậy}
+
+Dữ liệu được kiểm tra trước khi đưa vào danh sách đồng bộ. Ở mức nội dung, crawler kiểm tra cấu trúc dữ liệu, loại phản hồi rỗng và nhận diện các trang lỗi hoặc trang yêu cầu xác minh truy cập. Chẳng hạn, dữ liệu FPL cần có danh sách cầu thủ, đội bóng và lịch thi đấu; dữ liệu chi tiết FotMob cần xác nhận trận đã kết thúc. Ở mức tệp, hệ thống ghi nhận đường dẫn, kích thước và mã băm SHA256 để phục vụ kiểm tra tính toàn vẹn.
+
+Việc đọc CSV có xét đến dấu phân cách, trường có trích dẫn và các trường rỗng dư ở cuối dòng. Trong quá trình kiểm tra, cách đọc đã được điều chỉnh cho hai mùa 2003/04 và 2004/05, bảo đảm bộ đếm ghi nhận đủ 380 trận mỗi mùa. Các bản dữ liệu cùng trận nhưng khác nguồn được lưu riêng để giữ nguyên thông tin phục vụ tích hợp.
+
+Kết quả của một nguồn gồm danh sách tệp hợp lệ, trạng thái hoàn tất và thông tin lỗi. Khi chỉ tải thành công một phần, các tệp hợp lệ vẫn được giữ và có thể đồng bộ, còn tác vụ được đánh dấu chưa hoàn tất. Nếu quá trình tải hoặc đồng bộ gặp lỗi, dữ liệu tạm được giữ lại để kiểm tra và chạy lại. Ví dụ, khi tải được thông tin FPL nhưng yêu cầu lấy lịch thi đấu bị timeout, hệ thống lưu kết quả đã nhận và ghi nhận phần lịch còn thiếu.
+
+Lỗi truy cập kho HF được xử lý tách biệt với trường hợp kho chưa có tệp. Nếu không đọc được danh mục hoặc kho nén FotMob, tác vụ dừng phần tải phụ thuộc vào kết quả đối chiếu đó. Cách xử lý này tránh tải lại hàng loạt dữ liệu đã lưu. Với Open-Meteo, trạng thái hoàn tất được xác định theo các thời điểm cần bổ sung, kể cả trường hợp dữ liệu đã đủ tại máy và chỉ còn bước đồng bộ lên HF.
+
+Mỗi lần chạy có một bản kê ghi nguồn, phạm vi tác vụ, thời điểm tạo, danh sách tệp và trạng thái xử lý. Thông tin từng tệp gồm loại nội dung, định danh nguồn, đường dẫn local/HF, kích thước và SHA256. Sau khi đồng bộ, hệ thống ghi mã phiên bản HF tương ứng để hỗ trợ truy xuất lại dữ liệu. Các yêu cầu HTTP được giới hạn tốc độ theo máy chủ trong từng tiến trình; tác vụ chạy lại sử dụng trạng thái kho HF và các tệp còn giữ để tiếp tục thu thập.
+
+\subsection{Cập nhật dữ liệu mùa giải hiện tại}
+
+Luồng cập nhật mùa 2026/27 kết hợp tác vụ tự động trên CI với tác vụ trình duyệt tại máy cá nhân. Workflow cho Football-Data, FPL và Open-Meteo được cấu hình chạy hằng ngày lúc 03:00 UTC, tương ứng 10:00 giờ Việt Nam, đồng thời hỗ trợ kích hoạt thủ công. FotMob và WhoScored được khởi chạy riêng trong môi trường có trình duyệt. Việc vận hành lịch CI yêu cầu workflow nằm trên nhánh mặc định và được cấu hình quyền truy cập HF.
+
+Mỗi lần cập nhật, Football-Data và FPL lấy lại dữ liệu mùa hiện tại; Open-Meteo bổ sung các thời điểm còn thiếu theo lịch trận. FotMob cập nhật danh sách trận đã kết thúc và lấy các gói chi tiết chưa có trên HF. WhoScored cập nhật lịch theo tháng, sau đó thu thập các loại trang còn thiếu tương ứng với trận đã đấu hoặc sắp đấu.
+
+Hugging Face giữ vai trò kho dữ liệu thô trung tâm. Các tiền tố \texttt{raw\_data/} và \texttt{2026\_2027\_new/} được duy trì để các phân hệ tiếp theo tiếp tục truy cập dữ liệu theo cấu trúc hiện có. Tại máy thực thi, mỗi lần đồng bộ sử dụng một thư mục tạm riêng. Dữ liệu được kiểm tra trước khi tải lên; thư mục tạm được dọn sau khi đồng bộ thành công và không còn phần tải dở. Chế độ không đồng bộ giữ các tệp tại máy để kiểm tra trực tiếp.
+
+Mã nguồn trên Git của nhóm gồm bộ điều phối, các nguồn CI, launcher và thành phần kết nối HF. Các mô-đun trình duyệt được quản lý riêng tại máy; dữ liệu thô, hồ sơ trình duyệt và thông tin xác thực không được đưa vào Git. Vì vậy, để thực thi đầy đủ hai nguồn FotMob và WhoScored từ bản clone, cần bổ sung các mô-đun và cấu hình môi trường tương ứng.
+
+\subsection{Kết quả thu thập}
+
+Hệ thống được kiểm tra trực tiếp ngày 05/12/2026 với các nguồn HTTP, hai nguồn sử dụng Chrome và bước đọc lại dữ liệu trên HF. Bảng~\ref{tab:giang-live-results} tổng hợp kết quả theo phạm vi kiểm tra của từng nguồn.
+
+\begin{table}[htbp]
+\centering
+\caption{Kết quả kiểm tra trực tiếp ngày 05/12/2026}
+\label{tab:giang-live-results}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}p{3cm}Xp{4cm}@{}}
+\toprule
+\textbf{Hạng mục} & \textbf{Kết quả} & \textbf{Phạm vi kiểm tra} \\
+\midrule
+Football-Data lịch sử & 26 mùa, mỗi mùa 380 trận; tổng 9.880 trận. & Toàn bộ CSV từ mùa 2000/01 đến 2025/26. \\
+Football-Data hiện tại & 130 bản ghi trận đã đấu. & CSV mùa 2026/27 tại thời điểm kiểm tra. \\
+FPL & 380 trận trong lịch, 20 đội và 677 cầu thủ. & Hai bộ dữ liệu thông tin và lịch thi đấu. \\
+Open-Meteo & 130 bản ghi thời tiết; đã đủ các thời điểm yêu cầu. & Lịch trận đầu vào của lần kiểm tra. \\
+FotMob & Tải thành công gói chi tiết trận 5795544. & Kiểm tra thu thập bổ sung trên một trận đã kết thúc. \\
+WhoScored & Lưu 9 trang HTML; lịch gồm 130 trận đã đấu và 250 trận sắp đấu. & Một trận đã đấu, một trận sắp đấu và các trang cấp giải. \\
+Đồng bộ HF & 40 tệp đọc lại khớp kích thước và SHA256 với bản tại máy. & Đối chiếu tại phiên bản HF của lần tải lên trên nhánh thử nghiệm riêng tư. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Kết quả kiểm tra Football-Data xác nhận khả năng tải và đọc dữ liệu qua 26 mùa lịch sử. Đối với mùa hiện tại, các bộ dữ liệu kết quả, lịch thi đấu, cầu thủ và thời tiết đã được thu nhận trong phạm vi nêu ở bảng. Hai luồng trình duyệt được kiểm tra trên số trận giới hạn để đánh giá khả năng lấy dữ liệu và đồng bộ; kết quả này chưa đại diện cho độ phủ toàn bộ lịch sử FotMob hoặc toàn bộ trang đội bóng, cầu thủ của WhoScored.
+
+Trong bước kiểm tra lưu trữ, 40 tệp được tải lại từ phiên bản HF tương ứng và đối chiếu với bản tại máy. Kích thước và SHA256 đều trùng khớp, xác nhận tính toàn vẹn của các tệp trong lần kiểm tra. Số tệp này bao gồm các dạng dữ liệu và bản lưu ở nhiều đường dẫn, được thống kê riêng với số trận đấu.
+
+Bước đối chiếu sau tải lên được thực hiện thủ công trong đợt kiểm tra. Luồng tự động hiện dựa vào kiểm tra tệp tại máy và kết quả ghi dữ liệu trả về từ HF. Việc bổ sung đối chiếu tự động trước khi dọn tệp tạm, cùng báo cáo độ phủ theo nguồn và mùa, là hướng hoàn thiện tiếp theo của phân hệ.
+
+
+\end{document}
