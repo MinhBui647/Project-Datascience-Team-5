@@ -57,9 +57,9 @@ export function RivalryBalancePanel({
     <div className="dash-card">
       <div className="dash-card-header">
         <div>
-          <h3 className="dash-card-title">“Khắc tinh” có thật không?</h3>
+          <h3 className="dash-card-title">Các cặp đối đầu chênh lệch và cân bằng nhất</h3>
           <p className="dash-card-subtitle">
-            Các cặp gặp nhau từ 20 trận · thắng–hòa–thua tính theo đội bên trái · thanh xanh: tỷ lệ điểm đội bên trái
+            Các cặp đã gặp nhau từ 20 trận · thắng–hòa–thua tính theo đội bên trái · thanh màu: tỷ lệ điểm đội bên trái
             giành được
           </p>
         </div>
@@ -67,20 +67,20 @@ export function RivalryBalancePanel({
       <div className="dash-card-body space-y-4">
         <div className="grid grid-cols-1 lg:grid-cols-2 gap-5">
           <RivalryList
-            title="Một chiều nhất"
-            note="Đều là một đội nhóm đầu gặp một đội yếu hơn hẳn"
+            title="Chênh lệch nhất"
+            note="Đều là đội thuộc nhóm đầu gặp đội yếu hơn rõ rệt"
             rows={lopsided}
           />
           <RivalryList
             title="Cân bằng nhất"
-            note="Hai đội có sức mạnh tương đương qua nhiều năm"
+            note="Hai đội có thực lực tương đương qua nhiều năm"
             rows={balanced}
           />
         </div>
         <p className="text-sm text-ink-secondary leading-relaxed">
-          Các cặp một chiều đều là một đội nhóm đầu gặp một đội yếu hơn hẳn, và sự chênh lệch đó lặp lại bền bỉ qua
-          nhiều mùa. Đây là loại thông tin mạng lưới nhìn thấy trực tiếp, còn một con số Elo thì không thể hiện. Khi đưa
-          vào dự đoán, phần lớn khác biệt này đã được phản ánh qua sức mạnh hai đội
+          Các cặp đối đầu chênh lệch đều là đội thuộc nhóm đầu gặp đội yếu hơn rõ rệt, và mức chênh lệch đó duy trì ổn
+          định qua nhiều mùa. Mạng lưới thể hiện trực tiếp loại thông tin này, trong khi một chỉ số Elo đơn lẻ thì không.
+          Khi đưa vào mô hình dự đoán, phần lớn khác biệt này đã được phản ánh qua sức mạnh của hai đội
           {h4Supported === false
             ? ": giả thuyết H4 (đối đầu trực tiếp giúp dự đoán tốt hơn sau khi đã có Elo và phong độ) không được ủng hộ."
             : h4Supported === true

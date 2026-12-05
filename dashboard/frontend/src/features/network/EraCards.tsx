@@ -30,12 +30,12 @@ export function EraCards({
     <div className="dash-card">
       <div className="dash-card-header">
         <div>
-          <h3 className="dash-card-title">Các “thời kỳ” trong mạng lưới</h3>
+          <h3 className="dash-card-title">Các giai đoạn trong mạng lưới</h3>
           <p className="dash-card-subtitle">
             {isExpert
               ? `${communities.length} cộng đồng Louvain · modularity ${modularity.toFixed(3)}`
-              : `${communities.length} nhóm đội hay gặp nhau hơn mức bình thường`}{" "}
-            · màu trùng với viền logo trên đồ thị
+              : `${communities.length} nhóm CLB có tần suất đối đầu với nhau cao hơn mức thông thường`}{" "}
+            · màu tương ứng với viền biểu tượng trên đồ thị
           </p>
         </div>
       </div>
@@ -57,7 +57,7 @@ export function EraCards({
                   <div className="font-mono text-[11px] text-ink-muted">{c.size} CLB</div>
                 </div>
                 <div className="text-[11px] text-ink-muted">
-                  Mỗi CLB trong nhóm ở giải trung bình khoảng {c.median_seasons} mùa (trung vị)
+                  Trung vị số mùa tham dự: {c.median_seasons} mùa
                 </div>
                 <div className="flex flex-wrap gap-1">
                   {members.slice(0, MAX_CRESTS).map((n) => (
@@ -74,9 +74,10 @@ export function EraCards({
           })}
         </div>
         <p className="text-sm text-ink-secondary leading-relaxed">
-          Các nhóm không chia theo lối chơi hay khu vực mà theo <strong className="text-ink">thời gian góp mặt</strong>:
-          hai đội chỉ gặp nhau khi cùng đá Ngoại hạng Anh, nên các đội cùng thời kỳ tự nhiên dính vào nhau.
-          {modularity < 0.3 ? " Ranh giới giữa các nhóm cũng rất mờ, vì phần lớn các cặp đã từng gặp nhau." : ""}
+          Các nhóm không được phân theo lối chơi hay khu vực địa lý mà theo{" "}
+          <strong className="text-ink">thời gian tham dự</strong>: hai đội chỉ đối đầu khi cùng thi đấu ở Ngoại hạng Anh,
+          nên các đội cùng giai đoạn có xu hướng liên kết chặt với nhau.
+          {modularity < 0.3 ? " Ranh giới giữa các nhóm cũng không rõ nét, do phần lớn các cặp CLB đã từng đối đầu." : ""}
         </p>
       </div>
     </div>

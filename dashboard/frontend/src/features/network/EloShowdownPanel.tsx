@@ -12,18 +12,18 @@ const METHOD_ROWS: Array<{ label: string; elo: string; network: string }> = [
   },
   {
     label: "Cách tính",
-    elo: "Sau mỗi trận, cộng hoặc trừ điểm theo kết quả so với kỳ vọng (K = 20, đội nhà +65 điểm)",
-    network: "Nhìn cả mạng lưới ai thắng ai: thắng đội mạnh được tính nhiều hơn thắng đội yếu",
+    elo: "Sau mỗi trận, cộng hoặc trừ điểm theo chênh lệch giữa kết quả và kỳ vọng (K = 20, đội nhà +65 điểm)",
+    network: "Xem xét toàn bộ cấu trúc kết quả đối đầu: chiến thắng trước đội mạnh có trọng số cao hơn chiến thắng trước đội yếu",
   },
   {
     label: "Nhớ quá khứ",
     elo: "Cộng dồn từng trận, giữ 80% điểm khi sang mùa mới",
-    network: "Dựng lại mạng lưới trước mỗi trận từ 3 năm gần nhất, trận cũ nhẹ dần",
+    network: "Dựng lại mạng lưới trước mỗi trận từ dữ liệu 3 năm gần nhất, trận càng cũ trọng số càng giảm",
   },
   {
     label: "Kết quả cho ra",
     elo: "Một con số sức mạnh cho mỗi đội",
-    network: "Thứ hạng sức mạnh, cộng thêm ai là khắc tinh của ai, các thời kỳ, và đội mạnh nhờ thắng được ai",
+    network: "Thứ hạng sức mạnh, kèm thông tin về các cặp đối đầu chênh lệch, các giai đoạn của giải và những đối thủ mà đội đã đánh bại",
   },
 ];
 
@@ -71,7 +71,7 @@ export function EloShowdownPanel({
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title flex items-center gap-1.5">
-            <span>Link Analysis đọ với Elo của nhóm</span>
+            <span>So sánh Link Analysis với Elo của nhóm</span>
             <TermHelp term="log_loss" />
           </h3>
           <p className="dash-card-subtitle">
@@ -98,10 +98,10 @@ export function EloShowdownPanel({
             </div>
             <p className="text-[11px] text-ink-secondary leading-relaxed">
               {graphAhead
-                ? `Mạng lưới tốt hơn Elo ${gapPct.toFixed(1)}%.`
-                : `Mạng lưới chỉ kém Elo ${gapPct.toFixed(1)}% sai số.`}
+                ? `Sai số của mạng lưới thấp hơn Elo ${gapPct.toFixed(1)}%.`
+                : `Sai số của mạng lưới chỉ cao hơn Elo ${gapPct.toFixed(1)}%.`}
               {fullBase !== null
-                ? ` Để so sánh: mô hình đầy đủ ${isExpert ? "85 đặc trưng" : "của nhóm"} đạt ${fullBase.toFixed(4)}.`
+                ? ` Tham chiếu: mô hình đầy đủ ${isExpert ? "85 đặc trưng" : "của nhóm"} đạt ${fullBase.toFixed(4)}.`
                 : ""}
             </p>
           </div>
@@ -129,19 +129,19 @@ export function EloShowdownPanel({
         </div>
 
         <p className="text-sm text-ink-secondary leading-relaxed">
-          Hai cách tính khác hẳn nhau: Elo cập nhật dần sau từng trận theo các tham số chọn sẵn, còn mạng lưới nhìn toàn
-          bộ cấu trúc ai thắng ai. Vậy mà{" "}
+          Hai phương pháp có cách tính khác nhau: Elo cập nhật dần sau từng trận theo các tham số định sẵn, còn mạng lưới
+          xem xét toàn bộ cấu trúc kết quả đối đầu. Tuy vậy,{" "}
           {graphAhead ? (
-            <>mạng lưới dự đoán còn tốt hơn Elo.</>
+            <>mạng lưới còn dự đoán tốt hơn Elo.</>
           ) : (
             <>
-              mạng lưới đạt độ chính xác chỉ kém Elo{" "}
-              <strong className="text-ink">{gapPct.toFixed(1)}%</strong>, trong khi còn cho biết thêm những điều một con
-              số Elo không thể hiện: đội nào là khắc tinh của đội nào, các thời kỳ của giải, và một đội mạnh là nhờ thắng
-              được ai.
+              sai số dự đoán của mạng lưới chỉ cao hơn Elo{" "}
+              <strong className="text-ink">{gapPct.toFixed(1)}%</strong>, đồng thời mạng lưới cung cấp thêm những thông
+              tin mà một chỉ số Elo không thể hiện: các cặp đối đầu chênh lệch, các giai đoạn của giải và những đối thủ
+              mà một đội đã đánh bại.
             </>
           )}{" "}
-          Hai phương pháp độc lập mà cho kết quả gần nhau thì độ tin cậy của cả hai đều được củng cố.
+          Hai phương pháp độc lập cho kết quả gần nhau, qua đó củng cố độ tin cậy của cả hai.
         </p>
         {isExpert ? (
           <p className="text-[11px] text-ink-muted leading-relaxed">

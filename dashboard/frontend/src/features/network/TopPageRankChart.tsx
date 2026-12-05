@@ -161,16 +161,16 @@ export function TopPageRankChart({
         <p className="text-xs text-ink-secondary leading-relaxed">
           {mode === "alltime" ? (
             <>
-              Xếp hạng cả giai đoạn gần như trùng với số mùa đã đá
-              {isExpert ? ` (Spearman ${tenureCorr.toFixed(3)} giữa PageRank và số mùa)` : ""}: đội ở lâu có nhiều trận
-              và nhiều đường nối hơn. Vì vậy con số này nói về độ “bền” ở Ngoại hạng Anh nhiều hơn là sức mạnh. Chuyển
-              sang <strong className="text-ink">Trung bình mỗi mùa</strong> để so công bằng hơn.
+              Thứ hạng tính trên toàn giai đoạn gần như trùng với số mùa tham dự
+              {isExpert ? ` (Spearman ${tenureCorr.toFixed(3)} giữa PageRank và số mùa)` : ""}: CLB tham dự lâu có
+              nhiều trận đấu và liên kết hơn. Vì vậy, chỉ số này phản ánh mức độ duy trì vị trí ở Ngoại hạng Anh nhiều hơn
+              là sức mạnh. Chọn <strong className="text-ink">Trung bình mỗi mùa</strong> để so sánh công bằng hơn.
             </>
           ) : (
             <>
-              Khi tính trung bình theo từng mùa đã đá, các CLB lớn vẫn đứng đầu nhưng cách biệt với mức trung bình nhỏ hơn nhiều
+              Khi tính trung bình theo từng mùa tham dự, các CLB lớn vẫn dẫn đầu nhưng mức chênh lệch so với trung bình nhỏ hơn đáng kể
               {newcomers.length > 0
-                ? `, và ${newcomers.map((n) => `${n.team} (${n.seasons_in_league} mùa)`).join(", ")} lọt vào top ${TOP_N} (màu cam) dù ở giải ít năm`
+                ? `; đồng thời ${newcomers.map((n) => `${n.team} (${n.seasons_in_league} mùa)`).join(", ")} xuất hiện trong top ${TOP_N} (màu cam) dù tham dự ít mùa hơn`
                 : ""}
               .
             </>

@@ -108,13 +108,13 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-data"
         step={1}
-        question="Dữ liệu gồm những gì?"
+        question="Dữ liệu phân tích gồm những gì?"
         answer={
           <>
-            {summary.n_matches.toLocaleString("vi-VN")} trận Ngoại hạng Anh của {summary.n_teams} CLB, trải qua{" "}
-            {nSeasons} mùa. Mùa nào cũng có 20 đội, nhưng thành phần thay đổi liên tục vì lên xuống hạng: chỉ một nhóm
-            nhỏ có mặt từ đầu đến cuối, còn nhiều đội chỉ ghé qua vài mùa. Điều này cần nhớ khi đọc mạng lưới, vì đội ở
-            lâu thì có nhiều trận và nhiều đường nối hơn.
+            Dữ liệu gồm {summary.n_matches.toLocaleString("vi-VN")} trận đấu Ngoại hạng Anh của {summary.n_teams} CLB
+            trong {nSeasons} mùa giải. Mỗi mùa có 20 đội, nhưng thành phần thay đổi liên tục do cơ chế lên xuống hạng:
+            chỉ một số ít CLB có mặt ở tất cả các mùa, trong khi nhiều CLB chỉ tham dự trong thời gian ngắn. Đặc điểm này
+            cần được lưu ý khi phân tích mạng lưới, vì CLB tham dự càng lâu thì càng có nhiều trận đấu và liên kết.
           </>
         }
       >
@@ -135,7 +135,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
             {
               label: isExpert ? "Louvain modularity" : "Mức tách nhóm",
               value: isExpert ? summary.modularity.toFixed(3) : weakCommunities ? "Rất yếu" : "Rõ rệt",
-              sublabel: `${data.communities.length} nhóm${weakCommunities ? ", chủ yếu tách theo thời kỳ góp mặt" : ""}`,
+              sublabel: `${data.communities.length} nhóm${weakCommunities ? ", chủ yếu phân theo giai đoạn tham dự" : ""}`,
               tone: "amber",
             },
           ]}
@@ -146,12 +146,12 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-structure"
         step={2}
-        question="Toàn cảnh mạng lưới trông như thế nào?"
+        question="Tổng quan mạng lưới đối đầu"
         answer={
           <>
-            Gần như kín: {densityPct} số cặp CLB đã từng gặp nhau. Các CLB lớn nằm ở trung tâm với logo to nhất, vì vừa
-            đá nhiều trận vừa thắng được nhiều đội mạnh. Bấm vào một CLB trên đồ thị để xem đội đó lấn lướt hay chịu kém
-            những ai.
+            Mạng lưới có mật độ rất cao: {densityPct} số cặp CLB đã từng đối đầu. Các CLB lớn nằm ở trung tâm và có biểu
+            tượng lớn nhất, do vừa thi đấu nhiều trận vừa giành chiến thắng trước nhiều đối thủ mạnh. Chọn một CLB trên đồ
+            thị để xem các đối thủ mà CLB đó chiếm ưu thế hoặc gặp bất lợi.
           </>
         }
       >
@@ -172,16 +172,16 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-seasons"
         step={3}
-        question="Ai thống trị từng mùa?"
+        question="Đội nào dẫn đầu qua từng mùa giải?"
         answer={
           <>
-            Mạng lưới không biết điểm số, nhưng đội đứng đầu mạng lưới cũng là đội vô địch ở{" "}
+            Dù không sử dụng điểm số, đội đứng đầu mạng lưới trùng với đội vô địch ở{" "}
             <strong className="text-ink">
               {data.champions_top_pagerank}/{data.full_seasons}
             </strong>{" "}
-            mùa đủ trận
-            {championMisses.length > 0 ? `, và những mùa còn lại đội vô địch cũng chỉ xếp thứ ${worstChampionRank}` : ""}.
-            Bấm vào một mùa trên dòng thời gian để so thứ hạng mạng lưới với BXH của mùa đó.
+            mùa giải đủ trận
+            {championMisses.length > 0 ? `; ở các mùa còn lại, đội vô địch xếp thứ ${worstChampionRank}` : ""}. Chọn một
+            mùa trên dòng thời gian để so sánh thứ hạng mạng lưới với bảng xếp hạng của mùa đó.
           </>
         }
       >
@@ -217,11 +217,12 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-highlights"
         step={4}
-        question="Điểm nổi bật: khắc tinh, đối thủ ngang tài và các thời kỳ"
+        question="Các điểm nổi bật: cặp đối đầu chênh lệch, cặp cân bằng và các giai đoạn của giải"
         answer={
           <>
-            Mạng lưới giữ lại từng cặp đối đầu, nên thấy được những điều bảng điểm hay một chỉ số sức mạnh không cho thấy:
-            cặp nào một chiều suốt nhiều năm, cặp nào ngang tài ngang sức, và giải đấu chia thành những thời kỳ nào.
+            Mạng lưới lưu lại kết quả của từng cặp đối đầu, nhờ đó thể hiện được những thông tin mà bảng xếp hạng hay một
+            chỉ số sức mạnh đơn lẻ không phản ánh: cặp nào có kết quả nghiêng hẳn về một phía trong nhiều năm, cặp nào cân
+            bằng, và giải đấu được chia thành những giai đoạn nào.
           </>
         }
       >
@@ -242,20 +243,20 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-results"
         step={5}
-        question="Kết quả tính toán: mạng lưới có lép vế so với Elo?"
+        question="Kết quả tính toán: mạng lưới có kém hơn Elo không?"
         answer={
           <>
-            {eloGapPct !== null && eloGapPct <= 1 ? "Không lép vế. " : ""}
-            Chỉ dựa vào chuyện ai thắng ai, mạng lưới xếp hạng sát BXH qua từng mùa
+            {eloGapPct !== null && eloGapPct <= 1 ? "Không đáng kể. " : ""}
+            Chỉ dựa trên kết quả đối đầu, mạng lưới cho thứ hạng sát với bảng xếp hạng qua từng mùa
             {isExpert ? ` (Spearman trung bình ${summary.spearman_mean.toFixed(3)})` : ""}
             {eloGapPct !== null
               ? eloGapPct <= 0
-                ? " và dự đoán kết quả trận còn tốt hơn Elo của nhóm"
-                : ` và dự đoán kết quả trận gần ngang Elo của nhóm (sai số chỉ cao hơn ${eloGapPct.toFixed(1)}%)`
+                ? " và dự đoán kết quả trận đấu tốt hơn Elo của nhóm"
+                : ` và dự đoán kết quả trận đấu gần tương đương Elo của nhóm (sai số chỉ cao hơn ${eloGapPct.toFixed(1)}%)`
               : ""}
-            . Hai cách tính khác nhau mà đi cùng nhịp, nên kết quả của cả hai đều đáng tin hơn.
+            . Hai phương pháp có cách tính khác nhau nhưng cho kết quả nhất quán, qua đó củng cố độ tin cậy của cả hai.
             {h10Helps === false
-              ? " Khi đặt cả hai vào cùng một mô hình thì phần cải thiện thêm không rõ ràng, vì chúng cùng đo sức mạnh từ kết quả các trận."
+              ? " Khi kết hợp cả hai trong cùng một mô hình, mức cải thiện thêm không rõ rệt, do cả hai cùng đo sức mạnh từ kết quả các trận đấu."
               : ""}
           </>
         }

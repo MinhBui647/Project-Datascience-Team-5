@@ -43,7 +43,7 @@ export function SpearmanTrendChart({
           const r = p ? rows[p.dataIndex] : undefined;
           if (!r) return "";
           const note =
-            r.status === "in_progress" ? " · mùa đang đá" : r.status === "partial_source" ? " · nguồn thiếu trận" : "";
+            r.status === "in_progress" ? " · mùa đang diễn ra" : r.status === "partial_source" ? " · nguồn thiếu trận" : "";
           return `<div style="font-weight:700">${r.season}</div><div>${isExpert ? "Spearman" : "Độ khớp"}: <b>${(r.spearman ?? 0).toFixed(3)}</b>${note}</div>`;
         },
       },
@@ -97,7 +97,7 @@ export function SpearmanTrendChart({
     <div className="dash-card">
       <div className="dash-card-header">
         <div>
-          <h3 className="dash-card-title">Mạng lưới khớp với BXH đến đâu, qua từng mùa?</h3>
+          <h3 className="dash-card-title">Mức độ khớp giữa mạng lưới và bảng xếp hạng qua từng mùa</h3>
           <p className="dash-card-subtitle">
             {isExpert ? "Spearman giữa hạng PageRank mùa và hạng điểm" : "Độ khớp thứ hạng, thang 0–1, 1 là trùng khớp"}
           </p>
@@ -106,13 +106,13 @@ export function SpearmanTrendChart({
       <div className="dash-card-body space-y-3">
         <EChartBase option={option} height={220} ariaLabel="Độ khớp thứ hạng qua các mùa" />
         <p className="text-xs text-ink-secondary leading-relaxed">
-          Mùa đủ trận nào cũng khớp ở mức cao
+          Tất cả các mùa đủ trận đều có độ khớp cao
           {worst && best
             ? `, thấp nhất ${worst.season} (${(worst.spearman ?? 0).toFixed(2)}), cao nhất ${best.season} (${(best.spearman ?? 0).toFixed(2)})`
             : ""}
           .{" "}
           {current
-            ? `Mùa ${current.season} mới đá ${current.max_played} vòng nên chỉ đạt ${(current.spearman ?? 0).toFixed(2)}: càng ít trận, mạng lưới càng thưa và thứ hạng càng dễ lệch.`
+            ? `Mùa ${current.season} mới diễn ra ${current.max_played} vòng nên chỉ đạt ${(current.spearman ?? 0).toFixed(2)}: số trận càng ít, mạng lưới càng thưa và thứ hạng càng dễ sai lệch.`
             : ""}
         </p>
       </div>

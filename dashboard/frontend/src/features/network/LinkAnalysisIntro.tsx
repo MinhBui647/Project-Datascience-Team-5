@@ -6,11 +6,11 @@ import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { RivalryRow } from "@/types/forecast";
 
 export const LINK_CHAPTERS = [
-  { id: "la-data", title: "Dữ liệu gồm những gì?" },
-  { id: "la-structure", title: "Toàn cảnh mạng lưới" },
-  { id: "la-seasons", title: "Ai thống trị từng mùa?" },
-  { id: "la-highlights", title: "Điểm nổi bật" },
-  { id: "la-results", title: "Kết quả tính toán" },
+  { id: "la-data", title: "Dữ liệu phân tích" },
+  { id: "la-structure", title: "Tổng quan mạng lưới" },
+  { id: "la-seasons", title: "Đội dẫn đầu từng mùa giải" },
+  { id: "la-highlights", title: "Các điểm nổi bật" },
+  { id: "la-results", title: "Kết quả và so sánh với Elo" },
 ] as const;
 
 function Highlight({ value, label, children }: { value: React.ReactNode; label: string; children?: React.ReactNode }) {
@@ -60,18 +60,18 @@ export function LinkAnalysisIntro({
             Link Analysis · Phân tích mạng lưới đối đầu
           </div>
           <h2 className="text-lg font-semibold text-ink leading-snug">
-            {nMatches.toLocaleString("vi-VN")} trận đấu kể gì về {nTeams} CLB Ngoại hạng Anh?
+            {nMatches.toLocaleString("vi-VN")} trận đấu cung cấp những thông tin gì về {nTeams} CLB Ngoại hạng Anh?
           </h2>
           <p className="text-sm text-ink-secondary leading-relaxed max-w-4xl">
-            Mỗi CLB là một điểm, mỗi trận là một đường nối, đội thua “bầu” cho đội thắng. Chỉ từ chuyện ai thắng ai, không
-            cần bảng điểm, mạng lưới vẫn nhận ra ai là đội mạnh, đội nào là “khắc tinh” của đội nào, và các thời kỳ của giải
-            đấu.
+            Mỗi CLB được biểu diễn là một nút, mỗi trận đấu là một liên kết từ đội thua sang đội thắng. Chỉ dựa trên kết
+            quả đối đầu, không sử dụng bảng điểm, mạng lưới vẫn xác định được các đội mạnh, những cặp đối đầu có kết quả
+            nghiêng hẳn về một phía, cũng như các giai đoạn của giải đấu.
           </p>
           {isExpert ? (
             <p className="text-xs text-ink-muted leading-relaxed max-w-4xl">
-              Đồ thị có hướng “thua → thắng”, mỗi trận chia phần theo hiệu số (thắng từ 3 bàn nhận trọn, hòa chia đôi).
-              PageRank cao khi thắng được các đội có PageRank cao, chuẩn hóa để trung bình mỗi CLB bằng 1. Cộng đồng tìm
-              bằng Louvain.
+              Đồ thị có hướng từ đội thua sang đội thắng; trọng số mỗi trận phụ thuộc hiệu số (thắng cách biệt từ 3 bàn nhận
+              toàn bộ, hòa chia đều). PageRank của một đội cao khi đội đó thắng các đội có PageRank cao, và được chuẩn hóa
+              để giá trị trung bình mỗi CLB bằng 1. Cộng đồng được xác định bằng thuật toán Louvain.
             </p>
           ) : null}
         </div>
@@ -79,28 +79,28 @@ export function LinkAnalysisIntro({
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-4 gap-3">
           <Highlight
             value={`${nSeasons} mùa`}
-            label={`${nMatches.toLocaleString("vi-VN")} trận, ${nTeams} CLB; ${densityPct} số cặp CLB đã từng gặp nhau.`}
+            label={`${nMatches.toLocaleString("vi-VN")} trận đấu của ${nTeams} CLB; ${densityPct} số cặp CLB đã từng đối đầu.`}
           />
           <Highlight
             value={`${championsTop}/${fullSeasons}`}
-            label="mùa đủ trận có đội vô địch cũng đứng đầu mạng lưới, dù mạng lưới không hề biết điểm số."
+            label="Số mùa giải đủ trận mà đội vô địch đồng thời đứng đầu mạng lưới, dù mạng lưới không sử dụng điểm số."
           />
           {topRivalry ? (
             <Highlight
               value={`${topRivalry.wins_a}–${topRivalry.draws}–${topRivalry.wins_b}`}
-              label={`${topRivalry.team_a} gặp ${topRivalry.team_b} sau ${topRivalry.meetings} trận: cặp đối đầu một chiều nhất.`}
+              label={`Thành tích thắng–hòa–thua của ${topRivalry.team_a} trước ${topRivalry.team_b} sau ${topRivalry.meetings} trận: cặp đối đầu chênh lệch nhất.`}
             >
               <ClubCrest teamName={topRivalry.team_a} size="xs" />
             </Highlight>
           ) : null}
           <Highlight
-            value={eloGapPct === null ? "–" : eloGapPct <= 0 ? "Hơn Elo" : `${eloGapPct.toFixed(1)}%`}
+            value={eloGapPct === null ? "–" : eloGapPct <= 0 ? "Tốt hơn Elo" : `${eloGapPct.toFixed(1)}%`}
             label={
               eloGapPct === null
                 ? "Chưa có kết quả so sánh với Elo."
                 : eloGapPct <= 0
-                  ? "Chỉ dùng mạng lưới, mô hình dự đoán còn tốt hơn khi chỉ dùng Elo của nhóm."
-                  : "Khoảng cách sai số dự đoán giữa mạng lưới và Elo của nhóm: gần như ngang nhau."
+                  ? "Khi chỉ dùng mạng lưới, mô hình dự đoán tốt hơn so với khi chỉ dùng Elo của nhóm."
+                  : "Chênh lệch sai số dự đoán giữa mạng lưới và Elo của nhóm, ở mức rất nhỏ."
             }
           />
         </div>

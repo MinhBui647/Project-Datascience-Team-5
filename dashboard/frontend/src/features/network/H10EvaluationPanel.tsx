@@ -224,8 +224,8 @@ export function H10EvaluationPanel({
                   : mainVerdict === "worse"
                     ? ", thậm chí hơi kém đi"
                     : ""}
-                . Khi đã có Elo trong mô hình, mạng lưới không bổ sung thêm được bao nhiêu, vì cả hai cùng đo sức mạnh
-                của các đội từ kết quả các trận đã đá.
+                . Khi mô hình đã có Elo, mạng lưới không bổ sung thêm đáng kể, do cả hai cùng đo sức mạnh của các đội
+                từ kết quả các trận đã diễn ra.
               </>
             )}
           </p>

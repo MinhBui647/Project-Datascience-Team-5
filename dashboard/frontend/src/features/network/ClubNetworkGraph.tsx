@@ -905,7 +905,7 @@ export function ClubNetworkGraph({
           <p className="dash-card-subtitle">
             {isExpert
               ? `Kích thước logo theo PageRank toàn giai đoạn · Cạnh: cặp gặp nhau ≥ ${minMeetings} trận, tô màu theo tỷ lệ điểm đối đầu của CLB đang chọn`
-              : `Đường nối: hai đội gặp nhau từ ${minMeetings} trận trở lên · Bấm vào một đội để xem đội đó lấn lướt hay chịu kém ai`}
+              : `Đường nối: hai đội gặp nhau từ ${minMeetings} trận trở lên · Chọn một đội để xem các đối thủ mà đội đó chiếm ưu thế hoặc gặp bất lợi`}
           </p>
         </div>
 
@@ -1005,9 +1005,9 @@ export function ClubNetworkGraph({
           </span>
           {(
             [
-              ["dominant", `Lấn lướt (giành ≥ ${DOMINANT_SHARE * 100}% số điểm)`],
+              ["dominant", `Chiếm ưu thế (giành ≥ ${DOMINANT_SHARE * 100}% số điểm)`],
               ["even", "Cân bằng"],
-              ["weak", `Chịu kém (≤ ${WEAK_SHARE * 100}%)`],
+              ["weak", `Gặp bất lợi (≤ ${WEAK_SHARE * 100}%)`],
             ] as const
           ).map(([key, label]) => (
             <span key={key} className="inline-flex items-center gap-1.5">

@@ -186,13 +186,13 @@ export function GraphEloOverlapPanel({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? "PageRank và Elo đi cùng nhịp đến đâu?"
-                : "Sức mạnh mạng lưới và Elo có đi cùng nhịp không?"}
+                ? "Mức độ tương quan giữa PageRank và Elo"
+                : "Mức độ tương đồng giữa sức mạnh mạng lưới và Elo"}
             </span>
             <TermHelp term="pagerank" />
           </h3>
           <p className="dash-card-subtitle">
-            Mọi giá trị là đặc trưng trước giờ bóng lăn, chỉ tính từ các trận đã đá trước đó ·{" "}
+            Mọi giá trị là đặc trưng trước giờ bóng lăn, chỉ tính từ các trận đã diễn ra trước đó ·{" "}
             {data.n_matches.toLocaleString("vi-VN")} trận
           </p>
         </div>

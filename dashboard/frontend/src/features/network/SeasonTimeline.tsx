@@ -35,8 +35,8 @@ export function SeasonTimeline({
         <div>
           <h3 className="dash-card-title">Dòng thời gian: đội vô địch và đội đứng đầu mạng lưới</h3>
           <p className="dash-card-subtitle">
-            Hàng trên: đội vô địch (mùa đang đá: đội đang dẫn đầu) · Hàng dưới: đội đứng đầu mạng lưới · Viền cam: hai
-            bên khác nhau · Bấm một mùa để xem chi tiết bên dưới
+            Hàng trên: đội vô địch (mùa đang diễn ra: đội đang dẫn đầu) · Hàng dưới: đội đứng đầu mạng lưới · Viền cam:
+            hai đội khác nhau · Chọn một mùa để xem chi tiết bên dưới
           </p>
         </div>
       </div>
@@ -69,7 +69,7 @@ export function SeasonTimeline({
                   <ClubCrest teamName={s.pr_top_team} size="sm" />
                   {s.status !== "full" ? (
                     <span className="text-[9px] text-ink-muted leading-none">
-                      {s.status === "in_progress" ? "đang đá" : "thiếu trận"}
+                      {s.status === "in_progress" ? "đang diễn ra" : "thiếu trận"}
                     </span>
                   ) : null}
                 </button>
@@ -103,8 +103,9 @@ export function SeasonTimeline({
                 {s.season} ({s.leader_team} vô địch, {s.pr_top_team} đứng đầu mạng lưới)
               </span>
             ))}
-            . Dòng thời gian cũng cho thấy các “triều đại”: Manchester United rải đều từ 2000 đến 2013, Chelsea nổi lên
-            giữa thập niên 2000, rồi Manchester City và Liverpool thay nhau dẫn đầu từ cuối thập niên 2010.
+            . Dòng thời gian cũng cho thấy các giai đoạn dẫn đầu: Manchester United chiếm ưu thế trong giai đoạn 2000–2013,
+            Chelsea nổi bật vào giữa thập niên 2000, sau đó Manchester City và Liverpool luân phiên dẫn đầu từ cuối thập
+            niên 2010.
           </p>
         </div>
       </div>

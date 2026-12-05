@@ -43,7 +43,7 @@ export function DataCoveragePanel({
             r.status === "partial_source"
               ? "Dữ liệu nguồn thiếu trận"
               : r.status === "in_progress"
-                ? `Đang đá (vòng ${r.max_played}/38)`
+                ? `Đang diễn ra (vòng ${r.max_played}/38)`
                 : "Đủ 38 vòng";
           return `<div style="font-weight:700">${r.season}</div><div>${r.matches} trận · ${note}</div>`;
         },
@@ -119,15 +119,15 @@ export function DataCoveragePanel({
             </span>
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: palette.violet }} />
-              Mùa đang đá
+              Mùa đang diễn ra
             </span>
           </div>
           <p className="text-xs text-ink-secondary leading-relaxed">
             {partial.length > 0
-              ? `${partial.map((r) => r.season).join(" và ")} chỉ có ${partial[0]?.matches} trận vì dữ liệu nguồn thiếu, nên không được tính vào các so sánh "đủ mùa". `
+              ? `${partial.map((r) => r.season).join(" và ")} chỉ có ${partial[0]?.matches} trận do dữ liệu nguồn bị thiếu, nên không được đưa vào các phép so sánh theo mùa đủ trận. `
               : ""}
             {current
-              ? `Mùa ${current.season} đang đá (${current.matches} trận, vòng ${current.max_played}), nên thứ hạng mùa này còn thay đổi nhiều.`
+              ? `Mùa ${current.season} đang diễn ra (${current.matches} trận, vòng ${current.max_played}), nên thứ hạng của mùa này còn có thể thay đổi đáng kể.`
               : ""}
           </p>
         </div>
@@ -136,7 +136,7 @@ export function DataCoveragePanel({
       <div className="dash-card">
         <div className="dash-card-header">
           <div>
-            <h3 className="dash-card-title">Các CLB ở lại Ngoại hạng Anh bao lâu?</h3>
+            <h3 className="dash-card-title">Thời gian tham dự Ngoại hạng Anh của các CLB</h3>
             <p className="dash-card-subtitle">
               {nodes.length} CLB từng góp mặt trong {totalSeasons} mùa
             </p>
@@ -160,7 +160,7 @@ export function DataCoveragePanel({
           {tenure.everPresent.length > 0 ? (
             <div className="space-y-1.5">
               <div className="text-xs font-semibold text-ink">
-                Có mặt đủ cả {totalSeasons} mùa ({tenure.everPresent.length} CLB)
+                Tham dự đủ {totalSeasons} mùa ({tenure.everPresent.length} CLB)
               </div>
               <div className="flex flex-wrap gap-1.5">
                 {tenure.everPresent.map((n) => (
@@ -176,12 +176,12 @@ export function DataCoveragePanel({
             </div>
           ) : null}
           <p className="text-xs text-ink-secondary leading-relaxed">
-            Nhiều CLB chỉ “ghé qua”: {shortStay}/{nodes.length} CLB ở lại dưới 10 mùa
+            Nhiều CLB chỉ tham dự trong thời gian ngắn: {shortStay}/{nodes.length} CLB có dưới 10 mùa ở Ngoại hạng Anh
             {tenure.oneSeason.length > 0
-              ? `, trong đó ${tenure.oneSeason.map((n) => n.team).join(", ")} chỉ đá đúng một mùa`
+              ? `, trong đó ${tenure.oneSeason.map((n) => n.team).join(", ")} chỉ tham dự một mùa`
               : ""}
-            . Đội càng ở lâu càng có nhiều trận và nhiều đường nối trong mạng lưới, điều này ảnh hưởng trực tiếp đến
-            cách đọc sức mạnh mạng lưới ở bước sau.
+            . CLB tham dự càng lâu thì càng có nhiều trận đấu và liên kết trong mạng lưới, điều này ảnh hưởng trực tiếp
+            đến cách diễn giải sức mạnh mạng lưới ở phần sau.
           </p>
         </div>
       </div>

@@ -17,12 +17,12 @@ const GROUPS: Array<{
   {
     kind: "pagerank_higher",
     title: "Mạng lưới đánh giá cao hơn BXH",
-    note: "Có thể do đội đá tốt trước các đối thủ mạnh, hoặc thường chỉ thua sát nút.",
+    note: "Có thể do đội thi đấu tốt trước các đối thủ mạnh, hoặc thường chỉ để thua với cách biệt nhỏ.",
   },
   {
     kind: "pagerank_lower",
     title: "Mạng lưới đánh giá thấp hơn BXH",
-    note: "Có thể do điểm số đến nhiều từ các trận với đội yếu, hoặc thường chỉ thắng sát nút.",
+    note: "Có thể do điểm số chủ yếu đến từ các trận gặp đội yếu, hoặc thường chỉ thắng với cách biệt nhỏ.",
   },
 ];
 
@@ -52,9 +52,9 @@ export function NotableSeasonsPanel({
     <div className="dash-card">
       <div className="dash-card-header">
         <div>
-          <h3 className="dash-card-title">Những mùa đáng xem lại</h3>
+          <h3 className="dash-card-title">Những mùa giải đáng chú ý</h3>
           <p className="dash-card-subtitle">
-            Bấm vào một dòng để mở mùa đó trên biểu đồ bên cạnh
+            Chọn một dòng để hiển thị mùa đó trên biểu đồ bên cạnh
           </p>
         </div>
       </div>
@@ -66,8 +66,8 @@ export function NotableSeasonsPanel({
               {championsTop}/{fullSeasons}
             </strong>{" "}
             mùa đủ trận
-            {championMisses.length > 0 ? ` và chưa lần nào xếp dưới hạng ${worstChampionRank}` : ""}. Lệch nhau là
-            chuyện hiếm, nên mỗi chỗ lệch đáng được xem kỹ.
+            {championMisses.length > 0 ? ` và chưa lần nào xếp dưới hạng ${worstChampionRank}` : ""}. Các trường
+            hợp chênh lệch hiếm khi xảy ra, vì vậy mỗi trường hợp đều đáng được phân tích kỹ.
           </p>
         ) : null}
 
@@ -111,8 +111,8 @@ export function NotableSeasonsPanel({
         })}
 
         <p className="text-[11px] text-ink-muted leading-relaxed">
-          Đây là gợi ý để xem kỹ, chưa phải kết luận: muốn biết vì sao một đội lệch, cần xem lại lịch thi đấu và tỷ
-          số của đội đó trong mùa.
+          Đây là gợi ý để phân tích thêm, chưa phải kết luận: để xác định nguyên nhân chênh lệch, cần đối chiếu lịch thi
+          đấu và tỷ số của đội trong mùa giải đó.
         </p>
       </div>
     </div>

@@ -127,8 +127,8 @@ export function PageRankComparisonChart({
             <h3 className="dash-card-title flex items-center gap-1.5">
               <span>
                 {isExpert
-                  ? `PageRank cuối mùa vs BXH ${selectedSeason}`
-                  : `Sức mạnh mạng lưới vs thứ hạng mùa ${selectedSeason}`}
+                  ? `PageRank cuối mùa so với BXH ${selectedSeason}`
+                  : `Sức mạnh mạng lưới so với thứ hạng mùa ${selectedSeason}`}
               </span>
               <TermHelp term="pagerank" />
             </h3>
