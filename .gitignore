@@ -77,3 +77,7 @@ crawler_pipeline/hf_access_key.txt
 .DS_Store
 Thumbs.db
 .system_generated/
+
+# Standalone crawler private runtime
+/crawlers/private_crawlers/
+/crawlers/.runtime/

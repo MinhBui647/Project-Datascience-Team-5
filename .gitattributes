@@ -1,0 +1,2 @@
+# Git for Windows must not turn executable shell hooks into CRLF scripts.
+/.githooks/* text eol=lf

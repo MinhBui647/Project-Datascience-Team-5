@@ -41,30 +41,70 @@ jobs:
           python -m pip install --upgrade pip
           pip install -r requirements.txt
 
-      - name: Run EPL Daily Incremental Raw Crawler & Sync Current Season
+      - name: Run EPL Daily ONLINE Crawl & Sync Current Season
         env:
           HF_TOKEN: ${{ secrets.HF_TOKEN }}
+          PYTHONIOENCODING: utf-8
+          PYTHONUNBUFFERED: '1'
         run: |
-          SYNC_FLAG=""
           if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.sync_hf }}" = "false" ]; then
             SYNC_FLAG="--no-sync"
+          elif [ -z "${HF_TOKEN:-}" ]; then
+            echo "::warning::HF_TOKEN secret is not configured; running with --no-sync."
+            SYNC_FLAG="--no-sync"
+          else
+            SYNC_FLAG="--sync"
           fi
-          python crawler_pipeline/daily_raw_crawler.py $SYNC_FLAG
+          python -u -m crawlers.run --profile ci --scope daily --mode execute "$SYNC_FLAG"
 
       - name: Generate Pipeline Execution Summary
         if: always()
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
         run: |
-          echo "### Premier League Daily Raw Data Pipeline Report ⚽" >> $GITHUB_STEP_SUMMARY
-          echo "- **Trigger**: ${{ github.event_name }}" >> $GITHUB_STEP_SUMMARY
-          echo "- **Timestamp**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')" >> $GITHUB_STEP_SUMMARY
-          echo "- **Target Season**: 2026/27 Active Season (Folder: \`2026_2027_new\`)" >> $GITHUB_STEP_SUMMARY
-          echo "- **Hugging Face Hub Sync**: ${{ secrets.HF_TOKEN != '' && 'Enabled (Toibinguz/epl-premier-league-dataset)' || 'Skipped (No secret configured)' }}" >> $GITHUB_STEP_SUMMARY
-          echo "" >> $GITHUB_STEP_SUMMARY
-          echo "| 2026_2027_new Item | Path / Location |" >> $GITHUB_STEP_SUMMARY
-          echo "| :--- | :--- |" >> $GITHUB_STEP_SUMMARY
-          echo "| Match Outcomes & Odds | \`2026_2027_new/football_data_raw_2627.csv\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| FPL Players & Fixtures | \`2026_2027_new/fpl_bootstrap_latest.json\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Understat Overview | \`2026_2027_new/understat_raw_2026_2027.json\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| FotMob Fixtures | \`2026_2027_new/fotmob_fixtures_2026_2027.json\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Match Details (Understat) | \`2026_2027_new/matches/understat/*.json\` |" >> $GITHUB_STEP_SUMMARY
-          echo "| Match Details (FotMob) | \`2026_2027_new/matches/fotmob/*.json\` |" >> $GITHUB_STEP_SUMMARY
+          {
+            echo "### Premier League Daily Raw Data Pipeline Report ⚽"
+            echo "- **Trigger**: ${{ github.event_name }}"
+            echo "- **Timestamp**: $(date -u +'%Y-%m-%d %H:%M:%S UTC')"
+            echo "- **Target Season**: 2026/27 Active Season (Folder: \`2026_2027_new\`)"
+            if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ github.event.inputs.sync_hf }}" = "false" ]; then
+              echo "- **Hugging Face Hub Sync**: Disabled via \`workflow_dispatch\` input (\`sync_hf=false\`)"
+            elif [ -n "${HF_TOKEN:-}" ]; then
+              echo "- **Hugging Face Hub Sync**: Enabled (Toibinguz/epl-premier-league-dataset)"
+            else
+              echo "- **Hugging Face Hub Sync**: Skipped (No \`HF_TOKEN\` secret configured)"
+            fi
+            echo ""
+            python - <<'PY'
+          import json
+          from pathlib import Path
+
+          summaries = sorted(Path("crawlers/.runtime/work/runs").glob("*/run_summary.json"), key=lambda p: p.stat().st_mtime)
+          if summaries:
+              doc = json.loads(summaries[-1].read_text(encoding="utf-8"))
+              print(f"- **Run ID**: `{doc.get('run_id')}` | **Temp Cleaned**: `{doc.get('temp_cleaned')}`")
+              print("")
+              print("| Source | Status | Artifacts | HF Commit / Note |")
+              print("| :--- | :--- | ---: | :--- |")
+              for sid, info in (doc.get("captures") or {}).items():
+                  state = (
+                      "UP_TO_DATE" if info.get("up_to_date") and info.get("artifacts", 0) == 0
+                      else "UPLOADED" if info.get("uploaded") is True
+                      else "SAVED_LOCAL" if (info.get("completed") and info.get("uploaded") is None)
+                      else "UPLOAD_FAILED" if info.get("uploaded") is False
+                      else "FAILED"
+                  )
+                  note = info.get("hf_commit_sha") or info.get("upload_error") or info.get("blocked_reason") or "-"
+                  print(f"| `{sid}` | `{state}` | {info.get('artifacts', 0)} | `{note}` |")
+              print("")
+          PY
+            echo "| 2026_2027_new Item | Path / Location |"
+            echo "| :--- | :--- |"
+            echo "| Match Outcomes & Odds | \`2026_2027_new/football_data_raw_2627.csv\` |"
+            echo "| FPL Bootstrap (Players/Teams) | \`2026_2027_new/fpl_bootstrap_latest.json\` |"
+            echo "| FPL Fixtures | \`2026_2027_new/fpl_fixtures_latest.json\` |"
+            echo "| Weather Cache | \`2026_2027_new/weather_cache_2026_2027.json\` |"
+            echo ""
+            echo "> This CI job runs **online HTTP sources only** (\`football_data\`, \`fpl\`, \`open_meteo\`)."
+            echo "> Browser sources (FotMob and WhoScored) require local Chrome via \`start_crawlers.bat -Task daily_private\`."
+          } >> "$GITHUB_STEP_SUMMARY"

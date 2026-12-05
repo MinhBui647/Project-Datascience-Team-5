@@ -1,0 +1,276 @@
+% =====================================================================
+
+\documentclass[14pt,a4paper]{extarticle}
+
+% ---------------- Font & ngôn ngữ ----------------
+\usepackage[T5]{fontenc}               % bảng mã tiếng Việt (vntex)
+\usepackage[utf8]{inputenc}
+\usepackage{tgtermes}                  % TeX Gyre Termes, tương đương Times New Roman, hỗ trợ T5
+\usepackage[vietnamese]{babel}
+\usepackage[scale=0.85]{tgcursor}
+
+% ---------------- Trình bày trang ----------------
+\usepackage[left=3cm,right=2cm,top=2.5cm,bottom=2.5cm]{geometry}
+\usepackage{setspace}\setstretch{1.3}
+\usepackage{indentfirst}\setlength{\parindent}{1cm}
+\setlength{\parskip}{4pt}
+\usepackage{graphicx}
+\graphicspath{{figures/}}
+\usepackage{float}
+\usepackage{caption}
+\captionsetup{labelsep=period,font=small}
+\usepackage{booktabs,longtable,array,tabularx,multirow}
+\usepackage{enumitem}\setlist{nosep,leftmargin=1.2cm}
+\usepackage{amsmath,amssymb}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning}
+\usepackage{fancyhdr}
+\usepackage{titlesec}
+\usepackage{listings}
+\usepackage[hidelinks]{hyperref}
+
+% Đánh số hình / bảng theo mẫu: "Hình 1.", "Bảng 1."
+% Dùng \addto\captionsvietnamese vì babel đặt lại các tên này khi bắt đầu \begin{document}.
+\addto\captionsvietnamese{%
+  \renewcommand{\figurename}{Hình}%
+  \renewcommand{\tablename}{Bảng}%
+  \renewcommand{\contentsname}{MỤC LỤC}%
+  \renewcommand{\listfigurename}{DANH MỤC HÌNH VẼ}%
+  \renewcommand{\listtablename}{DANH MỤC BẢNG BIỂU}%
+  \renewcommand{\refname}{TÀI LIỆU THAM KHẢO}%
+}
+
+\titleformat{\section}{\Large\bfseries}{\thesection}{0.6em}{}
+\titleformat{\subsection}{\large\bfseries}{\thesubsection}{0.6em}{}
+\titleformat{\subsubsection}{\normalsize\bfseries}{\thesubsubsection}{0.6em}{}
+
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[L]{\small Báo cáo BTL -- Khoa học dữ liệu}
+\fancyhead[R]{\small Nhóm 5}
+\fancyfoot[C]{\thepage}
+
+% listings không tự đọc ký tự UTF-8 nhiều byte trong pdfLaTeX: ánh xạ toàn bộ chữ tiếng Việt có dấu.
+\lstset{basicstyle=\ttfamily\small,breaklines=true,frame=single,columns=fullflexible,
+  extendedchars=true,literate=
+  {à}{{à}}1{á}{{á}}1{ả}{{ả}}1{ã}{{ã}}1{ạ}{{ạ}}1{ă}{{ă}}1{ằ}{{ằ}}1{ắ}{{ắ}}1{ẳ}{{ẳ}}1{ẵ}{{ẵ}}1
+  {ặ}{{ặ}}1{â}{{â}}1{ầ}{{ầ}}1{ấ}{{ấ}}1{ẩ}{{ẩ}}1{ẫ}{{ẫ}}1{ậ}{{ậ}}1{è}{{è}}1{é}{{é}}1{ẻ}{{ẻ}}1
+  {ẽ}{{ẽ}}1{ẹ}{{ẹ}}1{ê}{{ê}}1{ề}{{ề}}1{ế}{{ế}}1{ể}{{ể}}1{ễ}{{ễ}}1{ệ}{{ệ}}1{ì}{{ì}}1{í}{{í}}1
+  {ỉ}{{ỉ}}1{ĩ}{{ĩ}}1{ị}{{ị}}1{ò}{{ò}}1{ó}{{ó}}1{ỏ}{{ỏ}}1{õ}{{õ}}1{ọ}{{ọ}}1{ô}{{ô}}1{ồ}{{ồ}}1
+  {ố}{{ố}}1{ổ}{{ổ}}1{ỗ}{{ỗ}}1{ộ}{{ộ}}1{ơ}{{ơ}}1{ờ}{{ờ}}1{ớ}{{ớ}}1{ở}{{ở}}1{ỡ}{{ỡ}}1{ợ}{{ợ}}1
+  {ù}{{ù}}1{ú}{{ú}}1{ủ}{{ủ}}1{ũ}{{ũ}}1{ụ}{{ụ}}1{ư}{{ư}}1{ừ}{{ừ}}1{ứ}{{ứ}}1{ử}{{ử}}1{ữ}{{ữ}}1
+  {ự}{{ự}}1{ỳ}{{ỳ}}1{ý}{{ý}}1{ỷ}{{ỷ}}1{ỹ}{{ỹ}}1{ỵ}{{ỵ}}1{À}{{À}}1{Á}{{Á}}1{Ả}{{Ả}}1{Ã}{{Ã}}1
+  {Ạ}{{Ạ}}1{Ă}{{Ă}}1{Ằ}{{Ằ}}1{Ắ}{{Ắ}}1{Ẳ}{{Ẳ}}1{Ẵ}{{Ẵ}}1{Ặ}{{Ặ}}1{Â}{{Â}}1{Ầ}{{Ầ}}1{Ấ}{{Ấ}}1
+  {Ẩ}{{Ẩ}}1{Ẫ}{{Ẫ}}1{Ậ}{{Ậ}}1{È}{{È}}1{É}{{É}}1{Ẻ}{{Ẻ}}1{Ẽ}{{Ẽ}}1{Ẹ}{{Ẹ}}1{Ê}{{Ê}}1{Ề}{{Ề}}1
+  {Ế}{{Ế}}1{Ể}{{Ể}}1{Ễ}{{Ễ}}1{Ệ}{{Ệ}}1{Ì}{{Ì}}1{Í}{{Í}}1{Ỉ}{{Ỉ}}1{Ĩ}{{Ĩ}}1{Ị}{{Ị}}1{Ò}{{Ò}}1
+  {Ó}{{Ó}}1{Ỏ}{{Ỏ}}1{Õ}{{Õ}}1{Ọ}{{Ọ}}1{Ô}{{Ô}}1{Ồ}{{Ồ}}1{Ố}{{Ố}}1{Ổ}{{Ổ}}1{Ỗ}{{Ỗ}}1{Ộ}{{Ộ}}1
+  {Ơ}{{Ơ}}1{Ờ}{{Ờ}}1{Ớ}{{Ớ}}1{Ở}{{Ở}}1{Ỡ}{{Ỡ}}1{Ợ}{{Ợ}}1{Ù}{{Ù}}1{Ú}{{Ú}}1{Ủ}{{Ủ}}1{Ũ}{{Ũ}}1
+  {Ụ}{{Ụ}}1{Ư}{{Ư}}1{Ừ}{{Ừ}}1{Ứ}{{Ứ}}1{Ử}{{Ử}}1{Ữ}{{Ữ}}1{Ự}{{Ự}}1{Ỳ}{{Ỳ}}1{Ý}{{Ý}}1{Ỷ}{{Ỷ}}1
+  {Ỹ}{{Ỹ}}1{Ỵ}{{Ỵ}}1{đ}{{đ}}1{Đ}{{Đ}}1
+}
+
+% =====================================================================
+\begin{document}
+
+
+% =====================================================================
+\section{Thu thập dữ liệu (Web Crawling)}
+\label{sec:giang-crawling}
+
+\noindent\textbf{Người phụ trách: Lê Trường Giang.}
+
+\subsection{Nguồn dữ liệu}
+
+Thu thập dữ liệu là bước khởi đầu của dự án khoa học dữ liệu. Khi chưa có dữ liệu để khảo sát, hướng phân tích và mức độ phù hợp của từng nguồn chưa được xác định đầy đủ. Vì vậy, crawler ban đầu được xây dựng theo hướng thu thập rộng, tạo đầu vào cho quá trình khám phá và lựa chọn dữ liệu.
+
+Luồng lịch sử được triển khai trước, chủ yếu dựa trên các API và dataset có thể tiếp cận. Kho ban đầu còn dữ liệu dư thừa, chồng lặp; một số nguồn không cung cấp cách cập nhật tương ứng cho mùa hiện tại, trong khi việc khảo sát độ phủ chưa hoàn tất. Khi triển khai daily, các nguồn được đánh giá lại theo nhu cầu cập nhật. Việc tìm thấy WhoScored với nhiều nhóm thông tin chi tiết phù hợp là kết quả của giai đoạn khảo sát tiếp theo. Do đó, chênh lệch nguồn giữa history và daily phản ánh cả quá trình hiểu dữ liệu và hoàn thiện phương pháp thu thập.
+
+Hệ thống hiện có ba luồng như trình bày ở Bảng~\ref{tab:giang-flows}:
+
+\begin{table}[htbp]
+\centering
+\caption{Nguồn, vai trò và môi trường thực thi của ba luồng}
+\label{tab:giang-flows}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.4cm}>{\raggedright\arraybackslash}X>{\raggedright\arraybackslash}p{4.0cm}@{}}
+\toprule
+\textbf{Luồng} & \textbf{Nguồn và vai trò} & \textbf{Cách vận hành} \\
+\midrule
+\texttt{history\_crawler} & Quản lý bảy nhóm nguồn lịch sử: Football-Data, FPL, Open-Meteo, Understat, Transfermarkt, kho FotMob kế thừa và FBref. Tạo nền dữ liệu nhiều mùa. & Thu theo lô tại local; một phần nguồn tải trực tiếp/mirror, một phần chỉ giữ bản lưu kế thừa. \\
+\texttt{daily\_public} & Football-Data cung cấp kết quả/tỷ lệ cược; FPL cung cấp lịch và thông tin cầu thủ/đội; Open-Meteo bổ sung thời tiết theo lịch trận. & Nhóm HTTP được cấu hình chạy hằng ngày trên GitHub Actions. \\
+\texttt{daily\_private} & FotMob và WhoScored bổ sung đội hình, thống kê, sự kiện và nội dung trước/sau trận tùy nguồn. & Chạy chủ động tại local có trình duyệt Chrome. \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai luồng daily cùng cập nhật mùa \texttt{2026/27}: public duy trì dữ liệu nền, private bổ sung mức chi tiết cấp trận. Tên daily biểu thị vòng đời cập nhật thường xuyên; riêng luồng private hiện chưa tự chạy theo lịch như CI.
+
+Phạm vi history và khả năng cập nhật được phân biệt theo nguồn. Football-Data cung cấp CSV theo mùa; FPL lịch sử lấy từ mirror; Open-Meteo và bản dump Transfermarkt bổ sung các nhóm dữ liệu tương ứng. Understat giữ dữ liệu cũ và có phần mirror theo giai đoạn. Kho FotMob lịch sử và FBref được kế thừa từ các đợt thu trước; chương trình history hiện chỉ ghi nhận phần có sẵn, không tự khôi phục toàn bộ hai nguồn này. Vì vậy, bảy nhóm nguồn biểu thị thành phần của kho nền, còn daily tập trung vào năm đường thu thập phục vụ cập nhật mùa hiện tại.
+
+\subsection{Thiết kế crawler}
+
+History có phạm vi mùa được chốt trước, còn daily cần thu nhận những thay đổi của mùa đang diễn ra. Tách hai vòng đời giúp mỗi lượt cập nhật chỉ xử lý mùa hiện tại, tránh lặp lại việc thu thập cả kho lịch sử. History được tổ chức thành chương trình độc lập, mặc định lưu local và có tùy chọn đồng bộ HF.
+
+Trong daily, nhóm HTTP phù hợp với tác vụ CI không cần duy trì phiên browser. FotMob và WhoScored cần môi trường trình duyệt được chuẩn bị và theo dõi tại local. Việc tách này còn phục vụ yêu cầu xem xét điều kiện sử dụng nguồn và tính politeness: kiểm soát phạm vi, tần suất, giảm tải lặp và chủ động dừng khi gặp hạn chế truy cập. Tách môi trường hỗ trợ các kiểm soát đó; quyền thu thập và sử dụng vẫn cần được xem xét theo từng nguồn.
+
+Hai luồng daily dùng chung bộ điều phối, cách ghi kết quả và cổng đồng bộ, còn mỗi nguồn có mô-đun truy cập riêng. Thiết kế này cho phép thay cách lấy dữ liệu của một nguồn mà ít ảnh hưởng các bước lưu trữ chung. History giữ cơ chế tải theo lô riêng để giảm phụ thuộc với luồng cập nhật.
+
+Ba đường đi dữ liệu được thể hiện trong Hình~\ref{fig:giang-crawl-flow}.
+
+\begin{figure}[htbp]
+\centering
+\begin{tikzpicture}[
+  box/.style={draw,rounded corners,align=center,text width=4.05cm,minimum height=1.85cm,font=\small\setstretch{1},inner sep=4pt},
+  heading/.style={box,minimum height=1.0cm,font=\small\bfseries\setstretch{1}},
+  flow/.style={-{Latex[length=2.2mm]},thick},
+  hist/.style={box,fill=blue!5},
+  pub/.style={box,fill=green!5},
+  priv/.style={box,fill=orange!7}
+]
+\node[heading,fill=blue!12] (hh) at (0,0) {History\\Local, theo lô};
+\node[heading,fill=green!12] (ph) at (5.25,0) {Daily public\\GitHub Actions};
+\node[heading,fill=orange!15] (lh) at (10.5,0) {Daily private\\Local có Chrome};
+
+\node[hist] (h0) at (0,-1.7) {Chọn nguồn\\và phạm vi lịch sử};
+\node[hist] (h1) at (0,-3.9) {Kiểm tra marker\\Bỏ qua / ép chạy lại};
+\node[hist] (h2) at (0,-6.1) {Tải HTTP, mirror, dump\\Ghi nhận bản kế thừa};
+\node[hist] (h3) at (0,-8.3) {Lưu raw tại local\\Ghi kết quả từng nguồn};
+\node[hist] (hu) at (0,-10.5) {Đồng bộ tùy chọn\\qua \texttt{--sync}};
+
+\node[pub] (p0) at (5.25,-1.7) {Lịch CI\\hoặc kích hoạt thủ công};
+\node[pub] (p1) at (5.25,-3.9) {Football-Data\\FPL\\Open-Meteo};
+\node[pub] (p2) at (5.25,-6.1) {Xác định lượt cập nhật\\Ghi đè / bổ sung};
+\node[pub] (p3) at (5.25,-8.3) {Thu thập qua HTTP\\Lưu CSV / JSON};
+\node[pub] (p4) at (5.25,-10.5) {Kiểm tra CSV / JSON\\Ghi danh sách tệp};
+
+\node[priv] (l0) at (10.5,-1.7) {Khởi chạy tại local\\Chuẩn bị Chrome};
+\node[priv] (l1) at (10.5,-3.9) {FotMob\\WhoScored};
+\node[priv] (l2) at (10.5,-6.1) {Đối chiếu lịch và HF\\Chọn trận / trang thiếu};
+\node[priv] (l3) at (10.5,-8.3) {Thu thập qua Chrome\\Lưu JSON / HTML};
+\node[priv] (l4) at (10.5,-10.5) {Kiểm tra JSON / HTML\\Ghi danh sách tệp};
+
+\node[box,text width=8.9cm,minimum height=1.4cm,fill=gray!8] (gate) at (7.875,-12.7)
+  {Điều phối daily\\Manifest, SHA256 và đồng bộ};
+\node[box,text width=8.9cm,minimum height=1.4cm,fill=blue!9] (hf) at (7.875,-14.9)
+  {Hugging Face: kho dữ liệu thô trung tâm\\\texttt{raw\_data/} và \texttt{2026\_2027\_new/}};
+
+\draw[flow] (hh) -- (h0);
+\draw[flow] (h0) -- (h1);
+\draw[flow] (h1) -- (h2);
+\draw[flow] (h2) -- (h3);
+\draw[flow,dashed] (h3) -- (hu);
+\draw[flow,dashed] (hu.south) |- (hf.west);
+\draw[flow] (ph) -- (p0);
+\draw[flow] (p0) -- (p1);
+\draw[flow] (p1) -- (p2);
+\draw[flow] (p2) -- (p3);
+\draw[flow] (p3) -- (p4);
+\draw[flow] (lh) -- (l0);
+\draw[flow] (l0) -- (l1);
+\draw[flow] (l1) -- (l2);
+\draw[flow] (l2) -- (l3);
+\draw[flow] (l3) -- (l4);
+\draw[flow] (p4.south) -- ([xshift=-2.625cm]gate.north);
+\draw[flow] (l4.south) -- ([xshift=2.625cm]gate.north);
+\draw[flow] (gate) -- (hf);
+\end{tikzpicture}
+\caption{Ba luồng thu thập và lưu trữ dữ liệu thô. Hai luồng daily cùng tổ chức theo các bước khởi chạy, nhóm nguồn, xác định cập nhật, thu thập và kiểm tra; history có bước đồng bộ tùy chọn.}
+\label{fig:giang-crawl-flow}
+\end{figure}
+
+\textbf{History} bắt đầu bằng lựa chọn nguồn và phạm vi mùa. Chương trình kiểm tra marker trước khi tải; nếu chưa bị bỏ qua, các tác vụ HTTP được thực hiện theo danh mục nguồn. Tệp local đã có được xét để giảm tải lặp, còn nguồn chỉ giữ bản kế thừa được ghi nhận riêng. Đầu ra gồm các tệp raw tại máy và kết quả theo nguồn. Upload là tùy chọn riêng sau bước thu thập, không sử dụng bộ điều phối daily. Cách tổ chức này giữ công việc xây dựng kho nền tách khỏi nhịp cập nhật mùa hiện tại.
+
+\textbf{Daily public} khởi chạy từ CI hoặc yêu cầu thủ công. Football-Data và FPL tạo các bản dữ liệu cập nhật; Open-Meteo dùng lịch trận để tìm các thời điểm chưa có thời tiết. Từng nguồn trả danh sách tệp và trạng thái cho bộ điều phối. Khi bật đồng bộ, dữ liệu được kiểm tra tại vùng staging rồi upload. Khi không đồng bộ, tệp được giữ local. Sự phụ thuộc giữa lịch Football-Data và thời tiết được đặt trong luồng này để dữ liệu ngoại cảnh gắn với các trận của đầu vào cập nhật.
+
+\textbf{Daily private} bắt đầu từ phiên Chrome tại máy vận hành. Mỗi nguồn cập nhật lịch riêng, xác định các trận hoặc loại trang cần có rồi đối chiếu với nội dung đã lưu trên HF khi bật đồng bộ. FotMob lấy gói chi tiết của trận đã kết thúc; WhoScored lấy các trang phù hợp với trạng thái trận. Kết quả được trả về bộ điều phối chung của daily để ghi nhận tệp, upload và trạng thái. Luồng này bổ sung chiều sâu dữ liệu mà không yêu cầu ghép logic trình duyệt vào các nguồn HTTP.
+
+Hugging Face (HF) được chọn làm kho dữ liệu thô trung tâm để CI, máy local và các thành viên sử dụng cùng một đầu vào. Bộ kết nối Python phục vụ tải lên, tải về và quản lý đường dẫn; các phiên bản lưu giúp đối chiếu dữ liệu giữa những lần sử dụng. Cách này giảm trao đổi tệp thủ công và nhu cầu vận hành máy chủ lưu trữ riêng, đồng thời tách raw khỏi kho Git mã nguồn.
+
+Kho HF duy trì hai cách tổ chức: \texttt{raw\_data/} theo nguồn để lưu dữ liệu nhiều mùa và các mirror; \texttt{2026\_2027\_new/} tập hợp đầu vào mùa hiện tại, trong đó \texttt{matches/} chứa chi tiết theo trận. Một số tệp cấp mùa được mirror để duy trì cả hai cách đọc của các phân hệ hiện có. Đánh đổi là nhân bản một phần dữ liệu và phải cập nhật các bản tương ứng. Định dạng CSV, JSON, HTML và kho nén được giữ theo nguồn để phục vụ xử lý tiếp theo; local giữ dữ liệu trong lúc thực thi, kiểm tra và khi chưa đồng bộ.
+
+Theo cách tổ chức này, history chủ yếu ghi dưới \texttt{raw\_data/}, daily\_public cập nhật các tệp cấp mùa cùng mirror, còn daily\_private đưa chi tiết trận vào các thư mục theo nguồn dưới \texttt{matches/}; lịch FotMob cũng có mirror. HF là điểm tập hợp đầu ra của ba luồng, nhưng cách tạo và kiểm tra dữ liệu trước upload vẫn thuộc từng luồng. Việc cùng lưu vào HF không làm ba tiến trình trở thành một chuỗi bắt buộc chạy nối tiếp.
+
+\subsection{Xử lý lỗi và đảm bảo độ tin cậy}
+
+\textbf{History} kiểm tra phản hồi theo loại tệp và ghi kết quả từng nguồn. CSV được loại phản hồi rỗng hoặc một số dạng HTML; JSON được kiểm tra khả năng đọc, weather cần có danh sách thời gian, còn dump nén hiện chỉ kiểm tra khác rỗng. Marker hạn chế chạy lặp nhưng chưa xác nhận mọi nguồn đã tải thành công. Khi bật đồng bộ mà thiếu token hoặc upload phát sinh ngoại lệ, lượt chạy dừng trước khi ghi marker mới.
+
+\textbf{Daily public} kiểm tra CSV Football-Data có dữ liệu, JSON FPL có các danh sách cần thiết và weather đáp ứng các thời điểm trong lịch đầu vào. Nếu FPL tải được thông tin cầu thủ nhưng timeout lịch đấu, phần đã nhận vẫn được giữ và nguồn được đánh dấu chưa hoàn tất. Weather cũng ghi nhận phần còn thiếu khi chưa lấy đủ điểm yêu cầu. Cách xử lý này giúp phân biệt cập nhật hoàn tất với kết quả một phần.
+
+\textbf{Daily private} kiểm tra trang xác minh và nội dung browser. WhoScored chờ dữ liệu theo loại trang; FotMob xác nhận trạng thái trận trong gói chi tiết. Phần thiếu được xác định bằng mã trận hoặc tên trang trên HF. Các trận/trang tải lỗi được phản ánh trong trạng thái nguồn; lỗi đọc HF được giữ là lỗi truy cập để tránh tải lại hàng loạt do hiểu nhầm kho rỗng.
+
+Với weather, cache được đối chiếu theo tọa độ, ngày và giờ của lịch đầu vào. Với nguồn trình duyệt, một trận có thể có nhiều loại trang; việc kiểm kê cần giữ định danh và loại nội dung để tránh coi số HTML là số trận.
+
+Hai luồng daily dùng chung danh sách tệp, định danh nguồn, kích thước và SHA256; tệp được kiểm tra lại trước upload. Khi chỉ tải được một phần, các tệp đã đồng bộ thành công có thể được dọn dù nguồn còn trạng thái chưa hoàn tất. History dùng kết quả lượt tải riêng. Xác minh nội dung từ xa trước khi dọn staging vẫn là bước cần bổ sung; kiểm tra đúng dạng tệp chưa thay thế đánh giá tính chính xác của dữ liệu nguồn.
+
+\subsection{Cập nhật dữ liệu mùa giải hiện tại}
+
+Một lần thu thập chỉ phản ánh trạng thái mùa giải tại một thời điểm. Kết quả và thống kê xuất hiện sau trận, trong khi lịch cùng thông tin cầu thủ tiếp tục thay đổi. Hai luồng daily thu nhận các thay đổi đó bằng những lượt cập nhật lặp lại; history giữ vai trò kho nền.
+
+\textbf{Daily public} được cấu hình chạy lúc \texttt{03:00 UTC} (\texttt{10:00} giờ Việt Nam) hoặc kích hoạt thủ công. Football-Data và FPL lấy lại các bộ dữ liệu tổng hợp; Open-Meteo bổ sung weather còn thiếu theo lịch trận. Ngày không có trận mới vẫn có thể có thay đổi lịch hoặc thông tin cầu thủ. Trạng thái từng nguồn được tổng hợp sau lượt chạy. Upload cần token HF phù hợp; nếu thiếu, workflow cảnh báo và chạy không đồng bộ.
+
+\textbf{Daily private} được khởi chạy tại local có Chrome. FotMob dùng lịch nguồn để bổ sung chi tiết các trận đã kết thúc chưa có trên HF. WhoScored cập nhật lịch và bổ sung trang theo trạng thái trận. Người vận hành có thể chạy riêng luồng private hoặc kết hợp public qua launcher. Lịch chọn trận của mỗi nguồn cho phép cập nhật độc lập với luồng HTTP.
+
+Đầu ra public gồm CSV kết quả, JSON FPL và cache thời tiết; private bổ sung lịch riêng, JSON chi tiết trận và HTML. Các tệp được lưu theo nguồn tại HF để các bước sau truy cập cùng một kho, dù hai luồng không chạy cùng thời điểm.
+
+Hai luồng hội tụ tại HF nhưng có thể lệch thời điểm khi local chưa cập nhật. Lỗi browser không chặn toàn bộ tác vụ HTTP; trạng thái thành công cần được theo dõi riêng theo nguồn. Tải bổ sung giảm yêu cầu lặp, nhưng hiệu chỉnh trong tệp đã lưu có thể cần tải lại có chủ đích. Mã browser, hồ sơ phiên và thông tin xác thực được quản lý riêng tại local.
+
+\subsection{Kết quả thu thập}
+
+Dữ liệu thô được lưu trong dataset \texttt{Toibinguz/epl-premier-league-dataset} trên Hugging Face.
+
+Danh mục kiểm kê ngày \texttt{05/12/2026} gồm hai vùng: \texttt{raw\_data/} có \textbf{852,99 MB} tổ chức theo bảy nhóm nguồn và \texttt{2026\_2027\_new/} có \textbf{346,91 MB} của mùa hiện tại.
+
+Bảng~\ref{tab:giang-hf-raw} liệt kê dữ liệu trong \texttt{raw\_data/}. Dữ liệu được giữ theo định dạng và cách tổ chức của từng nguồn. Các tệp theo mùa, bảng dữ liệu và kho nén phục vụ truy cập chuỗi lịch sử; một số bản mirror mùa hiện tại cũng được lưu trong vùng này.
+
+\begin{table}[htbp]
+\centering
+\caption{Hệ dữ liệu theo nguồn trong vùng raw\_data/}
+\label{tab:giang-hf-raw}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.1cm}@{}}
+\toprule
+\textbf{Nhóm nguồn} & \textbf{Định dạng và nội dung lưu trữ} & \textbf{Dung lượng (MB)} \\
+\midrule
+Football-Data & CSV kết quả, thống kê trận và tỷ lệ cược theo mùa. & 3,16 \\
+FPL & CSV lịch sử và JSON thông tin cầu thủ, đội bóng, lịch thi đấu. & 53,50 \\
+Open-Meteo & JSON thời tiết theo sân, CSV lịch sử và cache mùa hiện tại. & 53,71 \\
+Understat & JSON theo mùa, CSV tổng hợp, dữ liệu mirror và kho nén trận đấu. & 27,75 \\
+FotMob (thư mục \texttt{sofascore/}) & JSON lịch/chi tiết trận và kho nén dữ liệu lịch sử. & 176,48 \\
+FBref & CSV thống kê trận, đội và cầu thủ được kế thừa từ các đợt thu trước. & 297,28 \\
+Transfermarkt & Chín bảng dump nén CSV về câu lạc bộ, cầu thủ, trận đấu, chuyển nhượng và các nội dung liên quan. & 241,12 \\
+\textbf{Tổng} & Bảy nhóm nguồn dưới \texttt{raw\_data/}. & \textbf{852,99} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trong \texttt{2026\_2027\_new/}, các tệp cấp mùa tập hợp kết quả, thông tin cầu thủ/đội, lịch và cache thời tiết. Nội dung cấp trận được tách trong \texttt{matches/} theo nguồn. Bảng dữ liệu mùa hiện tại liệt kê các nhóm cấp mùa và cấp trận; số liệu dung lượng được thu thập từ danh mục HF ngày \textbf{05/12/2026}.
+
+\begin{table}[htbp]
+\centering
+\caption{Hệ dữ liệu mùa hiện tại trong vùng 2026\_2027\_new/; số liệu kiểm kê ngày 05/12/2026}
+\label{tab:giang-hf-current}
+\small
+\renewcommand{\arraystretch}{1.2}
+\begin{tabularx}{\linewidth}{@{}>{\raggedright\arraybackslash}p{3.3cm}>{\raggedright\arraybackslash}X>{\raggedleft\arraybackslash}p{2.1cm}@{}}
+\toprule
+\textbf{Nhóm dữ liệu mùa hiện tại} & \textbf{Nội dung lưu trữ} & \textbf{Dung lượng (MB)} \\
+\midrule
+Football-Data cấp mùa & Một CSV kết quả và tỷ lệ cược mùa \texttt{2026/27}. & 0,06 \\
+FPL cấp mùa & Hai JSON: thông tin cầu thủ/đội và lịch thi đấu. & 2,23 \\
+Thời tiết cấp mùa & Một JSON cache thời tiết theo các thời điểm trận đấu. & 0,02 \\
+Lịch FotMob và WhoScored & Hai JSON danh sách/lịch trận của từng nguồn. & 1,77 \\
+Understat cấp mùa & Một JSON theo mùa được giữ từ đợt thu trước. & 0,31 \\
+Chi tiết trận FotMob & JSON dưới \texttt{matches/fotmob/}. & 46,05 \\
+Trang WhoScored & HTML dưới \texttt{matches/whoscored/}, gồm các loại trang được thu thập. & 292,80 \\
+Chi tiết trận Understat & JSON kế thừa dưới \texttt{matches/understat/}. & 3,66 \\
+\textbf{Tổng} & Các tệp cấp mùa và các thư mục dữ liệu trận đấu. & \textbf{346,91} \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Các tệp kết quả, FPL và thời tiết của mùa hiện tại tương ứng với đầu ra daily\_public; lịch và nội dung FotMob/WhoScored tương ứng với daily\_private. Dữ liệu Understat mùa hiện tại là phần kế thừa đã lưu trong kho. Dung lượng được cộng theo kích thước các tệp đang lưu, gồm bản nén và mirror; quy ước 1 MB = 1.000.000 byte. Tổng được tính từ số byte gốc trước khi làm tròn.
+
+\end{document}
