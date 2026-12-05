@@ -45,11 +45,9 @@ function RivalryList({ title, note, rows }: { title: string; note: string; rows:
 export function RivalryBalancePanel({
   lopsided,
   balanced,
-  h4Supported,
 }: {
   lopsided: RivalryRow[];
   balanced: RivalryRow[];
-  h4Supported: boolean | null;
 }) {
   if (lopsided.length === 0 && balanced.length === 0) return null;
 
@@ -79,13 +77,11 @@ export function RivalryBalancePanel({
         </div>
         <p className="text-sm text-ink-secondary leading-relaxed">
           Các cặp đối đầu chênh lệch đều là đội thuộc nhóm đầu gặp đội yếu hơn rõ rệt, và mức chênh lệch đó duy trì ổn
-          định qua nhiều mùa. Mạng lưới thể hiện trực tiếp loại thông tin này, trong khi một chỉ số Elo đơn lẻ thì không.
-          Khi đưa vào mô hình dự đoán, phần lớn khác biệt này đã được phản ánh qua sức mạnh của hai đội
-          {h4Supported === false
-            ? ": giả thuyết H4 (đối đầu trực tiếp giúp dự đoán tốt hơn sau khi đã có Elo và phong độ) không được ủng hộ."
-            : h4Supported === true
-              ? ", dù giả thuyết H4 vẫn ghi nhận một mức cải thiện nhỏ."
-              : "."}
+          định qua nhiều mùa. Ngược lại, các cặp cân bằng nhất là những đội có thực lực tương đương
+          {balanced[0]
+            ? `, tiêu biểu là ${balanced[0].team_a} và ${balanced[0].team_b} với thành tích ${balanced[0].wins_a}–${balanced[0].draws}–${balanced[0].wins_b} sau ${balanced[0].meetings} lần đối đầu`
+            : ""}
+          .
         </p>
       </div>
     </div>

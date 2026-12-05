@@ -10,7 +10,7 @@ export const LINK_CHAPTERS = [
   { id: "la-structure", title: "Tổng quan mạng lưới" },
   { id: "la-seasons", title: "Đội dẫn đầu từng mùa giải" },
   { id: "la-highlights", title: "Các điểm nổi bật" },
-  { id: "la-results", title: "Kết quả và so sánh với Elo" },
+  { id: "la-results", title: "Kết quả của đồ thị" },
 ] as const;
 
 function Highlight({ value, label, children }: { value: React.ReactNode; label: string; children?: React.ReactNode }) {
@@ -34,7 +34,7 @@ export function LinkAnalysisIntro({
   championsTop,
   fullSeasons,
   topRivalry,
-  eloGapPct,
+  spearmanMean,
 }: {
   audienceMode: AudienceMode;
   nTeams: number;
@@ -44,7 +44,7 @@ export function LinkAnalysisIntro({
   championsTop: number;
   fullSeasons: number;
   topRivalry: RivalryRow | null;
-  eloGapPct: number | null;
+  spearmanMean: number;
 }) {
   const isExpert = audienceMode === "expert";
 
@@ -94,14 +94,8 @@ export function LinkAnalysisIntro({
             </Highlight>
           ) : null}
           <Highlight
-            value={eloGapPct === null ? "–" : eloGapPct <= 0 ? "Tốt hơn Elo" : `${eloGapPct.toFixed(1)}%`}
-            label={
-              eloGapPct === null
-                ? "Chưa có kết quả so sánh với Elo."
-                : eloGapPct <= 0
-                  ? "Khi chỉ dùng mạng lưới, mô hình dự đoán tốt hơn so với khi chỉ dùng Elo của nhóm."
-                  : "Chênh lệch sai số dự đoán giữa mạng lưới và Elo của nhóm, ở mức rất nhỏ."
-            }
+            value={spearmanMean.toFixed(2)}
+            label="Mức độ khớp trung bình giữa thứ hạng mạng lưới và bảng xếp hạng (thang 0–1, 1 là trùng khớp)."
           />
         </div>
 

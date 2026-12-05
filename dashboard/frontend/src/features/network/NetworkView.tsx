@@ -9,11 +9,8 @@ import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
 import { ClubNetworkGraph } from "./ClubNetworkGraph";
 import { DataCoveragePanel } from "./DataCoveragePanel";
-import { EloShowdownPanel } from "./EloShowdownPanel";
 import { EraCards } from "./EraCards";
-import { GraphEloOverlapPanel } from "./GraphEloOverlapPanel";
-import { H10EvaluationPanel } from "./H10EvaluationPanel";
-import { LimitsLessonsPanel } from "./LimitsLessonsPanel";
+import { GraphConclusionsPanel } from "./GraphConclusionsPanel";
 import { LinkAnalysisIntro } from "./LinkAnalysisIntro";
 import { NotableSeasonsPanel } from "./NotableSeasonsPanel";
 import { PageRankComparisonChart } from "./PageRankComparisonChart";
@@ -40,12 +37,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
     placeholderData: keepPreviousData,
   });
 
-  // Same query key as the evaluation views, so this is normally served from cache
-  const evalQuery = useQuery({
-    queryKey: ["evaluation-summary"],
-    queryFn: () => forecastApi.getEvaluationSummary(),
-  });
-
   if (query.isLoading && !query.data) return <LoadingSkeleton variant="overview" />;
   if (query.isError && !query.data) {
     return <ErrorBanner message={(query.error as Error).message} onRetry={() => query.refetch()} />;
@@ -60,24 +51,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   // Louvain modularity below ~0.3 is conventionally read as weak community structure
   const weakCommunities = summary.modularity < 0.3;
   const densityPct = `${(summary.density * 100).toFixed(0)}%`;
-
-  // H10 main test: graph features added to the 85-feature Gradient Boosting baseline
-  const mainEval =
-    data.link_evaluation.find((r) => r.kind === "graph" && r.model === "hgb") ??
-    data.link_evaluation.find((r) => r.kind === "graph");
-  const h10Helps = mainEval ? mainEval.hi < 0 : null;
-
-  const h4 = evalQuery.data?.hypotheses.find((h) => h.H === "H4");
-  const h4Supported = h4 ? h4.verdict === "USEFUL" : null;
-
-  // Network-only vs Elo-only reference runs (same model, same test matches)
-  const eloRow = data.link_evaluation.find(
-    (r) => r.kind === "ref" && r.model === "hgb" && r.config.toLowerCase().includes("elo"),
-  );
-  const graphRow = data.link_evaluation.find(
-    (r) => r.kind === "ref" && r.model === "hgb" && r.config.toLowerCase().includes("đồ thị"),
-  );
-  const eloGapPct = eloRow && graphRow ? ((graphRow.log_loss - eloRow.log_loss) / eloRow.log_loss) * 100 : null;
 
   const championMisses = data.notable_seasons.filter((r) => r.kind === "champion_not_top");
   const worstChampionRank = Math.max(1, ...championMisses.map((r) => r.rank_pagerank));
@@ -102,7 +75,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         championsTop={data.champions_top_pagerank}
         fullSeasons={data.full_seasons}
         topRivalry={data.lopsided_pairs[0] ?? null}
-        eloGapPct={eloGapPct}
+        spearmanMean={summary.spearman_mean}
       />
 
       <StoryChapter
@@ -229,7 +202,6 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         <RivalryBalancePanel
           lopsided={data.lopsided_pairs}
           balanced={data.balanced_pairs}
-          h4Supported={h4Supported}
         />
         <EraCards
           communities={data.communities}
@@ -243,21 +215,11 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
       <StoryChapter
         id="la-results"
         step={5}
-        question="Kết quả tính toán: mạng lưới có kém hơn Elo không?"
+        question="Kết quả của đồ thị"
         answer={
           <>
-            {eloGapPct !== null && eloGapPct <= 1 ? "Không đáng kể. " : ""}
-            Chỉ dựa trên kết quả đối đầu, mạng lưới cho thứ hạng sát với bảng xếp hạng qua từng mùa
-            {isExpert ? ` (Spearman trung bình ${summary.spearman_mean.toFixed(3)})` : ""}
-            {eloGapPct !== null
-              ? eloGapPct <= 0
-                ? " và dự đoán kết quả trận đấu tốt hơn Elo của nhóm"
-                : ` và dự đoán kết quả trận đấu gần tương đương Elo của nhóm (sai số chỉ cao hơn ${eloGapPct.toFixed(1)}%)`
-              : ""}
-            . Hai phương pháp có cách tính khác nhau nhưng cho kết quả nhất quán, qua đó củng cố độ tin cậy của cả hai.
-            {h10Helps === false
-              ? " Khi kết hợp cả hai trong cùng một mô hình, mức cải thiện thêm không rõ rệt, do cả hai cùng đo sức mạnh từ kết quả các trận đấu."
-              : ""}
+            Tổng hợp các kết quả tính được từ mạng lưới: mức độ khớp giữa thứ hạng mạng lưới và bảng xếp hạng qua từng
+            mùa, cùng các nhận xét rút ra từ những phần trên.
           </>
         }
       >
@@ -267,15 +229,17 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           theme={theme}
           audienceMode={audienceMode}
         />
-        <EloShowdownPanel rows={data.link_evaluation} nMatches={data.link_eval_n_matches} audienceMode={audienceMode} />
-        <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} networkMatches={summary.n_matches} />
-        <H10EvaluationPanel
-          rows={data.link_evaluation}
-          nMatches={data.link_eval_n_matches}
-          theme={theme}
+        <GraphConclusionsPanel
+          summary={summary}
+          nodes={data.nodes}
+          seasons={data.season_story}
+          communitiesCount={data.communities.length}
+          championsTop={data.champions_top_pagerank}
+          fullSeasons={data.full_seasons}
+          lopsided={data.lopsided_pairs[0] ?? null}
+          balanced={data.balanced_pairs[0] ?? null}
           audienceMode={audienceMode}
         />
-        <LimitsLessonsPanel audienceMode={audienceMode} spearmanMin={summary.spearman_min} />
       </StoryChapter>
     </div>
   );
