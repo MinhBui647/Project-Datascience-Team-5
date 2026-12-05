@@ -24,9 +24,9 @@ export function LimitsLessonsPanel({
   ];
 
   const lessons: string[] = [
-    "Kết quả âm vẫn có giá trị: nó gạt bỏ một hướng đi dựa trên bằng chứng, giữ mô hình gọn, và trả lời được câu hỏi vì sao không dùng.",
-    "Mạng lưới chỉ dùng \"ai thắng ai\" mà vẫn xếp hạng gần đúng BXH và đi cùng nhịp với Elo. Hai cách đo dựng theo hai lối khác nhau mà cùng chỉ một hướng, nên có thêm cơ sở để tin vào Elo.",
-    "Mọi thứ rút ra được từ kết quả các trận đã đá gần như đã có trong Elo và phong độ. Muốn dự đoán tốt hơn cần thông tin nằm ngoài tỷ số, ví dụ đội hình ra sân, chấn thương hay lịch thi đấu dày.",
+    "Chỉ từ chuyện ai thắng ai, mạng lưới xếp hạng sát BXH và dự đoán gần ngang Elo của nhóm: một cách đo độc lập xác nhận lại kết quả của Elo.",
+    "Mạng lưới cho những thông tin Elo không có: đội nào là khắc tinh của đội nào, các thời kỳ của giải, và một đội mạnh là nhờ thắng được ai.",
+    "Khi đặt cạnh Elo trong cùng mô hình, phần cải thiện thêm không rõ ràng. Muốn dự đoán tốt hơn nữa cần thông tin nằm ngoài tỷ số, ví dụ đội hình ra sân, chấn thương hay lịch thi đấu dày.",
     isExpert
       ? "Đặc trưng đồ thị cho mỗi trận chỉ dùng các trận trước ngày thi đấu; việc không rò rỉ dữ liệu tương lai được kiểm tra bằng kiểm thử tự động (--selftest và tests/), nên kết luận không bị thổi phồng."
       : "Mỗi trận chỉ được tính từ các trận đã đá trước đó, và điều này được kiểm tra tự động, nên kết quả không bị \"nhìn trộm\" tương lai.",

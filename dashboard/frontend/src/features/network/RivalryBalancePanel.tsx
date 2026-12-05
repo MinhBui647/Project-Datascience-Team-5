@@ -78,8 +78,9 @@ export function RivalryBalancePanel({
           />
         </div>
         <p className="text-sm text-ink-secondary leading-relaxed">
-          Những cặp đối đầu một chiều thực chất là khoảng cách sức mạnh giữa hai đội, và khoảng cách đó Elo đã đo
-          được. Lịch sử đối đầu vì vậy ít khi cho biết thêm điều gì
+          Các cặp một chiều đều là một đội nhóm đầu gặp một đội yếu hơn hẳn, và sự chênh lệch đó lặp lại bền bỉ qua
+          nhiều mùa. Đây là loại thông tin mạng lưới nhìn thấy trực tiếp, còn một con số Elo thì không thể hiện. Khi đưa
+          vào dự đoán, phần lớn khác biệt này đã được phản ánh qua sức mạnh hai đội
           {h4Supported === false
             ? ": giả thuyết H4 (đối đầu trực tiếp giúp dự đoán tốt hơn sau khi đã có Elo và phong độ) không được ủng hộ."
             : h4Supported === true

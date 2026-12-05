@@ -8,6 +8,9 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
 import { ClubNetworkGraph } from "./ClubNetworkGraph";
+import { DataCoveragePanel } from "./DataCoveragePanel";
+import { EloShowdownPanel } from "./EloShowdownPanel";
+import { EraCards } from "./EraCards";
 import { GraphEloOverlapPanel } from "./GraphEloOverlapPanel";
 import { H10EvaluationPanel } from "./H10EvaluationPanel";
 import { LimitsLessonsPanel } from "./LimitsLessonsPanel";
@@ -15,7 +18,10 @@ import { LinkAnalysisIntro } from "./LinkAnalysisIntro";
 import { NotableSeasonsPanel } from "./NotableSeasonsPanel";
 import { PageRankComparisonChart } from "./PageRankComparisonChart";
 import { RivalryBalancePanel } from "./RivalryBalancePanel";
+import { SeasonTimeline } from "./SeasonTimeline";
+import { SpearmanTrendChart } from "./SpearmanTrendChart";
 import { StoryChapter } from "./StoryChapter";
+import { TopPageRankChart } from "./TopPageRankChart";
 import type { MetaResponse } from "@/types/forecast";
 
 export function NetworkView({ meta }: { meta?: MetaResponse }) {
@@ -42,24 +48,20 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
 
   if (query.isLoading && !query.data) return <LoadingSkeleton variant="overview" />;
   if (query.isError && !query.data) {
-    return (
-      <ErrorBanner
-        message={(query.error as Error).message}
-        onRetry={() => query.refetch()}
-      />
-    );
+    return <ErrorBanner message={(query.error as Error).message} onRetry={() => query.refetch()} />;
   }
 
   const data = query.data;
   if (!data) return null;
 
   const totalSeasons = meta?.total_seasons ?? data.available_seasons.length;
+  const nSeasons = data.season_story.length || totalSeasons;
   const { summary } = data;
   // Louvain modularity below ~0.3 is conventionally read as weak community structure
   const weakCommunities = summary.modularity < 0.3;
   const densityPct = `${(summary.density * 100).toFixed(0)}%`;
 
-  // Main H10 test: graph features added to the 85-feature Gradient Boosting baseline
+  // H10 main test: graph features added to the 85-feature Gradient Boosting baseline
   const mainEval =
     data.link_evaluation.find((r) => r.kind === "graph" && r.model === "hgb") ??
     data.link_evaluation.find((r) => r.kind === "graph");
@@ -68,7 +70,19 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const h4 = evalQuery.data?.hypotheses.find((h) => h.H === "H4");
   const h4Supported = h4 ? h4.verdict === "USEFUL" : null;
 
-  const pickNotable = (s: string, clubId: string) => {
+  // Network-only vs Elo-only reference runs (same model, same test matches)
+  const eloRow = data.link_evaluation.find(
+    (r) => r.kind === "ref" && r.model === "hgb" && r.config.toLowerCase().includes("elo"),
+  );
+  const graphRow = data.link_evaluation.find(
+    (r) => r.kind === "ref" && r.model === "hgb" && r.config.toLowerCase().includes("đồ thị"),
+  );
+  const eloGapPct = eloRow && graphRow ? ((graphRow.log_loss - eloRow.log_loss) / eloRow.log_loss) * 100 : null;
+
+  const championMisses = data.notable_seasons.filter((r) => r.kind === "champion_not_top");
+  const worstChampionRank = Math.max(1, ...championMisses.map((r) => r.rank_pagerank));
+
+  const pickSeason = (s: string, clubId: string) => {
     setSeason(s);
     setHighlightClubId(clubId);
   };
@@ -83,54 +97,64 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
         audienceMode={audienceMode}
         nTeams={summary.n_teams}
         nMatches={summary.n_matches}
+        nSeasons={nSeasons}
+        densityPct={densityPct}
+        championsTop={data.champions_top_pagerank}
+        fullSeasons={data.full_seasons}
+        topRivalry={data.lopsided_pairs[0] ?? null}
+        eloGapPct={eloGapPct}
       />
 
       <StoryChapter
-        id="la-structure"
+        id="la-data"
         step={1}
-        question="Giải đấu có chia phe không?"
+        question="Dữ liệu gồm những gì?"
         answer={
-          weakCommunities ? (
-            <>
-              Không. {densityPct} số cặp CLB đã từng gặp nhau, nên mạng lưới gần như kín.{" "}
-              {isExpert
-                ? `Louvain vẫn tách ra ${data.communities.length} cộng đồng nhưng modularity chỉ ${summary.modularity.toFixed(2)}, và các cộng đồng`
-                : `Thuật toán tìm nhóm vẫn chia ra ${data.communities.length} nhóm nhưng ranh giới rất mờ, và các nhóm`}{" "}
-              chỉ phản ánh thời kỳ các đội cùng có mặt ở Ngoại hạng Anh, không phải “phe” hay lối chơi. Vì vậy cấu
-              trúc nhóm không cho thêm thông tin để dự đoán.
-            </>
-          ) : (
-            <>
-              Mạng lưới có {data.communities.length} nhóm tách khá rõ. Xem màu viền logo trên đồ thị để biết đội
-              nào thuộc nhóm nào.
-            </>
-          )
+          <>
+            {summary.n_matches.toLocaleString("vi-VN")} trận Ngoại hạng Anh của {summary.n_teams} CLB, trải qua{" "}
+            {nSeasons} mùa. Mùa nào cũng có 20 đội, nhưng thành phần thay đổi liên tục vì lên xuống hạng: chỉ một nhóm
+            nhỏ có mặt từ đầu đến cuối, còn nhiều đội chỉ ghé qua vài mùa. Điều này cần nhớ khi đọc mạng lưới, vì đội ở
+            lâu thì có nhiều trận và nhiều đường nối hơn.
+          </>
         }
       >
         <RuledKpiStrip
           items={[
             {
-              label: "Quy mô mạng lưới",
-              value: `${summary.n_teams} CLB / ${summary.n_edges_undirected} cặp`,
-              sublabel: `Từ ${summary.n_matches.toLocaleString("vi-VN")} trận Ngoại hạng Anh`,
+              label: "Trận đấu",
+              value: summary.n_matches.toLocaleString("vi-VN"),
+              sublabel: `${nSeasons} mùa giải`,
               tone: "emerald",
             },
             {
-              label: isExpert ? "Mật độ mạng lưới" : "Tỷ lệ cặp đội từng gặp nhau",
-              value: isExpert ? summary.density.toFixed(4) : `${(summary.density * 100).toFixed(1)}%`,
-              sublabel: "Gần như cặp nào cũng từng gặp nhau",
+              label: "CLB / cặp đã gặp nhau",
+              value: `${summary.n_teams} / ${summary.n_edges_undirected}`,
+              sublabel: `${densityPct} số cặp có thể có`,
               tone: "violet",
             },
             {
               label: isExpert ? "Louvain modularity" : "Mức tách nhóm",
-              value: isExpert ? summary.modularity.toFixed(4) : weakCommunities ? "Rất yếu" : "Rõ rệt",
-              sublabel: weakCommunities
-                ? `${data.communities.length} nhóm, chủ yếu tách theo thời kỳ góp mặt`
-                : `${data.communities.length} nhóm`,
+              value: isExpert ? summary.modularity.toFixed(3) : weakCommunities ? "Rất yếu" : "Rõ rệt",
+              sublabel: `${data.communities.length} nhóm${weakCommunities ? ", chủ yếu tách theo thời kỳ góp mặt" : ""}`,
               tone: "amber",
             },
           ]}
         />
+        <DataCoveragePanel seasons={data.season_story} nodes={data.nodes} theme={theme} />
+      </StoryChapter>
+
+      <StoryChapter
+        id="la-structure"
+        step={2}
+        question="Toàn cảnh mạng lưới trông như thế nào?"
+        answer={
+          <>
+            Gần như kín: {densityPct} số cặp CLB đã từng gặp nhau. Các CLB lớn nằm ở trung tâm với logo to nhất, vì vừa
+            đá nhiều trận vừa thắng được nhiều đội mạnh. Bấm vào một CLB trên đồ thị để xem đội đó lấn lướt hay chịu kém
+            những ai.
+          </>
+        }
+      >
         <ClubNetworkGraph
           nodes={data.nodes}
           edges={data.edges}
@@ -142,24 +166,31 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           audienceMode={audienceMode}
           onInspectClubHistory={inspectClubHistory}
         />
+        <TopPageRankChart nodes={data.nodes} theme={theme} audienceMode={audienceMode} />
       </StoryChapter>
 
       <StoryChapter
-        id="la-pagerank"
-        step={2}
-        question="Mạng lưới xếp hạng các đội có giống BXH không, và lệch nhau khi nào?"
+        id="la-seasons"
+        step={3}
+        question="Ai thống trị từng mùa?"
         answer={
           <>
-            Rất giống:{" "}
-            {isExpert
-              ? `Spearman giữa hạng PageRank và hạng BXH trung bình ${summary.spearman_mean.toFixed(3)}.`
-              : `độ khớp thứ hạng trung bình ${summary.spearman_mean.toFixed(2)} trên thang 0–1.`}{" "}
-            Mạng lưới không hề biết điểm số mà vẫn xếp gần đúng BXH, tức là chỉ cần biết “thắng được ai” đã đủ hình
-            dung sức mạnh của một đội. Những chỗ lệch hiếm hoi mới là nơi có chuyện để kể: chọn một dòng ở danh sách
-            bên cạnh để xem.
+            Mạng lưới không biết điểm số, nhưng đội đứng đầu mạng lưới cũng là đội vô địch ở{" "}
+            <strong className="text-ink">
+              {data.champions_top_pagerank}/{data.full_seasons}
+            </strong>{" "}
+            mùa đủ trận
+            {championMisses.length > 0 ? `, và những mùa còn lại đội vô địch cũng chỉ xếp thứ ${worstChampionRank}` : ""}.
+            Bấm vào một mùa trên dòng thời gian để so thứ hạng mạng lưới với BXH của mùa đó.
           </>
         }
       >
+        <SeasonTimeline
+          seasons={data.season_story}
+          selectedSeason={data.selected_season}
+          onPickSeason={pickSeason}
+          audienceMode={audienceMode}
+        />
         <div className="grid grid-cols-1 xl:grid-cols-[1.4fr_1fr] gap-5 items-start">
           <PageRankComparisonChart
             availableSeasons={data.available_seasons}
@@ -177,72 +208,72 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
             championsTop={data.champions_top_pagerank}
             selectedSeason={data.selected_season}
             highlightClubId={highlightClubId}
-            onPick={pickNotable}
+            onPick={pickSeason}
             audienceMode={audienceMode}
           />
         </div>
       </StoryChapter>
 
       <StoryChapter
-        id="la-elo"
-        step={3}
-        question="Xếp hạng tốt như vậy, sao không giúp dự đoán tốt hơn?"
+        id="la-highlights"
+        step={4}
+        question="Điểm nổi bật: khắc tinh, đối thủ ngang tài và các thời kỳ"
         answer={
           <>
-            Vì mạng lưới đo lại đúng thứ mà Elo đã đo. Cả hai đều tóm tắt chuỗi thắng thua trong quá khứ, nên trước
-            mỗi trận chúng lên xuống gần như cùng nhịp. Ngay cả những cặp “khắc tinh” trong lịch sử đối đầu cũng chủ
-            yếu là khoảng cách sức mạnh giữa hai đội, điều Elo đã biết.
+            Mạng lưới giữ lại từng cặp đối đầu, nên thấy được những điều bảng điểm hay một chỉ số sức mạnh không cho thấy:
+            cặp nào một chiều suốt nhiều năm, cặp nào ngang tài ngang sức, và giải đấu chia thành những thời kỳ nào.
           </>
         }
       >
-        <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} />
         <RivalryBalancePanel
           lopsided={data.lopsided_pairs}
           balanced={data.balanced_pairs}
           h4Supported={h4Supported}
         />
-      </StoryChapter>
-
-      <StoryChapter
-        id="la-model"
-        step={4}
-        question="Vậy có nên đưa đặc trưng mạng lưới vào mô hình không?"
-        answer={
-          h10Helps === null ? (
-            <>Chưa có kết quả kiểm định để trả lời.</>
-          ) : h10Helps ? (
-            <>
-              Có: thêm đặc trưng mạng lưới làm sai số giảm và khoảng tin cậy nằm hẳn về phía tốt hơn.
-            </>
-          ) : (
-            <>
-              Không. Thêm các đặc trưng mạng lưới vào bộ đặc trưng gốc thì sai số gần như không đổi
-              {isExpert ? " (khoảng tin cậy 95% của chênh lệch log loss không nằm hẳn bên trái 0)" : ""}, nên giả
-              thuyết H10 không được ủng hộ và mô hình cuối không dùng chúng. Đây là một kết luận có ích: khâu xây dựng
-              mô hình bớt được các đặc trưng thừa và biết rõ vì sao chúng thừa.
-            </>
-          )
-        }
-      >
-        <H10EvaluationPanel
-          rows={data.link_evaluation}
-          nMatches={data.link_eval_n_matches}
+        <EraCards
+          communities={data.communities}
+          nodes={data.nodes}
+          modularity={summary.modularity}
           theme={theme}
           audienceMode={audienceMode}
         />
       </StoryChapter>
 
       <StoryChapter
-        id="la-limits"
+        id="la-results"
         step={5}
-        question="Kết luận này đứng vững đến đâu?"
+        question="Kết quả tính toán: mạng lưới có lép vế so với Elo?"
         answer={
           <>
-            Kết luận đúng trong phạm vi dữ liệu Ngoại hạng Anh và cách dựng đồ thị hiện tại. Dưới đây là những điểm cần
-            nói rõ khi trình bày, và điều nhóm rút ra được.
+            {eloGapPct !== null && eloGapPct <= 1 ? "Không lép vế. " : ""}
+            Chỉ dựa vào chuyện ai thắng ai, mạng lưới xếp hạng sát BXH qua từng mùa
+            {isExpert ? ` (Spearman trung bình ${summary.spearman_mean.toFixed(3)})` : ""}
+            {eloGapPct !== null
+              ? eloGapPct <= 0
+                ? " và dự đoán kết quả trận còn tốt hơn Elo của nhóm"
+                : ` và dự đoán kết quả trận gần ngang Elo của nhóm (sai số chỉ cao hơn ${eloGapPct.toFixed(1)}%)`
+              : ""}
+            . Hai cách tính khác nhau mà đi cùng nhịp, nên kết quả của cả hai đều đáng tin hơn.
+            {h10Helps === false
+              ? " Khi đặt cả hai vào cùng một mô hình thì phần cải thiện thêm không rõ ràng, vì chúng cùng đo sức mạnh từ kết quả các trận."
+              : ""}
           </>
         }
       >
+        <SpearmanTrendChart
+          seasons={data.season_story}
+          spearmanMean={summary.spearman_mean}
+          theme={theme}
+          audienceMode={audienceMode}
+        />
+        <EloShowdownPanel rows={data.link_evaluation} nMatches={data.link_eval_n_matches} audienceMode={audienceMode} />
+        <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} />
+        <H10EvaluationPanel
+          rows={data.link_evaluation}
+          nMatches={data.link_eval_n_matches}
+          theme={theme}
+          audienceMode={audienceMode}
+        />
         <LimitsLessonsPanel audienceMode={audienceMode} spearmanMin={summary.spearman_min} />
       </StoryChapter>
     </div>

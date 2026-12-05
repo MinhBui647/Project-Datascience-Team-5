@@ -504,6 +504,22 @@ class NotableSeasonRow(BaseModel):
     kind: str  # "champion_not_top" | "pagerank_higher" | "pagerank_lower"
 
 
+class SeasonStoryRow(BaseModel):
+    """One season of the network story: data coverage, who led the network, who won."""
+
+    season: str
+    matches: int
+    clubs: int
+    max_played: int
+    status: str  # "full" | "partial_source" | "in_progress"
+    spearman: float | None = None
+    pr_top_team: str
+    pr_top_club_id: str
+    leader_team: str
+    leader_club_id: str
+    leader_pr_rank: int
+
+
 class RivalryRow(BaseModel):
     """Head-to-head record oriented so that team_a is the side with more points."""
 
@@ -556,6 +572,7 @@ class NetworkGraphResponse(BaseModel):
     champions_top_pagerank: int = 0
     lopsided_pairs: list[RivalryRow] = []
     balanced_pairs: list[RivalryRow] = []
+    season_story: list[SeasonStoryRow] = []
 
 
 class GraphEloCorrelation(BaseModel):

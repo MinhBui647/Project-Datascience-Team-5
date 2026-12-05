@@ -50,7 +50,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                 value: "diagnostics",
                 label: isExpert ? "Chẩn đoán sâu & Bất định" : "Phân tích sâu & Độ tự tin",
               },
-              { value: "network", label: "Link Analysis – Mạng lưới đối đầu" },
+              { value: "network", label: "Phân tích mạng lưới đối đầu" },
             ]}
           />
         }

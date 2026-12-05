@@ -186,8 +186,8 @@ export function GraphEloOverlapPanel({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? "Đặc trưng đồ thị trùng thông tin với Elo đến đâu?"
-                : "Sức mạnh mạng lưới có khác gì chỉ số Elo?"}
+                ? "PageRank và Elo đi cùng nhịp đến đâu?"
+                : "Sức mạnh mạng lưới và Elo có đi cùng nhịp không?"}
             </span>
             <TermHelp term="pagerank" />
           </h3>
@@ -241,7 +241,7 @@ export function GraphEloOverlapPanel({
             <div className="text-[11px] text-ink-muted">
               {isExpert
                 ? "Hệ số tương quan Pearson với elo_diff"
-                : "Mức trùng với chênh lệch Elo (0 = không liên quan, 1 = trùng hoàn toàn)"}
+                : "Mức tương đồng với chênh lệch Elo (0 = không liên quan, 1 = giống hệt)"}
             </div>
             {data.correlations.map((c) => (
               <div key={c.feature} className="flex items-center gap-2 text-xs">

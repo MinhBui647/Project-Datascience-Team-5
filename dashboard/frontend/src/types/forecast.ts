@@ -501,6 +501,20 @@ export interface NotableSeasonRow {
   kind: "champion_not_top" | "pagerank_higher" | "pagerank_lower";
 }
 
+export interface SeasonStoryRow {
+  season: string;
+  matches: number;
+  clubs: number;
+  max_played: number;
+  status: "full" | "partial_source" | "in_progress";
+  spearman: number | null;
+  pr_top_team: string;
+  pr_top_club_id: string;
+  leader_team: string;
+  leader_club_id: string;
+  leader_pr_rank: number;
+}
+
 export interface RivalryRow {
   team_a: string;
   club_id_a: string;
@@ -565,6 +579,7 @@ export interface NetworkGraphResponse {
   champions_top_pagerank: number;
   lopsided_pairs: RivalryRow[];
   balanced_pairs: RivalryRow[];
+  season_story: SeasonStoryRow[];
 }
 
 export interface GraphEloCorrelation {

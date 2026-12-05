@@ -1,0 +1,84 @@
+"use client";
+
+import { getLabPalette } from "@/components/charts/chartTheme";
+import { ClubCrest } from "@/components/ui/ClubCrest";
+import type { AudienceMode } from "@/stores/useDashboardStore";
+import type { NetworkCommunity, NetworkNode } from "@/types/forecast";
+
+const MAX_CRESTS = 14;
+
+export function EraCards({
+  communities,
+  nodes,
+  modularity,
+  theme,
+  audienceMode,
+}: {
+  communities: NetworkCommunity[];
+  nodes: NetworkNode[];
+  modularity: number;
+  theme: "dark" | "light";
+  audienceMode: AudienceMode;
+}) {
+  const palette = getLabPalette(theme);
+  // Same colour order as the network graph's community rings
+  const colors = [palette.emerald, palette.violet, palette.amber];
+  const isExpert = audienceMode === "expert";
+  if (communities.length === 0) return null;
+
+  return (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h3 className="dash-card-title">Các “thời kỳ” trong mạng lưới</h3>
+          <p className="dash-card-subtitle">
+            {isExpert
+              ? `${communities.length} cộng đồng Louvain · modularity ${modularity.toFixed(3)}`
+              : `${communities.length} nhóm đội hay gặp nhau hơn mức bình thường`}{" "}
+            · màu trùng với viền logo trên đồ thị
+          </p>
+        </div>
+      </div>
+      <div className="dash-card-body space-y-4">
+        <div className="grid grid-cols-1 lg:grid-cols-3 gap-3">
+          {communities.map((c) => {
+            const members = nodes
+              .filter((n) => n.community === c.id)
+              .sort((a, b) => b.seasons_in_league - a.seasons_in_league);
+            const color = colors[c.id] ?? palette.neutral;
+            return (
+              <div
+                key={c.id}
+                className="rounded-xl border border-hairline bg-subtle/60 p-3 space-y-2"
+                style={{ borderTopColor: color, borderTopWidth: 3 }}
+              >
+                <div className="flex items-baseline justify-between gap-2">
+                  <div className="text-xs font-semibold text-ink">{c.label}</div>
+                  <div className="font-mono text-[11px] text-ink-muted">{c.size} CLB</div>
+                </div>
+                <div className="text-[11px] text-ink-muted">
+                  Mỗi CLB trong nhóm ở giải trung bình khoảng {c.median_seasons} mùa (trung vị)
+                </div>
+                <div className="flex flex-wrap gap-1">
+                  {members.slice(0, MAX_CRESTS).map((n) => (
+                    <span key={n.club_id} title={`${n.team} · ${n.seasons_in_league} mùa`}>
+                      <ClubCrest teamName={n.team} size="xs" />
+                    </span>
+                  ))}
+                  {members.length > MAX_CRESTS ? (
+                    <span className="text-[11px] text-ink-muted self-center">+{members.length - MAX_CRESTS}</span>
+                  ) : null}
+                </div>
+              </div>
+            );
+          })}
+        </div>
+        <p className="text-sm text-ink-secondary leading-relaxed">
+          Các nhóm không chia theo lối chơi hay khu vực mà theo <strong className="text-ink">thời gian góp mặt</strong>:
+          hai đội chỉ gặp nhau khi cùng đá Ngoại hạng Anh, nên các đội cùng thời kỳ tự nhiên dính vào nhau.
+          {modularity < 0.3 ? " Ranh giới giữa các nhóm cũng rất mờ, vì phần lớn các cặp đã từng gặp nhau." : ""}
+        </p>
+      </div>
+    </div>
+  );
+}

@@ -21,6 +21,7 @@ from ..schemas.models import (
     NotableSeasonRow,
     RivalryRow,
     SeasonPageRankRow,
+    SeasonStoryRow,
 )
 
 # Graph features compared against elo_diff (same 5 columns used in the H10 experiment)
@@ -177,6 +178,51 @@ def _notable_seasons(by_season: pd.DataFrame) -> tuple[list[NotableSeasonRow], i
     return rows, len(full), int((champions["rank_pagerank"] == 1).sum())
 
 
+def _season_story(by_season: pd.DataFrame) -> list[SeasonStoryRow]:
+    """Per-season coverage, network leader, table leader and rank agreement.
+
+    status: "full" when some club played 38 rounds, "in_progress" for the latest
+    season when it is still short of that, "partial_source" for earlier seasons
+    whose source data is missing matches (2003/04, 2004/05).
+    """
+    if by_season.empty:
+        return []
+    seasons = sorted(by_season["season"].unique())
+    latest = seasons[-1]
+    rows: list[SeasonStoryRow] = []
+    for season in seasons:
+        df = by_season[by_season["season"] == season]
+        max_played = int(df["played"].max())
+        if max_played >= FULL_SEASON_MIN_PLAYED:
+            status = "full"
+        elif season == latest:
+            status = "in_progress"
+        else:
+            status = "partial_source"
+        spearman = None
+        if len(df) >= 3:
+            rho = df["rank_points"].corr(df["rank_pagerank"], method="spearman")
+            spearman = clean_float(rho, 4)
+        pr_top = df.sort_values("rank_pagerank").iloc[0]
+        leader = df.sort_values("rank_points").iloc[0]
+        rows.append(
+            SeasonStoryRow(
+                season=str(season),
+                matches=int(df["played"].sum()) // 2,
+                clubs=int(df["team"].nunique()),
+                max_played=max_played,
+                status=status,
+                spearman=spearman,
+                pr_top_team=str(pr_top["team"]),
+                pr_top_club_id=str(pr_top["club_id"]),
+                leader_team=str(leader["team"]),
+                leader_club_id=str(leader["club_id"]),
+                leader_pr_rank=clean_int(leader["rank_pagerank"]) or 0,
+            )
+        )
+    return rows
+
+
 def _rivalry_extremes(pairs: pd.DataFrame) -> tuple[list[RivalryRow], list[RivalryRow]]:
     """Most one-sided and most balanced head-to-heads among pairs that met often."""
     if pairs.empty:
@@ -320,6 +366,7 @@ def get_network_graph(
 
     notable_seasons, full_seasons, champions_top = _notable_seasons(store.node_metrics_by_season)
     lopsided_pairs, balanced_pairs = _rivalry_extremes(store.notable_pairs)
+    season_story = _season_story(store.node_metrics_by_season)
 
     return NetworkGraphResponse(
         summary=store.network_summary,
@@ -337,6 +384,7 @@ def get_network_graph(
         champions_top_pagerank=champions_top,
         lopsided_pairs=lopsided_pairs,
         balanced_pairs=balanced_pairs,
+        season_story=season_story,
     )
 
 

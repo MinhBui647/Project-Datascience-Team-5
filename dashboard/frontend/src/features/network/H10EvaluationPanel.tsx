@@ -208,8 +208,8 @@ export function H10EvaluationPanel({
                   [{main.lo.toFixed(4)}, {main.hi.toFixed(4)}]
                 </span>{" "}
                 {mainVerdict === "unclear" ? "chứa 0" : mainVerdict === "worse" ? "nằm hẳn bên phải 0" : "nằm hẳn bên trái 0"}
-                . H10 không được ủng hộ: thông tin của đồ thị đã có sẵn trong Elo và các đặc trưng phong độ
-                (xem mức tương quan ở trên).
+                . H10 không được ủng hộ: khi mô hình đã có Elo và phong độ, đặc trưng đồ thị không cải thiện thêm rõ
+                rệt, vì cả hai cùng đo sức mạnh từ kết quả các trận (xem phần so sánh với Elo ở trên).
               </>
             ) : (
               <>
@@ -224,8 +224,8 @@ export function H10EvaluationPanel({
                   : mainVerdict === "worse"
                     ? ", thậm chí hơi kém đi"
                     : ""}
-                . Nói cách khác, mạng lưới đối đầu không cho thêm thông tin mà Elo chưa có, nên mô hình cuối không
-                dùng các đặc trưng này.
+                . Khi đã có Elo trong mô hình, mạng lưới không bổ sung thêm được bao nhiêu, vì cả hai cùng đo sức mạnh
+                của các đội từ kết quả các trận đã đá.
               </>
             )}
           </p>
