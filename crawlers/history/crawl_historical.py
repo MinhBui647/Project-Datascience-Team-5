@@ -2,10 +2,12 @@
 
 Design rules:
 - Completely independent from ``daily`` (no shared adapters, rate limiters, or dispatcher).
-- No Hugging Face upload (historical archive is already stored on HF).
+- Preserves raw formats only (no Silver/feature tables).
+- Saves locally by default; pass ``--sync`` when an explicit ``raw_data/`` upload to
+  Hugging Face is desired (disabled by default so existing HF archives are not re-uploaded
+  unless requested).
 - Static one-shot execution: writes ``history_once_completed.json`` on completion and
   skips automatic re-execution on subsequent calls unless ``--force`` is explicitly passed.
-- Preserves raw formats only (no Silver/feature tables).
 
 The 7 historical sources:
 1. ``football_data``  : 2000/01..2025/26 E0.csv -> ``raw_data/football_data_co_uk/`` [ACTIVE]
@@ -20,6 +22,7 @@ Usage:
     python -m crawlers.history --status
     python -m crawlers.history
     python -m crawlers.history --sources football_data,fpl_api --start 2020 --end 2025
+    python -m crawlers.history --sync --force
 """
 
 from __future__ import annotations
@@ -38,6 +41,7 @@ from typing import Any, Callable
 import requests
 
 from .config import (
+    DEFAULT_HF_REPO_ID,
     DEFAULT_STADIUM_COORDS,
     HEADERS,
     HISTORY_DONE_MARKER,
@@ -45,6 +49,7 @@ from .config import (
     HISTORY_RAW_DIR,
     HISTORY_REFERENCE_DIR,
     LEGACY_SOURCE_STATUS,
+    resolve_hf_token,
 )
 
 FIRST_SEASON = 2000
@@ -405,17 +410,59 @@ _SOURCE_RUNNERS: dict[str, Callable[..., dict[str, Any]]] = {
 }
 
 
+def sync_raw_to_hf(
+    raw_dir: Path = HISTORY_RAW_DIR,
+    *,
+    repo_id: str = DEFAULT_HF_REPO_ID,
+    token: str | None = None,
+    api_factory: Callable[[str], Any] | None = None,
+) -> dict[str, Any]:
+    """Upload historical ``raw_dir`` under ``raw_data/`` to Hugging Face Dataset storage."""
+    if not raw_dir.exists():
+        raise FileNotFoundError(f"historical raw directory does not exist: {raw_dir}")
+    resolved_token = resolve_hf_token(token)
+    if not resolved_token:
+        raise RuntimeError("HF_TOKEN / local token is required when --sync is enabled.")
+    if api_factory is None:
+        from huggingface_hub import HfApi
+
+        api = HfApi(token=resolved_token)
+    else:
+        api = api_factory(resolved_token)
+
+    commit_info = api.upload_folder(
+        folder_path=str(raw_dir),
+        path_in_repo="raw_data",
+        repo_id=repo_id,
+        repo_type="dataset",
+        ignore_patterns=["*/cache_matches/*", "*/matches/*", "*.log"],
+        commit_message=f"Sync raw_data (history) - {_utc_now()}",
+    )
+    _log(f"[history] Da upload raw_data -> {repo_id} ({commit_info})")
+    return {
+        "enabled": True,
+        "uploaded": True,
+        "repo_id": repo_id,
+        "path_in_repo": "raw_data",
+        "commit": str(commit_info),
+    }
+
+
 def run_history_once(
     *,
     sources: tuple[str, ...] = tuple(_SOURCE_RUNNERS),
     start: int = FIRST_SEASON,
     end: int = LAST_HISTORICAL_SEASON,
     force: bool = False,
+    sync: bool = False,
     raw_dir: Path = HISTORY_RAW_DIR,
     marker_path: Path = HISTORY_DONE_MARKER,
     http_get: Callable[..., bytes] = _http_get,
+    hf_repo_id: str = DEFAULT_HF_REPO_ID,
+    hf_token: str | None = None,
+    hf_api_factory: Callable[[str], Any] | None = None,
 ) -> dict[str, Any]:
-    """Execute static one-shot historical crawl locally across all 7 legacy sources (no HF upload)."""
+    """Execute static one-shot historical crawl across all 7 legacy sources (optional HF sync)."""
     if start > end:
         raise ValueError(f"start year ({start}) must be <= end year ({end})")
     if marker_path.exists() and not force:
@@ -426,10 +473,11 @@ def run_history_once(
         )
         return {"already_completed": True, "marker": existing}
 
+    sync_label = f"ENABLED (repo={hf_repo_id})" if sync else "SKIPPED (local only; pass --sync to upload)"
     _log("=" * 72)
     _log(
         f"[history] Static One-Shot Crawl (7 nguon) | sources={list(sources)} "
-        f"| seasons={start}..{end} | HF upload=DISABLED"
+        f"| seasons={start}..{end} | HF sync={sync_label}"
     )
     _log(f"[history] Luu local tai: {raw_dir}")
     for sid in sources:
@@ -440,13 +488,18 @@ def run_history_once(
         sid: _SOURCE_RUNNERS[sid](start, end, raw_dir=raw_dir, http_get=http_get, force=force)
         for sid in sources
     }
+    hf_sync = (
+        sync_raw_to_hf(raw_dir, repo_id=hf_repo_id, token=hf_token, api_factory=hf_api_factory)
+        if sync
+        else {"enabled": False, "uploaded": False, "reason": "not_requested"}
+    )
 
     receipt = {
         "mode": "static_history_one_shot",
         "completed_at_utc": _utc_now(),
         "start_year": start,
         "end_year": end,
-        "hf_upload": False,
+        "hf_sync": hf_sync,
         "raw_dir": str(raw_dir),
         "results": results,
     }
@@ -471,6 +524,11 @@ def main(argv: list[str] | None = None) -> int:
     ap.add_argument("--start", type=int, default=FIRST_SEASON)
     ap.add_argument("--end", type=int, default=LAST_HISTORICAL_SEASON)
     ap.add_argument("--force", action="store_true", help="bypass one-shot marker and overwrite existing files")
+    ap.add_argument(
+        "--sync",
+        action="store_true",
+        help="upload local raw_data/ to Hugging Face after crawling (disabled by default)",
+    )
     ap.add_argument("--status", action="store_true", help="show all 7 legacy source statuses and marker without crawling")
     args = ap.parse_args(argv)
 
@@ -492,7 +550,7 @@ def main(argv: list[str] | None = None) -> int:
         if bad:
             ap.error(f"unknown source(s): {bad}; expected {list(_SOURCE_RUNNERS)}")
 
-    out = run_history_once(sources=selected, start=args.start, end=args.end, force=args.force)
+    out = run_history_once(sources=selected, start=args.start, end=args.end, force=args.force, sync=args.sync)
     print(json.dumps(out, ensure_ascii=False, indent=2))
     return 0
 

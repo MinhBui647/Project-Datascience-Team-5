@@ -1,8 +1,11 @@
-"""Configuration for the standalone one-shot historical raw crawler (no HF upload)."""
+"""Configuration for the standalone historical raw crawler and optional raw_data HF sync."""
 
 from __future__ import annotations
 
-from crawlers.paths import DATA_DIR, RAW_DIR, get_paths
+import os
+from pathlib import Path
+
+from crawlers.paths import DATA_DIR, RAW_DIR, ROOT, get_paths
 
 _PATHS = get_paths()
 HISTORY_RAW_DIR = RAW_DIR
@@ -10,6 +13,9 @@ HISTORY_REFERENCE_DIR = _PATHS.reference_dir
 HISTORY_WORK_DIR = DATA_DIR / "work" / "history"
 HISTORY_DONE_MARKER = HISTORY_WORK_DIR / "history_once_completed.json"
 HISTORY_LOG_FILE = HISTORY_WORK_DIR / "history_crawl.log"
+
+DEFAULT_HF_REPO_ID = os.environ.get("HF_REPO_ID", "Toibinguz/epl-premier-league-dataset")
+TOKEN_FALLBACK = ROOT / ".local" / "access_token_hf.txt"
 
 HEADERS = {
     "User-Agent": (
@@ -61,3 +67,17 @@ DEFAULT_STADIUM_COORDS: dict[str, tuple[float, float]] = {
     "CBS Arena": (52.4481, -1.4955),
     "MKM Stadium": (53.7461, -0.3678),
 }
+
+
+def resolve_hf_token(explicit_token: str | None = None) -> str | None:
+    """Resolve Hugging Face token from explicit arg -> env vars -> local token file."""
+    if explicit_token and explicit_token.strip():
+        return explicit_token.strip()
+    env_tok = os.environ.get("HF_TOKEN") or os.environ.get("HUGGINGFACE_HUB_TOKEN")
+    if env_tok and env_tok.strip():
+        return env_tok.strip()
+    if TOKEN_FALLBACK.is_file():
+        txt = TOKEN_FALLBACK.read_text(encoding="utf-8", errors="ignore").strip()
+        if txt:
+            return txt.splitlines()[0].strip()
+    return None

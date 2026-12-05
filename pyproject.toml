@@ -5,7 +5,6 @@ build-backend = "setuptools.build_meta"
 name = "epl-crawlers"
 version = "0.1.0"
 description = "Standalone EPL raw crawlers and Hugging Face capture upload"
-readme = "README.md"
 requires-python = ">=3.10"
 dependencies = ["pandas>=2.0.0", "requests>=2.28.0", "huggingface_hub>=0.20.0", "python-dotenv>=1.0.0"]
 [project.optional-dependencies]
