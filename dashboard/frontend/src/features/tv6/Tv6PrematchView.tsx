@@ -370,11 +370,6 @@ export function Tv6PrematchView() {
       </header>
 
       <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 md:px-6">
-        <p className="max-w-3xl text-sm text-ink-secondary">
-          Mỗi bảng trả lời một câu hỏi nhà phân tích đặt ra trước trận. Mọi con số chỉ dùng các trận đã đá trước ngày thi đấu, kèm mức
-          trung bình của giải để so sánh. Trang không dùng tỷ lệ cược.
-        </p>
-
         {fixturesQ.error ? (
           <ErrorBanner
             title="Không tải được lịch thi đấu"
