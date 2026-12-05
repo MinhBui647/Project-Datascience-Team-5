@@ -9,7 +9,7 @@ import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TermHelp } from "@/components/ui/TermHelp";
 import { getClubVisual } from "@/lib/clubs";
 import type { AudienceMode } from "@/stores/useDashboardStore";
-import type { NetworkEdge, NetworkNode } from "@/types/forecast";
+import type { NetworkCommunity, NetworkEdge, NetworkNode } from "@/types/forecast";
 
 type GraphLayout = "force" | "circular" | "focus";
 
@@ -39,6 +39,11 @@ interface TargetPos {
 interface NeighborLink {
   id: string;
   meetings: number;
+  /** Record seen from the club that owns this adjacency list. */
+  wins: number;
+  losses: number;
+  draws: number;
+  pointsShare: number | null;
 }
 
 interface RectBox {
@@ -48,11 +53,24 @@ interface RectBox {
   y2: number;
 }
 
-const COMM_LABELS: Record<number, string> = {
-  0: "Đá lâu năm",
-  1: "Hay lên xuống hạng",
-  2: "Ít mùa giải",
-};
+/** Head-to-head balance thresholds on the share of points won (0–1). */
+const DOMINANT_SHARE = 0.6;
+const WEAK_SHARE = 0.4;
+
+type Balance = "dominant" | "even" | "weak";
+
+function balanceOf(share: number | null): Balance {
+  if (share === null) return "even";
+  if (share >= DOMINANT_SHARE) return "dominant";
+  if (share <= WEAK_SHARE) return "weak";
+  return "even";
+}
+
+/** Points share of `clubId` in edge `e` (edges store it from the source's point of view). */
+function shareFor(e: NetworkEdge, clubId: string): number | null {
+  if (e.points_share_source === null || e.points_share_source === undefined) return null;
+  return e.source === clubId ? e.points_share_source : 1 - e.points_share_source;
+}
 
 function easeInOutCubic(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
@@ -288,6 +306,7 @@ function computeNetworkTargets({
 export function ClubNetworkGraph({
   nodes,
   edges,
+  communities,
   minMeetings,
   onChangeMinMeetings,
   totalSeasons,
@@ -297,6 +316,7 @@ export function ClubNetworkGraph({
 }: {
   nodes: NetworkNode[];
   edges: NetworkEdge[];
+  communities: NetworkCommunity[];
   minMeetings: number;
   onChangeMinMeetings: (v: number) => void;
   totalSeasons?: number;
@@ -325,6 +345,11 @@ export function ClubNetworkGraph({
     [palette],
   );
 
+  const balanceColor = useMemo(
+    () => ({ dominant: palette.emerald, even: palette.amber, weak: palette.rose }) as const,
+    [palette],
+  );
+
   const nodeById = useMemo(
     () => new Map(nodes.map((n) => [n.club_id, n])),
     [nodes],
@@ -344,11 +369,25 @@ export function ClubNetworkGraph({
     const map = new Map<string, NeighborLink[]>();
     for (const e of activeEdges) {
       const listA = map.get(e.source) ?? [];
-      listA.push({ id: e.target, meetings: e.meetings });
+      listA.push({
+        id: e.target,
+        meetings: e.meetings,
+        wins: e.wins_source,
+        losses: e.wins_target,
+        draws: e.draws,
+        pointsShare: shareFor(e, e.source),
+      });
       map.set(e.source, listA);
 
       const listB = map.get(e.target) ?? [];
-      listB.push({ id: e.source, meetings: e.meetings });
+      listB.push({
+        id: e.source,
+        meetings: e.meetings,
+        wins: e.wins_target,
+        losses: e.wins_source,
+        draws: e.draws,
+        pointsShare: shareFor(e, e.target),
+      });
       map.set(e.target, listB);
     }
     return map;
@@ -426,7 +465,7 @@ export function ClubNetworkGraph({
       ctx.save();
       ctx.globalAlpha = Math.min(pa.alpha, pb.alpha) * (isHighlighted ? 0.68 : baseOpacity);
       ctx.strokeStyle = isHighlighted
-        ? palette.emerald
+        ? balanceColor[balanceOf(shareFor(e, focusId))]
         : theme === "dark"
           ? palette.borderStrong
           : "#94A3B8";
@@ -648,6 +687,7 @@ export function ClubNetworkGraph({
     hoveredNodeId,
     palette,
     commColors,
+    balanceColor,
     theme,
     stageSize.width,
     stageSize.height,
@@ -836,12 +876,19 @@ export function ClubNetworkGraph({
       : activeEdges.length;
 
   const infoRivalsCount = infoNode ? (adj.get(infoNode.club_id)?.length ?? 0) : 0;
-  const hoverVsSelectedMeetings = useMemo(() => {
+  // Selected club's record against the hovered club (from the selected club's point of view)
+  const hoverVsSelected = useMemo(() => {
     if (!hoveredNodeId || hoveredNodeId === effectiveSelectedId) return null;
-    return (
-      adj.get(hoveredNodeId)?.find((x) => x.id === effectiveSelectedId)?.meetings ?? 0
-    );
+    return adj.get(effectiveSelectedId)?.find((x) => x.id === hoveredNodeId) ?? false;
   }, [hoveredNodeId, effectiveSelectedId, adj]);
+
+  // Edges are coloured from the point of view of the hovered club, else the selected one
+  const focusClubId = hoveredNodeId ?? effectiveSelectedId;
+  const focusBalance = useMemo(() => {
+    const counts = { dominant: 0, even: 0, weak: 0 };
+    for (const nb of adj.get(focusClubId) ?? []) counts[balanceOf(nb.pointsShare)] += 1;
+    return counts;
+  }, [adj, focusClubId]);
 
   return (
     <div className="dash-card">
@@ -857,8 +904,8 @@ export function ClubNetworkGraph({
           </h3>
           <p className="dash-card-subtitle">
             {isExpert
-              ? `Kích thước logo theo PageRank · Tự ẩn các đội có ít hơn ${minMeetings} trận đối đầu`
-              : `Hiển thị các cặp gặp nhau từ ${minMeetings} trận trở lên · Bấm vào logo đội để xem đối thủ`}
+              ? `Kích thước logo theo PageRank toàn giai đoạn · Cạnh: cặp gặp nhau ≥ ${minMeetings} trận, tô màu theo tỷ lệ điểm đối đầu của CLB đang chọn`
+              : `Đường nối: hai đội gặp nhau từ ${minMeetings} trận trở lên · Chọn một đội để xem các đối thủ mà đội đó chiếm ưu thế hoặc gặp bất lợi`}
           </p>
         </div>
 
@@ -904,15 +951,20 @@ export function ClubNetworkGraph({
 
       <div className="dash-card-body space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
-          <div className="flex flex-wrap items-center gap-4">
-            {[0, 1, 2].map((cid) => (
-              <span key={cid} className="inline-flex items-center gap-1.5">
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5">
+            <span className="text-ink-secondary">Viền logo:</span>
+            {communities.map((c) => (
+              <span
+                key={c.id}
+                className="inline-flex items-center gap-1.5"
+                title={c.members.join(", ")}
+              >
                 <span
                   className="h-2.5 w-2.5 rounded-full shrink-0"
-                  style={{ backgroundColor: commColors[cid] }}
+                  style={{ backgroundColor: commColors[c.id] ?? palette.neutral }}
                 />
                 <span>
-                  {isExpert ? `Cụm Louvain ${cid}` : (COMM_LABELS[cid] ?? `Nhóm ${cid}`)}
+                  {isExpert ? `Cụm ${c.id} · ${c.label} · ${c.size} CLB` : c.label}
                 </span>
               </span>
             ))}
@@ -938,15 +990,37 @@ export function ClubNetworkGraph({
             <span className="font-mono text-ink-muted">
               · {isExpert ? "PR" : "Điểm đối đầu"} {infoNode.pagerank_alltime.toFixed(2)} ·{" "}
               {infoNode.seasons_in_league} mùa · {infoRivalsCount} đối thủ
-              {hoverVsSelectedMeetings !== null && selectedNode
-                ? hoverVsSelectedMeetings > 0
-                  ? ` · Gặp ${selectedNode.short_code}: ${hoverVsSelectedMeetings} trận`
-                  : ` · Chưa đạt ${minMeetings} trận với ${selectedNode.short_code}`
+              {hoverVsSelected !== null && selectedNode
+                ? hoverVsSelected
+                  ? ` · ${selectedNode.short_code} gặp đội này ${hoverVsSelected.meetings} trận: thắng ${hoverVsSelected.wins}, hòa ${hoverVsSelected.draws}, thua ${hoverVsSelected.losses}`
+                  : ` · Chưa đủ ${minMeetings} trận với ${selectedNode.short_code}`
                 : ""}
             </span>
           </div>
         ) : null}
 
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-xs text-ink-muted">
+          <span className="text-ink-secondary">
+            Đường nối của {infoNode?.short_code ?? "CLB đang chọn"}:
+          </span>
+          {(
+            [
+              ["dominant", `Chiếm ưu thế (giành ≥ ${DOMINANT_SHARE * 100}% số điểm)`],
+              ["even", "Cân bằng"],
+              ["weak", `Gặp bất lợi (≤ ${WEAK_SHARE * 100}%)`],
+            ] as const
+          ).map(([key, label]) => (
+            <span key={key} className="inline-flex items-center gap-1.5">
+              <span
+                className="h-0.5 w-4 rounded-full shrink-0"
+                style={{ backgroundColor: balanceColor[key] }}
+              />
+              <span>
+                {label} · <span className="font-mono tabular-nums">{focusBalance[key]}</span>
+              </span>
+            </span>
+          ))}
+        </div>
         <div
           ref={stageRef}
           className="relative w-full h-[460px] rounded-xl border border-hairline bg-subtle/25 overflow-hidden"
@@ -983,7 +1057,7 @@ export function ClubNetworkGraph({
               <div>
                 <div className="text-sm font-bold text-ink">{selectedNode.team}</div>
                 <div className="text-xs text-ink-muted">
-                  {COMM_LABELS[selectedNode.community]} · {selectedNode.first_season} →{" "}
+                  {selectedNode.seasons_in_league} mùa ở Ngoại hạng Anh · {selectedNode.first_season} →{" "}
                   {selectedNode.last_season}
                 </div>
               </div>

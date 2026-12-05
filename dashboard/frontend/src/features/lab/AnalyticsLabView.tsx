@@ -41,7 +41,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
   const evalQuery = useQuery({
     queryKey: ["evaluation-summary"],
     queryFn: () => forecastApi.getEvaluationSummary(),
-    enabled: labSubTab === "network",
+    enabled: labSubTab === "diagnostics",
   });
 
   const nTest = meta?.n_test_matches;
@@ -76,10 +76,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                 value: "diagnostics",
                 label: isExpert ? "Chẩn đoán sâu & Bất định" : "Phân tích sâu & Độ tự tin",
               },
-              {
-                value: "network",
-                label: isExpert ? "Giả thuyết & Mạng lưới" : "Yếu tố quyết định & Bản đồ",
-              },
+              { value: "network", label: "Phân tích mạng lưới đối đầu" },
               { value: "quality", label: "EDA & Kiểm định dữ liệu" },
             ]}
           />
@@ -112,7 +109,18 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
           </>
         ) : null}
 
-        {labSubTab === "diagnostics" ? <DeepDiagnosticsView meta={meta} /> : null}
+        {labSubTab === "diagnostics" ? (
+          <>
+            {evalQuery.data ? (
+              <HypothesisForestChart
+                hypotheses={evalQuery.data.hypotheses}
+                theme={theme}
+                audienceMode={audienceMode}
+              />
+            ) : null}
+            <DeepDiagnosticsView meta={meta} />
+          </>
+        ) : null}
 
         {labSubTab === "quality" ? (
           <>
@@ -143,24 +151,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
           </>
         ) : null}
 
-        {labSubTab === "network" ? (
-          <>
-            {evalQuery.data ? (
-              <HypothesisForestChart
-                hypotheses={evalQuery.data.hypotheses}
-                theme={theme}
-                audienceMode={audienceMode}
-              />
-            ) : null}
-            <div className="rounded-xl border border-hairline bg-subtle/70 px-4 py-2.5 text-xs text-ink-secondary leading-relaxed">
-              <strong className="text-ink">Giả thuyết H10 (Mạng lưới {totalClubs} CLB):</strong>{" "}
-              {isExpert
-                ? `Đồ thị đối đầu ${totalClubs} CLB dưới đây minh họa trực quan cho H10 — cho thấy độ trung tâm mạng lưới phản chiếu sát Elo (r = 0,65–0,94) nên được chủ động loại khỏi mô hình cuối để tránh dư thừa đặc trưng.`
-                : `Bản đồ ${totalClubs} CLB dưới đây minh họa cho Giả thuyết H10: độ trung tâm mạng lưới phản chiếu sát sức mạnh Elo (r = 0,65–0,94) nên được chủ động loại khỏi mô hình cuối để tránh trùng lặp.`}
-            </div>
-            <NetworkView meta={meta} />
-          </>
-        ) : null}
+        {labSubTab === "network" ? <NetworkView meta={meta} /> : null}
       </div>
     </div>
   );

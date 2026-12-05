@@ -9,10 +9,9 @@ import {
   getLabPalette,
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
-import { Badge } from "@/components/ui/Badge";
 import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
-import type { LinkEvalRow, SeasonPageRankRow } from "@/types/forecast";
+import type { SeasonPageRankRow } from "@/types/forecast";
 
 function averageRanks(values: number[]): number[] {
   const indexed = values.map((v, i) => ({ v, i })).sort((a, b) => a.v - b.v);
@@ -58,7 +57,8 @@ export function PageRankComparisonChart({
   selectedSeason,
   onSelectSeason,
   rows,
-  linkEvaluation,
+  spearmanMean,
+  highlightClubId = null,
   theme,
   audienceMode,
 }: {
@@ -66,7 +66,8 @@ export function PageRankComparisonChart({
   selectedSeason: string;
   onSelectSeason: (s: string) => void;
   rows: SeasonPageRankRow[];
-  linkEvaluation: LinkEvalRow[];
+  spearmanMean: number;
+  highlightClubId?: string | null;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
 }) {
@@ -85,7 +86,8 @@ export function PageRankComparisonChart({
       tooltip: {
         ...getLabTooltipStyle(theme),
         formatter: (params: unknown) => {
-          const p = params as { dataIndex?: number };
+          const p = params as { dataIndex?: number; seriesType?: string };
+          if (p.seriesType !== "scatter") return "";
           const r = rows[p.dataIndex ?? 0];
           if (!r) return "";
           return `<div style="font-weight:700">${r.team}</div>
@@ -128,19 +130,39 @@ export function PageRankComparisonChart({
             [20, 20],
           ],
           symbol: "none",
+          silent: true,
+          tooltip: { show: false },
           lineStyle: { type: "dashed", color: palette.borderStrong },
         },
         {
           type: "scatter",
           symbolSize: 11,
           itemStyle: { color: palette.violet },
-          data: rows.map((r) => [r.rank_points, r.rank_pagerank]),
+          data: rows.map((r) => {
+            const hit = r.club_id === highlightClubId;
+            return {
+              value: [r.rank_points, r.rank_pagerank],
+              symbolSize: hit ? 16 : 11,
+              itemStyle: { color: hit ? palette.amber : palette.violet },
+              label: hit
+                ? {
+                    show: true,
+                    position: "right",
+                    formatter: r.team,
+                    color: palette.textPrimary,
+                    fontSize: 11,
+                    fontWeight: 600,
+                  }
+                : undefined,
+            };
+          }),
         },
       ],
     };
-  }, [rows, theme, palette, isExpert]);
+  }, [rows, theme, palette, isExpert, highlightClubId]);
 
-  const visibleRows = showAllRows ? rows : rows.slice(0, 10);
+  const highlightIdx = rows.findIndex((r) => r.club_id === highlightClubId);
+  const visibleRows = showAllRows || highlightIdx >= 10 ? rows : rows.slice(0, 10);
 
   return (
     <div className="space-y-5">
@@ -150,15 +172,15 @@ export function PageRankComparisonChart({
             <h3 className="dash-card-title flex items-center gap-1.5">
               <span>
                 {isExpert
-                  ? `PageRank vs BXH mùa ${selectedSeason}`
-                  : `Sức mạnh mạng lưới vs Thứ hạng (${selectedSeason})`}
+                  ? `PageRank cuối mùa so với BXH ${selectedSeason}`
+                  : `Sức mạnh mạng lưới so với thứ hạng mùa ${selectedSeason}`}
               </span>
               <TermHelp term="pagerank" />
             </h3>
             <p className="dash-card-subtitle">
               {isExpert
-                ? `Mùa ${selectedSeason}: Spearman ρ = ${rhoExpertStr} (TB toàn giai đoạn ≈ 0,9367)`
-                : `Mùa ${selectedSeason}: tương quan thứ hạng Spearman = ${rhoStr} (TB 27 mùa ≈ 0,94).`}
+                ? `Mùa ${selectedSeason}: Spearman ρ = ${rhoExpertStr} · Tính trên cả mùa (TB các mùa: ${spearmanMean.toFixed(4).replace(".", ",")})`
+                : `Mùa ${selectedSeason}: độ khớp thứ hạng Spearman = ${rhoStr} (TB các mùa: ${spearmanMean.toFixed(2).replace(".", ",")})`}
             </p>
           </div>
           <select
@@ -193,7 +215,10 @@ export function PageRankComparisonChart({
               </thead>
               <tbody>
                 {visibleRows.map((r) => (
-                  <tr key={r.club_id} className="border-b border-hairline/50">
+                  <tr
+                    key={r.club_id}
+                    className={`border-b border-hairline/50 ${r.club_id === highlightClubId ? "bg-warning-bg" : ""}`}
+                  >
                     <td className="py-1.5 font-medium text-ink">{r.team}</td>
                     <td className="py-1.5 text-right font-mono text-ink">{r.pts}</td>
                     <td className="py-1.5 text-right font-mono text-ink-secondary">
@@ -212,7 +237,7 @@ export function PageRankComparisonChart({
               </tbody>
             </table>
 
-            {rows.length > 10 ? (
+            {rows.length > 10 && highlightIdx < 10 ? (
               <button
                 type="button"
                 onClick={() => setShowAllRows((v) => !v)}
@@ -233,54 +258,6 @@ export function PageRankComparisonChart({
         </div>
       </div>
 
-      {isExpert ? (
-        <div className="dash-card">
-          <div className="dash-card-header">
-            <div>
-              <h3 className="dash-card-title">Kiểm định H10 (Feature Redundancy)</h3>
-              <p className="dash-card-subtitle">
-                Đặc trưng đồ thị (gr_*) trùng thông tin với Elo (r = 0.65–0.94) khi ghép chung
-              </p>
-            </div>
-          </div>
-          <div className="dash-card-body overflow-x-auto">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-ink-muted text-[11px] border-b border-hairline">
-                  <th className="py-1.5 text-left">Cấu hình</th>
-                  <th className="py-1.5 text-right">Log Loss</th>
-                  <th className="py-1.5 text-right">Δ LL</th>
-                  <th className="py-1.5 text-right">CI 95%</th>
-                </tr>
-              </thead>
-              <tbody>
-                {linkEvaluation
-                .filter(
-                  (e) =>
-                    !e.config.toLowerCase().includes("odds") &&
-                    !e.label.toLowerCase().includes("kèo"),
-                )
-                .map((e, i) => (
-                  <tr key={i} className="border-b border-hairline/50">
-                    <td className="py-2 text-ink-secondary">{e.label}</td>
-                    <td className="py-2 text-right font-mono text-ink">
-                      {e.log_loss.toFixed(4)}
-                    </td>
-                    <td className="py-2 text-right font-mono">
-                      <Badge size="sm" tone={e.delta < 0 ? "positive" : "neutral"}>
-                        {e.delta >= 0 ? `+${e.delta.toFixed(4)}` : e.delta.toFixed(4)}
-                      </Badge>
-                    </td>
-                    <td className="py-2 text-right font-mono text-ink-muted">
-                      [{e.lo.toFixed(4)}, {e.hi.toFixed(4)}]
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      ) : null}
     </div>
   );
 }

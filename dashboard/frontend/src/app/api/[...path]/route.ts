@@ -19,6 +19,7 @@ const ALLOWED_GET_PATHS = new Set<string>([
   "v1/tactical/matchup",
   "v1/tactical/league-map",
   "v1/network/graph",
+  "v1/network/elo-overlap",
   "v1/qa/report",
   "v1/readiness/summary",
   "v1/readiness/issues",

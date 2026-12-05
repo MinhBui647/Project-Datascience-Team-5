@@ -1,14 +1,257 @@
 """Link Analysis & Club Network Graph service."""
 from __future__ import annotations
 
+import re
+
+import numpy as np
+import pandas as pd
+
+from ..core.config import LINK_DIR
 from ..core.store import DataStore, clean_float, clean_int, get_club_meta
 from ..schemas.models import (
+    ClubStrengthPoint,
+    GraphEloCorrelation,
+    GraphEloOverlapResponse,
+    GraphEloPoint,
     LinkEvalRow,
+    NetworkCommunity,
     NetworkEdge,
     NetworkGraphResponse,
     NetworkNode,
+    NotableSeasonRow,
+    RivalryRow,
     SeasonPageRankRow,
+    SeasonStoryRow,
 )
+
+# Graph features compared against elo_diff (same 5 columns used in the H10 experiment)
+GRAPH_VS_ELO_FEATURES: list[tuple[str, str]] = [
+    ("gr_pagerank_log_ratio", "PageRank (log tỷ số)"),
+    ("gr_common_opp_diff", "Đối thủ chung (chênh lệch)"),
+    ("gr_trans2_diff", "Bắc cầu 2 bước (chênh lệch)"),
+    ("gr_h2h_share", "Đối đầu trực tiếp (tỷ lệ điểm)"),
+    ("gr_h2h_gd", "Đối đầu trực tiếp (hiệu số)"),
+]
+SCATTER_MAX_POINTS = 2500
+# A season counts as complete when some club played all 38 rounds (2003/04 and 2004/05
+# are missing matches in the source data, so they are left out like in the report).
+FULL_SEASON_MIN_PLAYED = 38
+NOTABLE_GAPS_PER_SIDE = 3
+RIVALRY_MIN_MEETINGS = 20
+RIVALRY_ROWS = 5
+
+
+def read_link_eval_n_matches() -> int | None:
+    """Number of matches in the rolling-origin evaluation (from link_analysis/results/evaluation.txt)."""
+    path = LINK_DIR / "evaluation.txt"
+    if not path.exists():
+        return None
+    m = re.search(r"\(n\s*=\s*(\d+)\s*trận\)", path.read_text(encoding="utf-8"))
+    return int(m.group(1)) if m else None
+
+
+_SECTION_MODEL = {"Gradient Boosting": "hgb", "Logistic Regression": "logreg"}
+
+
+def read_link_eval_baselines() -> dict[str, float]:
+    """Reference log loss (85 features) of the main rolling-origin run per model, from evaluation.txt.
+
+    evaluation_summary.csv stores only rounded deltas, so log_loss - delta can be off by 0.0001.
+    """
+    path = LINK_DIR / "evaluation.txt"
+    if not path.exists():
+        return {}
+    out: dict[str, float] = {}
+    model: str | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("==="):
+            model = None
+            head = line.strip("= ").split("|")
+            if len(head) == 2 and head[1].strip().startswith("rolling"):
+                name = head[0].split("(")[0].strip()
+                model = _SECTION_MODEL.get(name)
+        elif model and "(tham chiếu)" in line and model not in out:
+            m = re.search(r"(\d+\.\d+)", line)
+            if m:
+                out[model] = float(m.group(1))
+    return out
+
+
+def _season_year(season: str) -> int | None:
+    try:
+        return int(str(season)[:4])
+    except ValueError:
+        return None
+
+
+def _describe_communities(store: DataStore) -> list[NetworkCommunity]:
+    """Describe Louvain communities from data instead of hard-coded labels.
+
+    On the EPL graph the split mostly follows *when* clubs were in the league
+    (clubs that coexisted play each other most), so the label states the
+    interquartile range of the seasons its members played.
+    """
+    nodes = store.node_metrics_alltime
+    if nodes.empty:
+        return []
+    by_season = store.node_metrics_by_season
+    out: list[NetworkCommunity] = []
+    for cid, grp in nodes.groupby("community"):
+        first_years = [y for y in (_season_year(s) for s in grp["first_season"]) if y is not None]
+        last_years = [y for y in (_season_year(s) for s in grp["last_season"]) if y is not None]
+        label = f"Nhóm nhỏ ({len(grp)} CLB)"
+        if len(grp) >= 5 and not by_season.empty:
+            years = [
+                y
+                for y in (
+                    _season_year(s)
+                    for s in by_season[by_season["club_id"].isin(grp["club_id"])]["season"]
+                )
+                if y is not None
+            ]
+            if years:
+                q1, q3 = np.percentile(years, [25, 75])
+                label = f"Chủ yếu mùa {int(q1)}–{int(q3)}"
+        out.append(
+            NetworkCommunity(
+                id=int(cid),
+                size=int(len(grp)),
+                label=label,
+                median_first_season=str(int(np.median(first_years))) if first_years else "",
+                median_last_season=str(int(np.median(last_years))) if last_years else "",
+                median_seasons=round(float(grp["seasons_in_league"].median()), 1),
+                members=grp.sort_values("pagerank_alltime", ascending=False)["team"].astype(str).tolist(),
+            )
+        )
+    return sorted(out, key=lambda c: c.id)
+
+
+def _pair_records(store: DataStore) -> dict[tuple[str, str], tuple[int, int, int, float | None]]:
+    """(club_a, club_b) -> (wins_a, wins_b, draws, points_share_a), stored for both orientations."""
+    pairs = store.notable_pairs
+    records: dict[tuple[str, str], tuple[int, int, int, float | None]] = {}
+    if pairs.empty:
+        return records
+    for r in pairs.itertuples():
+        a, b = str(r.club_id_a), str(r.club_id_b)
+        wa, wb, d = clean_int(r.wins_a) or 0, clean_int(r.wins_b) or 0, clean_int(r.draws) or 0
+        share_a = clean_float(r.points_share_a, 4)
+        records[(a, b)] = (wa, wb, d, share_a)
+        records[(b, a)] = (wb, wa, d, None if share_a is None else round(1 - share_a, 4))
+    return records
+
+
+def _notable_seasons(by_season: pd.DataFrame) -> tuple[list[NotableSeasonRow], int, int]:
+    """Club-seasons where PageRank and the table disagree most, plus champion agreement.
+
+    Returns (rows, number of complete seasons, champions that also topped PageRank).
+    rank_gap = rank_points - rank_pagerank, so a positive gap means PageRank ranks the
+    club higher than the table does.
+    """
+    if by_season.empty:
+        return [], 0, 0
+    max_played = by_season.groupby("season")["played"].max()
+    full = sorted(max_played[max_played >= FULL_SEASON_MIN_PLAYED].index.tolist())
+    df = by_season[by_season["season"].isin(full)].copy()
+    if df.empty:
+        return [], 0, 0
+
+    def row(r: object, kind: str) -> NotableSeasonRow:
+        return NotableSeasonRow(
+            season=str(r.season),
+            team=str(r.team),
+            club_id=str(r.club_id),
+            pts=clean_int(r.pts) or 0,
+            rank_points=clean_int(r.rank_points) or 0,
+            rank_pagerank=clean_int(r.rank_pagerank) or 0,
+            rank_gap=clean_int(r.rank_gap) or 0,
+            kind=kind,
+        )
+
+    champions = df[df["rank_points"] == 1]
+    misses = champions[champions["rank_pagerank"] != 1].sort_values("season")
+    rows = [row(r, "champion_not_top") for r in misses.itertuples()]
+    by_gap = df.sort_values(["rank_gap", "season"], ascending=[False, True])
+    rows += [row(r, "pagerank_higher") for r in by_gap.head(NOTABLE_GAPS_PER_SIDE).itertuples()]
+    by_gap = df.sort_values(["rank_gap", "season"], ascending=[True, True])
+    rows += [row(r, "pagerank_lower") for r in by_gap.head(NOTABLE_GAPS_PER_SIDE).itertuples()]
+    return rows, len(full), int((champions["rank_pagerank"] == 1).sum())
+
+
+def _season_story(by_season: pd.DataFrame) -> list[SeasonStoryRow]:
+    """Per-season coverage, network leader, table leader and rank agreement.
+
+    status: "full" when some club played 38 rounds, "in_progress" for the latest
+    season when it is still short of that, "partial_source" for earlier seasons
+    whose source data is missing matches (2003/04, 2004/05).
+    """
+    if by_season.empty:
+        return []
+    seasons = sorted(by_season["season"].unique())
+    latest = seasons[-1]
+    rows: list[SeasonStoryRow] = []
+    for season in seasons:
+        df = by_season[by_season["season"] == season]
+        max_played = int(df["played"].max())
+        if max_played >= FULL_SEASON_MIN_PLAYED:
+            status = "full"
+        elif season == latest:
+            status = "in_progress"
+        else:
+            status = "partial_source"
+        spearman = None
+        if len(df) >= 3:
+            rho = df["rank_points"].corr(df["rank_pagerank"], method="spearman")
+            spearman = clean_float(rho, 4)
+        pr_top = df.sort_values("rank_pagerank").iloc[0]
+        leader = df.sort_values("rank_points").iloc[0]
+        rows.append(
+            SeasonStoryRow(
+                season=str(season),
+                matches=int(df["played"].sum()) // 2,
+                clubs=int(df["team"].nunique()),
+                max_played=max_played,
+                status=status,
+                spearman=spearman,
+                pr_top_team=str(pr_top["team"]),
+                pr_top_club_id=str(pr_top["club_id"]),
+                leader_team=str(leader["team"]),
+                leader_club_id=str(leader["club_id"]),
+                leader_pr_rank=clean_int(leader["rank_pagerank"]) or 0,
+            )
+        )
+    return rows
+
+
+def _rivalry_extremes(pairs: pd.DataFrame) -> tuple[list[RivalryRow], list[RivalryRow]]:
+    """Most one-sided and most balanced head-to-heads among pairs that met often."""
+    if pairs.empty:
+        return [], []
+    df = pairs[pairs["meetings"] >= RIVALRY_MIN_MEETINGS].copy()
+    if df.empty:
+        return [], []
+
+    def row(r: object) -> RivalryRow:
+        share = float(r.points_share_a)
+        flip = share < 0.5
+        return RivalryRow(
+            team_a=str(r.team_b if flip else r.team_a),
+            club_id_a=str(r.club_id_b if flip else r.club_id_a),
+            team_b=str(r.team_a if flip else r.team_b),
+            club_id_b=str(r.club_id_a if flip else r.club_id_b),
+            meetings=clean_int(r.meetings) or 0,
+            wins_a=clean_int(r.wins_b if flip else r.wins_a) or 0,
+            wins_b=clean_int(r.wins_a if flip else r.wins_b) or 0,
+            draws=clean_int(r.draws) or 0,
+            points_share_a=round(1 - share if flip else share, 4),
+        )
+
+    one_sided = df.sort_values(["lopsidedness", "meetings"], ascending=[False, False])
+    balanced = df.sort_values(["lopsidedness", "meetings"], ascending=[True, False])
+    return (
+        [row(r) for r in one_sided.head(RIVALRY_ROWS).itertuples()],
+        [row(r) for r in balanced.head(RIVALRY_ROWS).itertuples()],
+    )
 
 
 def get_network_graph(
@@ -41,16 +284,24 @@ def get_network_graph(
         if not store.edges_alltime.empty
         else store.edges_alltime
     )
-    edges = [
-        NetworkEdge(
-            source=str(r.club_id_a),
-            target=str(r.club_id_b),
-            source_name=str(r.team_a),
-            target_name=str(r.team_b),
-            meetings=clean_int(r.meetings) or 0,
+    pair_records = _pair_records(store)
+    edges: list[NetworkEdge] = []
+    for r in edges_df.itertuples():
+        a, b = str(r.club_id_a), str(r.club_id_b)
+        wa, wb, d, share_a = pair_records.get((a, b), (0, 0, 0, None))
+        edges.append(
+            NetworkEdge(
+                source=a,
+                target=b,
+                source_name=str(r.team_a),
+                target_name=str(r.team_b),
+                meetings=clean_int(r.meetings) or 0,
+                wins_source=wa,
+                wins_target=wb,
+                draws=d,
+                points_share_source=share_a,
+            )
         )
-        for r in edges_df.itertuples()
-    ]
 
     if store.node_metrics_by_season.empty:
         available_seasons: list[str] = []
@@ -93,6 +344,7 @@ def get_network_graph(
             for r in s_df.itertuples()
         ]
 
+    baselines = read_link_eval_baselines()
     link_eval = [
         LinkEvalRow(
             model=str(r.model),
@@ -103,12 +355,18 @@ def get_network_graph(
             delta=clean_float(r.delta, 4) or 0.0,
             lo=clean_float(r.lo, 4) or 0.0,
             hi=clean_float(r.hi, 4) or 0.0,
+            base_log_loss=baselines.get(str(r.model))
+            or clean_float(float(r.log_loss) - float(r.delta), 4),
         )
         for r in store.link_eval_summary.itertuples()
         if "odds" not in str(r.config).lower()
         and "kèo" not in str(r.label).lower()
         and "bookmaker" not in str(r.label).lower()
     ]
+
+    notable_seasons, full_seasons, champions_top = _notable_seasons(store.node_metrics_by_season)
+    lopsided_pairs, balanced_pairs = _rivalry_extremes(store.notable_pairs)
+    season_story = _season_story(store.node_metrics_by_season)
 
     return NetworkGraphResponse(
         summary=store.network_summary,
@@ -119,4 +377,82 @@ def get_network_graph(
         edges=edges,
         season_comparison=season_comparison,
         link_evaluation=link_eval,
+        communities=_describe_communities(store),
+        link_eval_n_matches=read_link_eval_n_matches(),
+        notable_seasons=notable_seasons,
+        full_seasons=full_seasons,
+        champions_top_pagerank=champions_top,
+        lopsided_pairs=lopsided_pairs,
+        balanced_pairs=balanced_pairs,
+        season_story=season_story,
+    )
+
+
+def get_graph_elo_overlap(store: DataStore, team: str = "Arsenal") -> GraphEloOverlapResponse:
+    """How much the pre-match graph features (gr_*) overlap with Elo (supports H10).
+
+    Every value comes from master_features.csv, i.e. features computed strictly
+    from matches before kick-off; nothing here uses the match result.
+    """
+    mf = store.master_features
+    needed = {"elo_diff", "home_elo", "away_elo", "gr_pagerank_home", "gr_pagerank_away"}
+    if mf.empty or not needed.issubset(mf.columns):
+        return GraphEloOverlapResponse(
+            n_matches=0, correlations=[], scatter=[], team=team, available_teams=[], trajectory=[]
+        )
+
+    correlations: list[GraphEloCorrelation] = []
+    for col, label in GRAPH_VS_ELO_FEATURES:
+        if col not in mf.columns:
+            continue
+        pair = mf[["elo_diff", col]].apply(pd.to_numeric, errors="coerce").dropna()
+        if len(pair) < 3:
+            continue
+        r = clean_float(pair["elo_diff"].corr(pair[col]), 3)
+        if r is not None:
+            correlations.append(GraphEloCorrelation(feature=col, label=label, r=r, n=int(len(pair))))
+
+    sc = (
+        mf[["elo_diff", "gr_pagerank_log_ratio"]].apply(pd.to_numeric, errors="coerce").dropna()
+        if "gr_pagerank_log_ratio" in mf.columns
+        else pd.DataFrame(columns=["elo_diff", "gr_pagerank_log_ratio"])
+    )
+    step = max(1, int(np.ceil(len(sc) / SCATTER_MAX_POINTS)))
+    scatter = [
+        GraphEloPoint(
+            elo_diff=round(float(r.elo_diff), 1),
+            pagerank_log_ratio=round(float(r.gr_pagerank_log_ratio), 3),
+        )
+        for r in sc.iloc[::step].itertuples()
+    ]
+
+    available_teams = sorted(set(mf["home_team"].dropna().astype(str)) | set(mf["away_team"].dropna().astype(str)))
+    if team not in available_teams and available_teams:
+        team = "Arsenal" if "Arsenal" in available_teams else available_teams[0]
+
+    club = mf[(mf["home_team"] == team) | (mf["away_team"] == team)]
+    trajectory: list[ClubStrengthPoint] = []
+    for r in club.itertuples():
+        is_home = str(r.home_team) == team
+        trajectory.append(
+            ClubStrengthPoint(
+                date=str(r.date),
+                season=str(r.season),
+                opponent=str(r.away_team if is_home else r.home_team),
+                venue="H" if is_home else "A",
+                elo=clean_float(r.home_elo if is_home else r.away_elo, 1),
+                pagerank=clean_float(r.gr_pagerank_home if is_home else r.gr_pagerank_away, 3),
+            )
+        )
+
+    n_total = int(len(mf))
+    return GraphEloOverlapResponse(
+        n_matches=int(len(sc)),
+        n_total=n_total,
+        n_missing_pagerank=n_total - int(len(sc)),
+        correlations=correlations,
+        scatter=scatter,
+        team=team,
+        available_teams=available_teams,
+        trajectory=trajectory,
     )

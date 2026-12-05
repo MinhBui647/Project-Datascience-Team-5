@@ -26,6 +26,7 @@ from ..schemas.models import (
     LeagueOverviewResponse,
     LeagueTacticalMapResponse,
     MetaResponse,
+    GraphEloOverlapResponse,
     NetworkGraphResponse,
     PredictRequest,
     PredictResponse,
@@ -43,7 +44,7 @@ from ..services.league_service import (
     get_league_overview,
 )
 from ..services.live_sync_service import get_sync_status, sync_live_matches
-from ..services.network_service import get_network_graph
+from ..services.network_service import get_graph_elo_overlap, get_network_graph
 from ..services.predictor_service import predict_matchup
 from ..services.tactical_service import get_league_tactical_map, get_tactical_matchup
 
@@ -358,6 +359,14 @@ def network_graph(
     store: DataStore = Depends(get_store),
 ) -> NetworkGraphResponse:
     return get_network_graph(store, season=season, min_meetings=min_meetings)
+
+
+@router.get("/network/elo-overlap", response_model=GraphEloOverlapResponse)
+def network_elo_overlap(
+    team: str = Query("Arsenal"),
+    store: DataStore = Depends(get_store),
+) -> GraphEloOverlapResponse:
+    return get_graph_elo_overlap(store, team=team)
 
 
 @router.get("/qa/report", response_model=QaReportResponse)

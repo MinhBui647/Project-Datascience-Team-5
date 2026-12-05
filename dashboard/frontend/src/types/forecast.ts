@@ -470,6 +470,11 @@ export interface NetworkEdge {
   source_name: string;
   target_name: string;
   meetings: number;
+  /** Head-to-head record seen from `source` (notable_pairs.csv). */
+  wins_source: number;
+  wins_target: number;
+  draws: number;
+  points_share_source: number | null;
 }
 
 export interface SeasonPageRankRow {
@@ -485,6 +490,43 @@ export interface SeasonPageRankRow {
   rank_gap: number;
 }
 
+export interface NotableSeasonRow {
+  season: string;
+  team: string;
+  club_id: string;
+  pts: number;
+  rank_points: number;
+  rank_pagerank: number;
+  rank_gap: number;
+  kind: "champion_not_top" | "pagerank_higher" | "pagerank_lower";
+}
+
+export interface SeasonStoryRow {
+  season: string;
+  matches: number;
+  clubs: number;
+  max_played: number;
+  status: "full" | "partial_source" | "in_progress";
+  spearman: number | null;
+  pr_top_team: string;
+  pr_top_club_id: string;
+  leader_team: string;
+  leader_club_id: string;
+  leader_pr_rank: number;
+}
+
+export interface RivalryRow {
+  team_a: string;
+  club_id_a: string;
+  team_b: string;
+  club_id_b: string;
+  meetings: number;
+  wins_a: number;
+  wins_b: number;
+  draws: number;
+  points_share_a: number;
+}
+
 export interface LinkEvalRow {
   model: string;
   config: string;
@@ -494,6 +536,17 @@ export interface LinkEvalRow {
   delta: number;
   lo: number;
   hi: number;
+  base_log_loss: number | null;
+}
+
+export interface NetworkCommunity {
+  id: number;
+  size: number;
+  label: string;
+  median_first_season: string;
+  median_last_season: string;
+  median_seasons: number;
+  members: string[];
 }
 
 export interface NetworkGraphResponse {
@@ -519,6 +572,46 @@ export interface NetworkGraphResponse {
   edges: NetworkEdge[];
   season_comparison: SeasonPageRankRow[];
   link_evaluation: LinkEvalRow[];
+  communities: NetworkCommunity[];
+  link_eval_n_matches: number | null;
+  notable_seasons: NotableSeasonRow[];
+  full_seasons: number;
+  champions_top_pagerank: number;
+  lopsided_pairs: RivalryRow[];
+  balanced_pairs: RivalryRow[];
+  season_story: SeasonStoryRow[];
+}
+
+export interface GraphEloCorrelation {
+  feature: string;
+  label: string;
+  r: number;
+  n: number;
+}
+
+export interface GraphEloPoint {
+  elo_diff: number;
+  pagerank_log_ratio: number;
+}
+
+export interface ClubStrengthPoint {
+  date: string;
+  season: string;
+  opponent: string;
+  venue: "H" | "A";
+  elo: number | null;
+  pagerank: number | null;
+}
+
+export interface GraphEloOverlapResponse {
+  n_matches: number;
+  n_total: number;
+  n_missing_pagerank: number;
+  correlations: GraphEloCorrelation[];
+  scatter: GraphEloPoint[];
+  team: string;
+  available_teams: string[];
+  trajectory: ClubStrengthPoint[];
 }
 
 export interface QaCheckItem {

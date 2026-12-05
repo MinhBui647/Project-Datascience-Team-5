@@ -471,6 +471,11 @@ class NetworkEdge(BaseModel):
     source_name: str
     target_name: str
     meetings: int
+    # Head-to-head record from the source club's point of view (notable_pairs.csv)
+    wins_source: int = 0
+    wins_target: int = 0
+    draws: int = 0
+    points_share_source: float | None = None
 
 
 class SeasonPageRankRow(BaseModel):
@@ -486,6 +491,49 @@ class SeasonPageRankRow(BaseModel):
     rank_gap: int
 
 
+class NotableSeasonRow(BaseModel):
+    """A club-season where PageRank and the points table tell different stories."""
+
+    season: str
+    team: str
+    club_id: str
+    pts: int
+    rank_points: int
+    rank_pagerank: int
+    rank_gap: int
+    kind: str  # "champion_not_top" | "pagerank_higher" | "pagerank_lower"
+
+
+class SeasonStoryRow(BaseModel):
+    """One season of the network story: data coverage, who led the network, who won."""
+
+    season: str
+    matches: int
+    clubs: int
+    max_played: int
+    status: str  # "full" | "partial_source" | "in_progress"
+    spearman: float | None = None
+    pr_top_team: str
+    pr_top_club_id: str
+    leader_team: str
+    leader_club_id: str
+    leader_pr_rank: int
+
+
+class RivalryRow(BaseModel):
+    """Head-to-head record oriented so that team_a is the side with more points."""
+
+    team_a: str
+    club_id_a: str
+    team_b: str
+    club_id_b: str
+    meetings: int
+    wins_a: int
+    wins_b: int
+    draws: int
+    points_share_a: float
+
+
 class LinkEvalRow(BaseModel):
     model: str
     config: str
@@ -495,6 +543,17 @@ class LinkEvalRow(BaseModel):
     delta: float
     lo: float
     hi: float
+    base_log_loss: float | None = None
+
+
+class NetworkCommunity(BaseModel):
+    id: int
+    size: int
+    label: str
+    median_first_season: str
+    median_last_season: str
+    median_seasons: float
+    members: list[str]
 
 
 class NetworkGraphResponse(BaseModel):
@@ -506,6 +565,48 @@ class NetworkGraphResponse(BaseModel):
     edges: list[NetworkEdge]
     season_comparison: list[SeasonPageRankRow]
     link_evaluation: list[LinkEvalRow]
+    communities: list[NetworkCommunity] = []
+    link_eval_n_matches: int | None = None
+    notable_seasons: list[NotableSeasonRow] = []
+    full_seasons: int = 0
+    champions_top_pagerank: int = 0
+    lopsided_pairs: list[RivalryRow] = []
+    balanced_pairs: list[RivalryRow] = []
+    season_story: list[SeasonStoryRow] = []
+
+
+class GraphEloCorrelation(BaseModel):
+    feature: str
+    label: str
+    r: float
+    n: int
+
+
+class GraphEloPoint(BaseModel):
+    elo_diff: float
+    pagerank_log_ratio: float
+
+
+class ClubStrengthPoint(BaseModel):
+    date: str
+    season: str
+    opponent: str
+    venue: str
+    elo: float | None = None
+    pagerank: float | None = None
+
+
+class GraphEloOverlapResponse(BaseModel):
+    n_matches: int
+    # Rows in master_features.csv and how many of them have no pre-match PageRank
+    # (opening round of 2000/01, first match of a promoted club with no recent history)
+    n_total: int = 0
+    n_missing_pagerank: int = 0
+    correlations: list[GraphEloCorrelation]
+    scatter: list[GraphEloPoint]
+    team: str
+    available_teams: list[str]
+    trajectory: list[ClubStrengthPoint]
 
 
 class QaCheckItem(BaseModel):

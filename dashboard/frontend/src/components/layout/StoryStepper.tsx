@@ -92,7 +92,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           narration:
             "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0008).",
           tab: "lab",
-          subTab: "network",
+          subTab: "diagnostics",
         },
       ],
     },
@@ -133,7 +133,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           narration:
             "Kiểm định 9 giả thuyết cho thấy chỉ Elo (H1), phong độ 5 trận (H2) và xG (H3) giảm Log Loss có ý nghĩa thống kê; các nhóm còn lại được loại để mô hình gọn và tránh rò rỉ tương lai.",
           tab: "lab",
-          subTab: "network",
+          subTab: "diagnostics",
         },
       ],
     },
@@ -162,7 +162,7 @@ function buildStories(meta?: MetaResponse): StoryDefinition[] {
           narration:
             "Phát hiện này thúc đẩy nhóm kiểm định 9 giả thuyết đặc trưng bóng đá: giả thuyết biến động lợi thế sân nhà (H5) không đạt ý nghĩa thống kê, trong khi Elo (H1), Phong độ 5 trận (H2) và xG (H3) mới là 3 động lực giá trị nhất.",
           tab: "lab",
-          subTab: "network",
+          subTab: "diagnostics",
         },
         {
           title: `Quay lại mùa hiện tại ${latestSeason}`,

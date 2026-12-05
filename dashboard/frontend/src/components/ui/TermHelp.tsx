@@ -38,7 +38,11 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
   },
   network: {
     title: "Mạng lưới đối đầu các CLB",
-    body: "Kết nối các đội bóng dựa trên số lần chạm trán qua toàn bộ các mùa giải EPL. Chấm tròn càng lớn thể hiện đội bóng trụ hạng lâu và có thành tích đối đầu mạnh (PageRank), tương quan sát với thứ hạng BXH.",
+    body: "Mỗi CLB là một chấm, đường nối là hai đội đã gặp nhau đủ số trận đang chọn. Chấm càng lớn khi đội thắng được nhiều đối thủ mạnh qua các mùa (PageRank), nên đội trụ hạng lâu và giàu thành tích thường to nhất. Chọn một CLB để xem đội đó lấn lướt hay chịu kém từng đối thủ.",
+  },
+  pagerank: {
+    title: "Sức mạnh mạng lưới (PageRank)",
+    body: "Mỗi trận, đội thua \"bầu\" cho đội thắng; được đội mạnh bầu thì điểm cao hơn. Bản dùng để dự đoán chỉ tính từ các trận trước ngày thi đấu trong 3 năm gần nhất. Bản so với BXH ở đây tính trên cả mùa, chỉ để mô tả.",
   },
   monte_carlo: {
     title: "Mô phỏng Monte Carlo (20.000 lượt)",
@@ -47,10 +51,6 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
   ece: {
     title: "Sai lệch hiệu chuẩn trung bình (ECE)",
     body: "Expected Calibration Error đo chênh lệch trung bình có trọng số giữa xác suất mô hình dự báo và tỷ lệ thắng thực tế qua các nhóm xác suất. Giá trị ECE càng gần 0% thì xác suất dự báo càng khớp với thực tế.",
-  },
-  pagerank: {
-    title: "Điểm PageRank đối đầu (46 CLB)",
-    body: "Thước đo vị thế của mỗi CLB trong mạng lưới đối đầu 46 đội từng dự EPL: thắng hoặc giành điểm trước các đối thủ mạnh giúp điểm PageRank tăng cao hơn so với chỉ tính tổng số trận thắng.",
   },
   resilience: {
     title: "Giữ lợi thế & Ngược dòng",
