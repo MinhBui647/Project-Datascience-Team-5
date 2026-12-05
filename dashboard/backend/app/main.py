@@ -14,6 +14,7 @@ from fastapi.responses import JSONResponse
 from .core.config import get_cors_origins
 from .core.store import get_store
 from .api.routes import router as v1_router
+from .api.tv6_routes import router as tv6_router
 from .services.live_sync_service import start_background_sync_loop
 
 logger = logging.getLogger(__name__)
@@ -60,6 +61,7 @@ def create_app() -> FastAPI:
         return JSONResponse(status_code=404, content={"detail": "Không tìm thấy tệp dữ liệu."})
 
     application.include_router(v1_router, prefix="/api/v1")
+    application.include_router(tv6_router, prefix="/api/v1/tv6")
     return application
 
 

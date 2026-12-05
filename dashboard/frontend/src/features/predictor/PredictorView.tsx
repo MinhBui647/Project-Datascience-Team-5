@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
+import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
@@ -448,6 +449,16 @@ export function PredictorView({
               <Sliders size={14} />
               <span>Giả lập kịch bản</span>
             </button>
+          </div>
+
+          {/* TV6: mở trang Phòng phân tích trước trận với cặp đội đang chọn */}
+          <div className="flex justify-end">
+            <Link
+              href={`/phan-tich-truoc-tran?home=${encodeURIComponent(homeTeam)}&away=${encodeURIComponent(awayTeam)}`}
+              className="inline-flex items-center gap-1.5 rounded-lg border border-positive-border bg-positive-bg px-3 py-1.5 text-xs font-semibold text-positive-ink hover:brightness-110"
+            >
+              Phân tích sâu trước trận →
+            </Link>
           </div>
         </div>
 
