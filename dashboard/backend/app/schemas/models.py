@@ -598,6 +598,10 @@ class ClubStrengthPoint(BaseModel):
 
 class GraphEloOverlapResponse(BaseModel):
     n_matches: int
+    # Rows in master_features.csv and how many of them have no pre-match PageRank
+    # (opening round of 2000/01, first match of a promoted club with no recent history)
+    n_total: int = 0
+    n_missing_pagerank: int = 0
     correlations: list[GraphEloCorrelation]
     scatter: list[GraphEloPoint]
     team: str

@@ -605,6 +605,8 @@ export interface ClubStrengthPoint {
 
 export interface GraphEloOverlapResponse {
   n_matches: number;
+  n_total: number;
+  n_missing_pagerank: number;
   correlations: GraphEloCorrelation[];
   scatter: GraphEloPoint[];
   team: string;

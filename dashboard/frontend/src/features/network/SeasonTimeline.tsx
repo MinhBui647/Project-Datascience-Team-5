@@ -18,8 +18,9 @@ export function SeasonTimeline({
   const isExpert = audienceMode === "expert";
   const networkLabel = isExpert ? "Đứng đầu PageRank" : "Đứng đầu mạng lưới";
 
-  // Count seasons each club led the network, over completed seasons only
-  const finished = seasons.filter((s) => s.status !== "in_progress");
+  // Summaries use complete seasons only (38 rounds), the same basis as the rest of the page;
+  // seasons with missing source matches and the season in progress are shown for reference.
+  const finished = seasons.filter((s) => s.status === "full");
   const prTopCounts = new Map<string, { team: string; n: number }>();
   for (const s of finished) {
     const cur = prTopCounts.get(s.pr_top_club_id) ?? { team: s.pr_top_team, n: 0 };
@@ -80,7 +81,7 @@ export function SeasonTimeline({
 
         <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
           <div className="space-y-1.5 max-w-xs">
-            <div className="font-semibold text-ink">Số mùa đứng đầu mạng lưới</div>
+            <div className="font-semibold text-ink">Số mùa đứng đầu mạng lưới ({finished.length} mùa đủ trận)</div>
             <ul className="space-y-1">
               {leaders.slice(0, 6).map((l) => (
                 <li key={l.team} className="flex items-center gap-2">
@@ -92,7 +93,7 @@ export function SeasonTimeline({
             </ul>
           </div>
           <p className="text-ink-secondary leading-relaxed">
-            Trong {finished.length} mùa đã kết thúc (kể cả các mùa nguồn thiếu trận), đội vô địch và đội đứng đầu mạng lưới trùng nhau ở{" "}
+            Trong {finished.length} mùa đủ trận, đội vô địch và đội đứng đầu mạng lưới trùng nhau ở{" "}
             <strong className="text-ink">
               {finished.length - disagreements.length}/{finished.length}
             </strong>{" "}
@@ -103,7 +104,8 @@ export function SeasonTimeline({
                 {s.season} ({s.leader_team} vô địch, {s.pr_top_team} đứng đầu mạng lưới)
               </span>
             ))}
-            . Dòng thời gian cũng cho thấy các giai đoạn dẫn đầu: Manchester United chiếm ưu thế trong giai đoạn 2000–2013,
+            . Các mùa nguồn thiếu trận và mùa đang diễn ra vẫn được hiển thị trên dòng thời gian để tham khảo, nhưng
+            không tính vào các con số trên. Dòng thời gian cũng cho thấy các giai đoạn dẫn đầu: Manchester United chiếm ưu thế trong giai đoạn 2000–2013,
             Chelsea nổi bật vào giữa thập niên 2000, sau đó Manchester City và Liverpool luân phiên dẫn đầu từ cuối thập
             niên 2010.
           </p>

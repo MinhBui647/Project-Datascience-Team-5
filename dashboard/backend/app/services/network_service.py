@@ -445,8 +445,11 @@ def get_graph_elo_overlap(store: DataStore, team: str = "Arsenal") -> GraphEloOv
             )
         )
 
+    n_total = int(len(mf))
     return GraphEloOverlapResponse(
         n_matches=int(len(sc)),
+        n_total=n_total,
+        n_missing_pagerank=n_total - int(len(sc)),
         correlations=correlations,
         scatter=scatter,
         team=team,

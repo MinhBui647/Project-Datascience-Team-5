@@ -268,7 +268,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           audienceMode={audienceMode}
         />
         <EloShowdownPanel rows={data.link_evaluation} nMatches={data.link_eval_n_matches} audienceMode={audienceMode} />
-        <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} />
+        <GraphEloOverlapPanel theme={theme} audienceMode={audienceMode} networkMatches={summary.n_matches} />
         <H10EvaluationPanel
           rows={data.link_evaluation}
           nMatches={data.link_eval_n_matches}

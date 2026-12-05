@@ -36,9 +36,12 @@ function withGaps(
 export function GraphEloOverlapPanel({
   theme,
   audienceMode,
+  networkMatches,
 }: {
   theme: "dark" | "light";
   audienceMode: AudienceMode;
+  /** Match count of the network results (network_summary.json), to explain any gap */
+  networkMatches?: number;
 }) {
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
@@ -193,7 +196,7 @@ export function GraphEloOverlapPanel({
           </h3>
           <p className="dash-card-subtitle">
             Mọi giá trị là đặc trưng trước giờ bóng lăn, chỉ tính từ các trận đã diễn ra trước đó ·{" "}
-            {data.n_matches.toLocaleString("vi-VN")} trận
+            {data.n_matches.toLocaleString("vi-VN")} trận có đủ cả Elo và PageRank
           </p>
         </div>
         <select
@@ -210,6 +213,17 @@ export function GraphEloOverlapPanel({
         </select>
       </div>
 
+      {data.n_total > 0 ? (
+        <p className="px-5 pt-4 text-xs text-ink-muted leading-relaxed">
+          Số trận ở phần này lấy từ bảng đặc trưng của khâu Tích hợp dữ liệu (master_features.csv, gồm{" "}
+          {data.n_total.toLocaleString("vi-VN")} trận). Trong đó {data.n_missing_pagerank} trận chưa có PageRank trước
+          trận: vòng mở màn mùa 2000/01 (chưa có trận nào trước đó) và trận đầu tiên của các đội mới lên hạng chưa có dữ
+          liệu trong 3 năm gần nhất.
+          {networkMatches && networkMatches !== data.n_total
+            ? ` Bảng đặc trưng và kết quả mạng lưới ở các phần trên (${networkMatches.toLocaleString("vi-VN")} trận) được tạo ở hai thời điểm cập nhật dữ liệu khác nhau, nên tổng số trận chênh nhau ${Math.abs(data.n_total - networkMatches).toLocaleString("vi-VN")} trận của mùa đang diễn ra.`
+            : ""}
+        </p>
+      ) : null}
       <div className="dash-card-body grid grid-cols-1 xl:grid-cols-[1.35fr_1fr] gap-5">
         <div className="space-y-2">
           <div className="text-xs font-semibold text-ink">
