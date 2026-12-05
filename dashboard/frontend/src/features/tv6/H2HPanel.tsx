@@ -84,7 +84,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
             silent: true,
             symbol: "none",
             lineStyle: { color: palette.textMuted, type: "dashed", width: 1 },
-            label: { show: true, formatter: "Cân bằng xG", color: palette.textMuted, fontSize: 10, position: "end" },
+            label: { show: true, formatter: "Cân bằng xG", color: palette.textMuted, fontSize: 10, position: "insideEndTop" },
             data: [[{ coord: [0, 0] }, { coord: [max, max] }]],
           },
         },

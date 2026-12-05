@@ -12,7 +12,9 @@ const ROWS: Array<[Key, string, number]> = [
   ["red_pg", "Thẻ đỏ / trận", 2],
 ];
 
-function Delta({ v, avg }: { v: number | null; avg: number | null }) {
+function Delta({ v, avg, k }: { v: number | null; avg: number | null; k: Key }) {
+  // Thẻ đỏ quá hiếm (TB < 0,1/trận): 0 hay 1 thẻ trong 10 trận đã lệch hàng trăm %, so % dễ gây hiểu sai.
+  if (k === "red_pg") return null;
   if (v === null || avg === null || avg === 0) return null;
   const d = v / avg - 1;
   if (Math.abs(d) < 0.1) return <span className="text-[10.5px] text-ink-muted"> ≈ TB</span>;
@@ -42,7 +44,7 @@ export function DisciplinePanel({ data, theme }: { data: Tv6DisciplinePanel; the
       status={data.status}
       icon={<Gavel size={15} className="text-ink-secondary" />}
     >
-      {data.scope ? <p className="text-xs text-ink-secondary">{data.scope}. ▲/▼ là chênh lệch so với trung bình giải.</p> : null}
+      {data.scope ? <p className="text-xs text-ink-secondary">{data.scope}. ▲/▼ là chênh lệch so với trung bình giải (thẻ đỏ quá hiếm nên không so %).</p> : null}
       <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
@@ -70,7 +72,7 @@ export function DisciplinePanel({ data, theme }: { data: Tv6DisciplinePanel; the
                     t ? (
                       <td key={t.team} className="py-1.5 pr-2 text-right font-mono tabular-nums text-ink">
                         {num(t[k], d)}
-                        <Delta v={t[k]} avg={lg?.[k] ?? null} />
+                        <Delta v={t[k]} avg={lg?.[k] ?? null} k={k} />
                       </td>
                     ) : null,
                   )}

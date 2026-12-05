@@ -30,7 +30,8 @@ function Butterfly({ metrics, side, theme }: { metrics: Tv6ChanceMetric[]; side:
     const att = metrics.map((m) => index(side.att(m), m.league_avg));
     const def = metrics.map((m) => index(side.def(m), m.league_avg));
     const max = Math.max(160, ...att.map((v) => v ?? 0), ...def.map((v) => v ?? 0));
-    const bound = Math.ceil(max / 20) * 20;
+    // Chừa khoảng trống ở 2 đầu để nhãn số của thanh dài nhất không bị cắt.
+    const bound = Math.ceil((max * 1.15) / 20) * 20;
     const ref = {
       silent: true,
       symbol: "none",
