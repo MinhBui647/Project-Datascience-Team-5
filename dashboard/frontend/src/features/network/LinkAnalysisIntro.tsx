@@ -35,6 +35,8 @@ export function LinkAnalysisIntro({
   fullSeasons,
   topRivalry,
   spearmanMean,
+  dataCutoff,
+  dashboardMatches,
 }: {
   audienceMode: AudienceMode;
   nTeams: number;
@@ -45,6 +47,10 @@ export function LinkAnalysisIntro({
   fullSeasons: number;
   topRivalry: RivalryRow | null;
   spearmanMean: number;
+  /** e.g. "vòng 8 mùa 2026/27": where the network snapshot ends */
+  dataCutoff: string | null;
+  /** Match count the rest of the dashboard currently uses (meta), to flag a different snapshot */
+  dashboardMatches: number | null;
 }) {
   const isExpert = audienceMode === "expert";
 
@@ -56,9 +62,21 @@ export function LinkAnalysisIntro({
     <div className="dash-card">
       <div className="dash-card-body space-y-5">
         <div className="space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wide text-info-ink">
-            Link Analysis · Phân tích mạng lưới đối đầu
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-[11px] font-semibold uppercase tracking-wide text-info-ink">
+              Link Analysis · Phân tích mạng lưới đối đầu
+            </span>
+            <span className="rounded-md border border-hairline bg-subtle px-2 py-0.5 text-[11px] text-ink-secondary">
+              Dữ liệu mạng lưới: {nMatches.toLocaleString("vi-VN")} trận
+              {dataCutoff ? `, tính đến ${dataCutoff}` : ""}
+            </span>
           </div>
+          {dashboardMatches !== null && dashboardMatches !== nMatches ? (
+            <p className="rounded-lg border border-warning-border bg-warning-bg px-3 py-2 text-xs text-warning-ink leading-relaxed max-w-4xl">
+              Các tab khác đang dùng dữ liệu cập nhật đến {dashboardMatches.toLocaleString("vi-VN")} trận. Kết quả
+              mạng lưới được giữ theo mốc {nMatches.toLocaleString("vi-VN")} trận để thống nhất với báo cáo của nhóm.
+            </p>
+          ) : null}
           <h2 className="text-lg font-semibold text-ink leading-snug">
             {nMatches.toLocaleString("vi-VN")} trận đấu cung cấp những thông tin gì về {nTeams} CLB Ngoại hạng Anh?
           </h2>
