@@ -86,7 +86,7 @@ export function TopPageRankChart({
           if (!n) return "";
           return `<div style="font-weight:700">${n.team}</div>
             <div>${isExpert ? "PageRank toàn giai đoạn" : "Sức mạnh mạng lưới, cả giai đoạn"}: <b>${n.pagerank_alltime.toFixed(2)}</b></div>
-            <div>${isExpert ? "PageRank trung bình mỗi mùa" : "Trung bình mỗi mùa"}: <b>${n.mean_season_pagerank.toFixed(2)}</b></div>
+            <div>${isExpert ? "PageRank trung bình mỗi mùa" : "Trung bình mỗi mùa"}: <b>${n.mean_season_pagerank.toFixed(3)}</b></div>
             <div>${n.seasons_in_league} mùa · ${n.strength_matches} trận</div>`;
         },
       },
@@ -120,7 +120,8 @@ export function TopPageRankChart({
             color: palette.textSecondary,
             fontFamily: CHART_FONT_MONO,
             fontSize: 10,
-            formatter: (p: unknown) => Number((p as { value: number }).value).toFixed(2),
+            // Per-season means sit close together (several clubs ~1.20), so show 3 decimals there
+            formatter: (p: unknown) => Number((p as { value: number }).value).toFixed(mode === "per_season" ? 3 : 2),
           },
           markLine:
             mode === "per_season"
