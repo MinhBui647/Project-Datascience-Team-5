@@ -165,9 +165,9 @@ export function TrackRecordGateCard({
 
           return [
             `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(seriesName)}</div>`,
-            `<div style="font-size:11px;opacity:0.85">Khoảng xác suất: <b>${escapeHtml(bin)}</b> (n=${escapeHtml(n)})</div>`,
-            `<div style="font-size:11px;margin-top:2px">Xác suất dự báo TB: <b>${escapeHtml(meanPct)}%</b></div>`,
-            `<div style="font-size:11px">Tần suất thực tế: <b>${escapeHtml(obsPct)}%</b></div>`,
+            `<div style="font-size:12px;opacity:0.85">Khoảng xác suất: <b>${escapeHtml(bin)}</b> (n=${escapeHtml(n)})</div>`,
+            `<div style="font-size:12px;margin-top:2px">Xác suất dự báo TB: <b>${escapeHtml(meanPct)}%</b></div>`,
+            `<div style="font-size:12px">Tần suất thực tế: <b>${escapeHtml(obsPct)}%</b></div>`,
           ].join("");
         },
       },
@@ -176,15 +176,15 @@ export function TrackRecordGateCard({
         left: "center",
         textStyle: {
           color: palette.textSecondary,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
       },
       grid: {
-        top: 40,
+        top: 42,
         right: 20,
-        bottom: 42,
-        left: 48,
+        bottom: 46,
+        left: 52,
       },
       xAxis: {
         type: "value",
@@ -192,15 +192,15 @@ export function TrackRecordGateCard({
         max: 100,
         name: "Xác suất dự báo (%)",
         nameLocation: "middle",
-        nameGap: 26,
+        nameGap: 28,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_MONO,
           formatter: "{value}%",
         },
@@ -214,12 +214,12 @@ export function TrackRecordGateCard({
         name: "Tần suất thực tế (%)",
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_MONO,
           formatter: "{value}%",
         },
@@ -388,9 +388,9 @@ export function TrackRecordGateCard({
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer shrink-0"
+                className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer shrink-0"
               >
-                <span>Xem kiểm tra dữ liệu</span>
+                <span>Xem chất lượng dữ liệu</span>
                 <ArrowRight size={13} />
               </button>
             </div>
@@ -412,7 +412,7 @@ export function TrackRecordGateCard({
                       : row.value.toFixed(3)
                     : "Đang chờ đủ mẫu"}
                 </div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="text-xs text-ink-muted">
                   Mẫu: <span className="font-mono tabular-nums">{row.n}</span> trận
                   {row.note ? ` · ${row.note}` : ""}
                 </div>
@@ -451,7 +451,7 @@ export function TrackRecordGateCard({
               </p>
             </div>
 
-            <span className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-ink shrink-0">
+            <span className="inline-flex min-h-[44px] md:min-h-[30px] items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-ink shrink-0">
               <span>{showLive4a ? "Thu gọn" : "Mở đối chiếu"}</span>
               <ChevronDown
                 size={14}
@@ -472,7 +472,7 @@ export function TrackRecordGateCard({
                     </h4>
                   </div>
                   {eceH !== null || eceD !== null || eceA !== null ? (
-                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] font-mono tabular-nums">
+                    <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono tabular-nums">
                       <Badge tone="neutral" size="sm">
                         ECE H {formatMetric(eceH, 3)}
                       </Badge>
@@ -486,8 +486,8 @@ export function TrackRecordGateCard({
                   ) : null}
                 </div>
 
-                <p className="text-xs text-ink-muted">
-                  So sánh xác suất dự báo trung bình của mô hình 4a với tần suất thực tế trên 3 cửa H / D / A. Đường càng sát đường chéo <span className="font-mono">y = x</span> thì xác suất càng đáng tin cậy.
+                <p className="text-xs text-ink-muted max-w-[68ch]">
+                  So sánh xác suất dự báo trung bình của mô hình 4a với tần suất thực tế trên 3 kết quả (Chủ thắng / Hòa / Khách thắng). Đường càng sát đường chéo <span className="font-mono">y = x</span> thì xác suất càng đáng tin cậy.
                 </p>
 
                 {calibrationOption ? (
@@ -525,47 +525,47 @@ export function TrackRecordGateCard({
 
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
                   <div className="rounded-lg border border-hairline bg-surface p-3.5">
-                    <div className="text-[11px] text-ink-muted">
+                    <div className="text-xs text-ink-muted">
                       Poisson Matrix Log-Loss
                     </div>
                     <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
                       {formatMetric(poissonMatrixLogLoss, 4)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                    <div className="mt-0.5 text-xs text-ink-muted">
                       Từ ma trận tỷ số Poisson 4a
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-hairline bg-surface p-3.5">
-                    <div className="text-[11px] text-ink-muted">Logistic Log-Loss</div>
+                    <div className="text-xs text-ink-muted">Logistic Log-Loss</div>
                     <div className="mt-1 font-mono text-xl font-bold tabular-nums text-ink">
                       {formatMetric(logisticLogLoss, 4)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                    <div className="mt-0.5 text-xs text-ink-muted">
                       Từ mô hình phân loại 1X2
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-hairline bg-surface p-3.5">
-                    <div className="text-[11px] text-ink-muted">
+                    <div className="text-xs text-ink-muted">
                       Độ chính xác nhãn Hòa (Draw Precision)
                     </div>
                     <div className="mt-1 font-mono text-xl font-bold tabular-nums text-warning-ink">
                       {formatPct(drawLabelPrecision, 1)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                    <div className="mt-0.5 text-xs text-ink-muted">
                       Tỷ lệ đúng khi gắn nhãn Dễ hòa
                     </div>
                   </div>
 
                   <div className="rounded-lg border border-hairline bg-surface p-3.5">
-                    <div className="text-[11px] text-ink-muted">
+                    <div className="text-xs text-ink-muted">
                       Trúng chính xác tỷ số top-1
                     </div>
                     <div className="mt-1 font-mono text-xl font-bold tabular-nums text-positive-ink">
                       {formatPct(likeliestScoreExactHit, 1)}
                     </div>
-                    <div className="mt-0.5 text-[11px] text-ink-muted">
+                    <div className="mt-0.5 text-xs text-ink-muted">
                       Tỷ lệ khớp đúng likeliest_score
                     </div>
                   </div>
@@ -584,7 +584,7 @@ export function TrackRecordGateCard({
                         : "—"}
                     </span>
                   </div>
-                  <p className="text-[11px] text-ink-secondary leading-relaxed">
+                  <p className="text-xs text-ink-secondary leading-relaxed">
                     Chênh lệch Log-Loss giữa mô hình hệ thống và{" "}
                     <strong className="text-ink">Mốc tham chiếu bên ngoài</strong> trên tập kiểm thử mở rộng (giá trị nhỏ hơn cho thấy mô hình tiệm cận sát hơn với chuẩn tham chiếu độc lập).
                   </p>

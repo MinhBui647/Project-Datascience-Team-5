@@ -26,7 +26,7 @@ const TABS: ReadonlyArray<{
 }> = [
   { id: "predict", label: "Phân tích & Dự đoán", shortLabel: "Dự đoán", icon: Sparkles },
   { id: "overview", label: "Toàn cảnh mùa giải & CLB", shortLabel: "Giải đấu & CLB", icon: Trophy },
-  { id: "readiness", label: "Kiểm tra dữ liệu", shortLabel: "Kiểm tra", icon: ClipboardCheck },
+  { id: "readiness", label: "Chất lượng dữ liệu", shortLabel: "Chất lượng dữ liệu", icon: ClipboardCheck },
   { id: "lab", label: "Độ tin cậy Mô hình & Góc KHDL", shortLabel: "Độ tin cậy", icon: ShieldCheck },
 ];
 
@@ -125,7 +125,7 @@ export function AppHeader({
         <button
           type="button"
           onClick={() => setActiveTab("predict")}
-          className="lab-brand cursor-pointer"
+          className="lab-brand min-h-[44px] md:min-h-8 cursor-pointer"
         >
           <span className="lab-brand-mark">
             <Activity size={17} strokeWidth={2.4} />
@@ -167,14 +167,14 @@ export function AppHeader({
 
         <div className="lab-header-controls ml-auto flex items-center gap-1.5 2xl:gap-2 shrink-0">
           {showSeasonSelect ? (
-            <label className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs leading-normal">
+            <label className="lab-season-wrap inline-flex min-h-[44px] md:min-h-8 md:h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs leading-normal">
               <span className="text-ink-muted hidden md:inline leading-normal">Mùa</span>
               <span className="relative inline-flex items-center">
                 <select
                   aria-label="Chọn mùa giải"
                   value={seasons.includes(season) ? season : (seasons[0] ?? "")}
                   onChange={(e) => setSeason(e.target.value)}
-                  className="appearance-none bg-transparent pr-4 py-1 font-mono font-semibold text-ink outline-none cursor-pointer leading-normal"
+                  className="appearance-none bg-transparent pr-4 py-1 font-mono font-semibold text-ink outline-none cursor-pointer leading-normal min-h-[44px] md:min-h-0"
                 >
                   {seasons.map((s) => (
                     <option key={s} value={s} className="bg-surface text-ink">
@@ -190,7 +190,7 @@ export function AppHeader({
               </span>
             </label>
           ) : (
-            <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-[11.5px] font-mono text-ink-muted leading-none">
+            <span className="hidden md:inline-flex h-8 items-center rounded-lg border border-hairline bg-subtle px-2.5 text-xs font-mono text-ink-muted leading-none">
               {meta
                 ? `${meta.total_seasons} mùa · ${(meta.n_test_matches ?? 0).toLocaleString("vi-VN")} Test`
                 : "Đang tải..."}
@@ -208,7 +208,7 @@ export function AppHeader({
                 : "Nạp lại dữ liệu mới nhất"
             }
             aria-label="Làm mới dữ liệu"
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs font-medium leading-none text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer transition-colors"
+            className="lab-refresh-btn inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 md:h-8 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium leading-none text-ink-secondary hover:bg-subtle hover:text-ink disabled:opacity-60 cursor-pointer transition-colors"
           >
             <RefreshCw size={13} className={refreshing || isSyncing ? "animate-spin text-positive-ink" : ""} />
             <span className="hidden 2xl:inline">
@@ -222,7 +222,7 @@ export function AppHeader({
             onClick={toggleAudienceMode}
             title="Chuyển ngôn ngữ Phổ thông (dễ hiểu) hoặc Chuyên sâu KHDL (đầy đủ ký hiệu toán học)"
             aria-pressed={audienceMode === "expert"}
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 2xl:px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
+            className={`lab-audience-pill inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
               audienceMode === "expert"
                 ? "border-info-border bg-info-bg text-info-ink"
                 : "border-hairline bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -242,7 +242,7 @@ export function AppHeader({
                 ? "Đóng chế độ kể chuyện dữ liệu"
                 : "Mở chế độ kể chuyện dữ liệu"
             }
-            className={`inline-flex h-8 items-center gap-1.5 rounded-lg border px-2 2xl:px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
+            className={`lab-story-trigger inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:h-8 items-center justify-center gap-1.5 rounded-lg border px-2.5 text-xs font-medium leading-none cursor-pointer transition-colors ${
               storyOpen
                 ? "border-positive-border bg-positive-bg text-positive-ink"
                 : "border-hairline bg-surface text-ink-secondary hover:bg-subtle hover:text-ink"
@@ -257,7 +257,7 @@ export function AppHeader({
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Chuyển sang giao diện Sáng" : "Chuyển sang giao diện Tối"}
-            className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-hairline bg-surface px-2 2xl:px-2.5 text-xs font-medium leading-none text-ink hover:bg-subtle cursor-pointer"
+            className="lab-theme-toggle inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:h-8 items-center justify-center gap-1.5 rounded-lg border border-hairline bg-surface px-2.5 text-xs font-medium leading-none text-ink hover:bg-subtle cursor-pointer"
           >
             {theme === "dark" ? <Sun size={14} /> : <Moon size={14} />}
             <span className="hidden md:inline">{theme === "dark" ? "Sáng" : "Tối"}</span>
@@ -268,25 +268,27 @@ export function AppHeader({
         <div
           role="status"
           aria-live="polite"
-          className={`border-t px-4 sm:px-8 py-1.5 text-xs flex items-center justify-between gap-3 ${
+          className={`border-t text-xs ${
             refreshFeedback?.tone === "err"
               ? "border-negative-border bg-negative-bg/80 text-negative-ink"
               : refreshFeedback?.tone === "warn"
-                ? "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300"
+                ? "border-warning-border bg-warning-bg text-warning-ink"
                 : "border-positive-border bg-positive-bg/70 text-positive-ink"
           }`}
         >
-          <span>{refreshFeedback?.text ?? liveNotice}</span>
-          <button
-            type="button"
-            onClick={() => {
-              setRefreshFeedback(null);
-              onDismissLiveNotice?.();
-            }}
-            className="underline opacity-80 hover:opacity-100 cursor-pointer shrink-0"
-          >
-            Đóng
-          </button>
+          <div className="lab-shell-container py-1.5 flex items-center justify-between gap-3">
+            <span>{refreshFeedback?.text ?? liveNotice}</span>
+            <button
+              type="button"
+              onClick={() => {
+                setRefreshFeedback(null);
+                onDismissLiveNotice?.();
+              }}
+              className="inline-flex min-h-[44px] min-w-[44px] md:min-h-7 md:min-w-7 items-center justify-center px-2 underline opacity-90 hover:opacity-100 cursor-pointer shrink-0"
+            >
+              Đóng
+            </button>
+          </div>
         </div>
       ) : null}
     </header>

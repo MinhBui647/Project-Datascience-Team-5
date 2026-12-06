@@ -60,27 +60,33 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
               : `${(data.accuracy * 100).toFixed(1)}%`,
             sublabel: isExpert
               ? `Đoán đúng ${(data.accuracy * 100).toFixed(1)}% · Tốt hơn hẳn mốc tần suất ${m0 ? (m0.accuracy * 100).toFixed(1) : "—"}%`
-              : `Tốt hơn mốc đoán mò M0 (${m0 ? (m0.accuracy * 100).toFixed(1) : "—"}%) · Log Loss ${m3 ? m3.log_loss.toFixed(4) : "—"}`,
+              : `Tốt hơn mốc cơ sở (${m0 ? (m0.accuracy * 100).toFixed(1) : "—"}%) · Độ chính xác xác suất: ${m3 ? m3.log_loss.toFixed(4) : "—"}`,
             tone: "emerald",
           },
           {
             label: isExpert ? "M4 Dixon–Coles (Tỷ số)" : "Mô hình phân phối tỷ số (M4)",
             value: m4 ? m4.log_loss.toFixed(4) : "—",
-            sublabel: `Mốc tần suất cơ sở M0: ${m0 ? m0.log_loss.toFixed(4) : "—"}`,
+            sublabel: isExpert
+              ? `Mốc tần suất cơ sở M0: ${m0 ? m0.log_loss.toFixed(4) : "—"}`
+              : `Độ chính xác xác suất mốc cơ sở: ${m0 ? m0.log_loss.toFixed(4) : "—"}`,
             tone: "violet",
           },
           {
             label: isExpert
               ? "MAE bàn thắng (Nhà / Khách)"
-              : "Sai số bàn thắng TB (Nhà / Khách)",
+              : "Sai số tuyệt đối bàn thắng (Nhà / Khách)",
             value: `${data.home_goal_mae} / ${data.away_goal_mae}`,
-            sublabel: `RMSE: ${data.home_goal_rmse} (nhà) · ${data.away_goal_rmse} (khách)`,
+            sublabel: isExpert
+              ? `RMSE: ${data.home_goal_rmse} (nhà) · ${data.away_goal_rmse} (khách)`
+              : `Độ lệch bình phương bàn thắng: ${data.home_goal_rmse} (nhà) · ${data.away_goal_rmse} (khách)`,
             tone: "amber",
           },
           {
             label: isExpert ? "Macro-F1 & Tỷ số chính xác" : "Tỷ lệ đoán trúng tỷ số",
             value: `${(data.exact_score_rate * 100).toFixed(1)}%`,
-            sublabel: `Theo tỷ số khớp nhãn H/D/A: ${(data.consistent_exact_score_rate * 100).toFixed(1)}% · Macro-F1 ${(data.macro_f1 * 100).toFixed(1)}%`,
+            sublabel: isExpert
+              ? `Theo tỷ số khớp nhãn H/D/A: ${(data.consistent_exact_score_rate * 100).toFixed(1)}% · Macro-F1 ${(data.macro_f1 * 100).toFixed(1)}%`
+              : `Khớp kết quả chính: ${(data.consistent_exact_score_rate * 100).toFixed(1)}% · Điểm cân bằng 3 kết quả ${(data.macro_f1 * 100).toFixed(1)}%`,
             tone: "default",
           },
         ]}
@@ -88,7 +94,7 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
 
       <div className="dash-card px-5 py-3.5 flex items-start gap-3 border-l-2 border-l-positive-mark">
         <Info size={16} className="text-positive-ink shrink-0 mt-0.5" />
-        <div className="text-xs text-ink-secondary leading-relaxed space-y-1">
+        <div className="text-xs text-ink-secondary leading-relaxed space-y-1 max-w-[68ch]">
           <div className="font-semibold text-ink">
             {isExpert
               ? `Vì sao chọn M3 (${m3 ? m3.log_loss.toFixed(4) : "—"}) thay vì M4 (${m4 ? m4.log_loss.toFixed(4) : "—"}) trên Test?`
@@ -97,7 +103,7 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
           <p>
             {isExpert
               ? "M3 được khóa trên tập Dev bằng paired bootstrap trước khi mở Test (tránh chọn theo kết quả cuối); M4 Dixon–Coles chạy song song cho ma trận tỷ số 7×7."
-              : "M3 được chốt trên tập Dev (Log Loss 1,0118) để tránh chọn theo Test; M4 chạy song song cho ma trận tỷ số."}
+              : "M3 được chốt trên tập kiểm định nội bộ trước khi đánh giá độc lập; M4 chạy song song cho bảng xác suất tỷ số."}
           </p>
         </div>
       </div>
@@ -130,13 +136,19 @@ export function EvaluationView({ meta }: { meta?: MetaResponse }) {
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-xs uppercase tracking-wider">
                   <th className="py-2.5 px-4 text-left">Mùa</th>
                   <th className="py-2.5 px-3 text-right">Số trận</th>
-                  <th className="py-2.5 px-3 text-right">Log Loss</th>
+                  <th className="py-2.5 px-3 text-right">
+                    {isExpert ? "Log Loss" : "Độ chính xác xác suất (thấp = tốt)"}
+                  </th>
                   <th className="py-2.5 px-3 text-right">Tỷ lệ đúng</th>
-                  <th className="py-2.5 px-3 text-right">MAE Bàn nhà</th>
-                  <th className="py-2.5 px-4 text-right">MAE Bàn khách</th>
+                  <th className="py-2.5 px-3 text-right">
+                    {isExpert ? "MAE Bàn nhà" : "Sai số bàn nhà"}
+                  </th>
+                  <th className="py-2.5 px-4 text-right">
+                    {isExpert ? "MAE Bàn khách" : "Sai số bàn khách"}
+                  </th>
                 </tr>
               </thead>
               <tbody>

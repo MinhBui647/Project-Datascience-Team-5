@@ -44,21 +44,21 @@ export function EdaHighlights() {
     const tooltip = getLabTooltipStyle(theme);
     const outcomes: EChartsOption = {
       tooltip: { ...tooltip, trigger: "axis", valueFormatter: (value) => `${number(Number(value), 1)}%` },
-      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: palette.textSecondary, fontSize: 10 } },
-      grid: { top: 32, bottom: 4, left: 0, right: 0 },
+      legend: { top: 0, left: 0, itemWidth: 10, itemHeight: 10, textStyle: { color: palette.textSecondary, fontSize: 12 } },
+      grid: { top: 34, bottom: 4, left: 0, right: 0 },
       xAxis: { type: "value", min: 0, max: 100, show: false },
       yAxis: { type: "category", data: ["Mùa đủ trận"], show: false },
       series: [
-        { name: "Nhà thắng", color: palette.emerald, text: theme === "dark" ? palette.canvas : palette.textPrimary, value: home },
-        { name: "Hòa", color: palette.amber, text: theme === "dark" ? palette.canvas : palette.textPrimary, value: draw },
-        { name: "Khách thắng", color: palette.violet, text: theme === "dark" ? palette.canvas : palette.surface, value: away },
-      ].map((row) => ({ name: row.name, type: "bar" as const, stack: "outcomes", barWidth: 32, itemStyle: { color: row.color }, label: { show: true, position: "inside" as const, color: row.text, fontFamily: CHART_FONT_MONO, fontSize: 11, formatter: `${number(row.value, 1)}%` }, data: [row.value] })),
+        { name: "Nhà thắng", color: palette.emerald, text: theme === "dark" ? palette.canvas : "#0F172A", value: home },
+        { name: "Hòa", color: palette.amber, text: theme === "dark" ? palette.canvas : "#0F172A", value: draw },
+        { name: "Khách thắng", color: "#6D28D9", text: "#FFFFFF", value: away },
+      ].map((row) => ({ name: row.name, type: "bar" as const, stack: "outcomes", barWidth: 32, itemStyle: { color: row.color }, label: { show: true, position: "inside" as const, color: row.text, fontFamily: CHART_FONT_MONO, fontSize: 12, fontWeight: 600, formatter: `${number(row.value, 1)}%` }, data: [row.value] })),
     };
     const goals: EChartsOption = {
       tooltip: { ...tooltip, trigger: "axis", valueFormatter: (value) => `${number(Number(value), 2)} bàn / trận` },
-      grid: { top: 12, left: 30, right: 14, bottom: 30 },
-      xAxis: { type: "category", data: complete.map((row) => row.season), boundaryGap: false, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: palette.textMuted, fontSize: 9, fontFamily: CHART_FONT_MONO, interval: Math.max(0, Math.ceil(complete.length / 4) - 1) } },
-      yAxis: { type: "value", min: 0, splitNumber: 2, axisLabel: { color: palette.textMuted, fontSize: 9 }, splitLine: { lineStyle: { color: palette.hairline } } },
+      grid: { top: 12, left: 36, right: 14, bottom: 32 },
+      xAxis: { type: "category", data: complete.map((row) => row.season), boundaryGap: false, axisTick: { show: false }, axisLine: { show: false }, axisLabel: { color: palette.textMuted, fontSize: 12, fontFamily: CHART_FONT_MONO, interval: Math.max(0, Math.ceil(complete.length / 4) - 1) } },
+      yAxis: { type: "value", min: 0, splitNumber: 2, axisLabel: { color: palette.textMuted, fontSize: 12 }, splitLine: { lineStyle: { color: palette.hairline } } },
       series: [{ name: "Tổng bàn / trận", type: "line", showSymbol: false, lineStyle: { width: 2.5 }, itemStyle: { color: palette.violet }, areaStyle: { color: palette.violet, opacity: 0.08 }, data: complete.map((row) => ({ value: row.avg_total_goals, symbol: "circle", symbolSize: row.season === peak?.season ? 8 : 3, itemStyle: { color: row.season === peak?.season ? palette.emerald : palette.violet } })) }],
     };
     return { outcomes, goals };
@@ -73,7 +73,7 @@ export function EdaHighlights() {
     <section className="dash-card overflow-hidden" aria-labelledby="eda-highlights-title">
       <div className="dash-card-header flex-wrap gap-3">
         <div>
-          <p className="mb-1 flex items-center gap-1.5 text-[10px] font-semibold uppercase tracking-[0.16em] text-info-ink"><BookOpen size={12} aria-hidden="true" /> Tổng quan bằng chứng dữ liệu</p>
+          <p className="mb-1 flex items-center gap-1.5 text-xs font-semibold uppercase tracking-[0.14em] text-info-ink"><BookOpen size={13} aria-hidden="true" /> Tổng quan bằng chứng dữ liệu</p>
           <h2 id="eda-highlights-title" className="text-xl font-semibold tracking-tight text-ink">Điểm nhấn lịch sử Ngoại hạng Anh</h2>
           <p className="dash-card-subtitle">Lợi thế sân nhà, nhịp ghi bàn và độ phủ dữ liệu toàn lịch sử.</p>
         </div>
@@ -82,24 +82,24 @@ export function EdaHighlights() {
 
       <div className="grid grid-cols-1 md:grid-cols-2">
         <article className="min-w-0 border-b border-hairline p-5 md:border-r sm:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-positive-ink">Lợi thế sân nhà</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-positive-ink">Lợi thế sân nhà</p>
           <h3 className="mt-2 text-base font-semibold text-ink">Chủ nhà thắng nhiều hơn đội khách</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-positive-ink">{homeEdge >= 0 ? "+" : ""}{number(homeEdge, 1)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">điểm phần trăm</span></p>
           <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Trong <strong className="text-ink">{number(matches)} trận / {complete.length} mùa đủ</strong>: chủ nhà thắng {number(home, 1)}%, khách {number(away, 1)}% (chênh +{number(mean("avg_home_goals") - mean("avg_away_goals"), 2)} bàn/trận).</p>
-          <div className="mt-3"><EChartBase option={charts.outcomes} height={78} ariaLabel="Tỷ lệ chủ nhà thắng, hòa và đội khách thắng trên các mùa đủ trận" /></div>
-          {reversed.length ? <p className="mt-3 text-[11px] leading-relaxed text-ink-muted">Riêng {reversed.map((row) => `${row.season}: khách cao hơn ${number(Math.abs(row.home_adv_pct), 1)} điểm %`).join("; ")} (chưa cho biết nguyên nhân).</p> : null}
+          <div className="mt-3"><EChartBase option={charts.outcomes} height={82} ariaLabel="Tỷ lệ chủ nhà thắng, hòa và đội khách thắng trên các mùa đủ trận" /></div>
+          {reversed.length ? <p className="mt-3 text-xs leading-relaxed text-ink-muted">Riêng {reversed.map((row) => `${row.season}: khách cao hơn ${number(Math.abs(row.home_adv_pct), 1)} điểm %`).join("; ")} (chưa cho biết nguyên nhân).</p> : null}
         </article>
 
         <article className="min-w-0 border-b border-hairline p-5 sm:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-info-ink">Xu hướng bàn thắng</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-info-ink">Xu hướng bàn thắng</p>
           <h3 className="mt-2 text-base font-semibold text-ink">Mùa {peak?.season ?? ""} nhiều bàn nhất ({number(peak?.avg_total_goals ?? 0, 2)})</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-info-ink">{number(peak?.avg_total_goals ?? 0, 2)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">bàn / trận</span></p>
           <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Đỉnh <strong className="text-ink">{peak?.season}</strong> ({number(peak?.avg_total_goals ?? 0, 2)}); đáy {low?.season} ({number(low?.avg_total_goals ?? 0, 2)} bàn/trận). Chỉ tính mùa đủ 380 trận.</p>
-          <div className="mt-3"><EChartBase option={charts.goals} height={114} ariaLabel="Nhịp ghi bàn trên từng mùa Premier League đủ 380 trận" /></div>
+          <div className="mt-3"><EChartBase option={charts.goals} height={120} ariaLabel="Nhịp ghi bàn trên từng mùa Premier League đủ 380 trận" /></div>
         </article>
 
         <article className="min-w-0 border-b border-hairline p-5 md:border-r md:border-b-0 sm:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-warning-ink">Độ phủ dữ liệu</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-warning-ink">Độ phủ dữ liệu</p>
           <h3 className="mt-2 text-base font-semibold text-ink">{xg ? number(100 - xg.coverage_pct, 1) : "—"}% trận lịch sử thiếu xG</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-warning-ink">{xg ? number(100 - xg.coverage_pct, 1) : "—"}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">% trận thiếu xG gần đây</span></p>
           <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Chỉ <strong className="text-ink">{number(xg?.n_valid ?? 0)}/{number(featureData.n_matches)} trận</strong> có xG gần đây (mùa cũ chưa thu thập; ô trống ≠ 0).</p>
@@ -109,7 +109,7 @@ export function EdaHighlights() {
         </article>
 
         <article className="min-w-0 p-5 sm:p-6">
-          <p className="text-[10px] font-semibold uppercase tracking-widest text-info-ink">So sánh có cùng cơ sở</p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-info-ink">So sánh có cùng cơ sở</p>
           <h3 className="mt-2 text-base font-semibold text-ink">Độ phủ đủ {featureData.features.length} chỉ số: {number(featureData.n_matches ? 100 * featureData.common_n / featureData.n_matches : 0, 1)}%</h3>
           <p className="mt-4 font-mono text-4xl font-semibold tabular-nums tracking-tight text-ink">{number(featureData.common_n)}<span className="ml-2 font-sans text-xs font-medium tracking-normal text-ink-muted">trận đủ dữ liệu so sánh</span></p>
           <p className="mt-2 text-xs leading-relaxed text-ink-secondary">Chỉ chiếm {number(featureData.n_matches ? 100 * featureData.common_n / featureData.n_matches : 0, 1)}% số trận (thiên về mùa gần đây), nên kết quả có thể khác toàn lịch sử.</p>
@@ -120,8 +120,8 @@ export function EdaHighlights() {
       </div>
 
       <div className="flex flex-col gap-3 border-t border-hairline px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
-        <p className="max-w-3xl text-[11px] leading-relaxed text-ink-muted">Trên đây là toàn lịch sử; phần dưới lọc theo mùa chọn. Các liên hệ quan sát được chưa cho biết nguyên nhân.</p>
-        <button type="button" onClick={() => setActiveTab("overview")} className="inline-flex shrink-0 cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xem diễn biến qua mùa và từng CLB<ArrowRight size={13} aria-hidden="true" /></button>
+        <p className="max-w-[68ch] text-xs leading-relaxed text-ink-muted">Trên đây là toàn lịch sử; phần dưới lọc theo mùa chọn. Các liên hệ quan sát được chưa cho biết nguyên nhân.</p>
+        <button type="button" onClick={() => setActiveTab("overview")} className="inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xem diễn biến qua mùa và từng CLB<ArrowRight size={13} aria-hidden="true" /></button>
       </div>
     </section>
   );

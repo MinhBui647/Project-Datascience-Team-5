@@ -127,27 +127,28 @@ export function ReadinessEvidenceCharts({
               ? `[${item.ci_low_hda.toFixed(4)}, ${item.ci_high_hda.toFixed(4)}]`
               : "—";
           return `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(item.test_id)} · ${escapeHtml(item.name)}</div>
-            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">${escapeHtml(item.features || "—")}</div>` : ""}
-            <div>Thay đổi Log Loss: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatSigned(item.delta_hda))}</strong></div>
+            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:12px">${escapeHtml(item.features || "—")}</div>` : ""}
+            <div>${isExpert ? "Thay đổi Log Loss" : "Mức giảm sai số xác suất"}: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatSigned(item.delta_hda))}</strong></div>
             <div>Khoảng tin cậy 95%: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(ciStr)}</span></div>
             ${isExpert ? `<div>p hiệu chỉnh Holm: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatPValue(item.p_holm_hda))}</span></div>` : ""}
             <div>Kết quả: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome_hda))}</strong></div>
-            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_matches.toLocaleString("vi-VN"))} trận</div>`;
+            <div style="color:${palette.textMuted};margin-top:3px;font-size:12px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_matches.toLocaleString("vi-VN"))} trận</div>`;
         },
       },
-      grid: { top: 14, left: 108, right: 24, bottom: 43 },
+      grid: { top: 14, left: 118, right: 24, bottom: 46 },
       xAxis: {
         type: "value",
         min: xMin,
         max: xMax,
-        name: "Thay đổi Log Loss (âm = giảm)",
+        name: isExpert ? "Thay đổi Log Loss (âm = giảm)" : "Mức giảm sai số xác suất (âm = tốt hơn)",
         nameLocation: "middle",
-        nameGap: 30,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        nameGap: 32,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -158,8 +159,8 @@ export function ReadinessEvidenceCharts({
         axisTick: { show: false },
         axisLabel: {
           color: palette.textPrimary,
-          fontSize: 11,
-          width: 96,
+          fontSize: 12,
+          width: 108,
           overflow: "truncate",
         },
       },
@@ -289,34 +290,35 @@ export function ReadinessEvidenceCharts({
           if (!item) return "";
           const gain = item.r2_new - item.r2_base;
           return `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(item.test_id)} · ${escapeHtml(item.name)}</div>
-            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:11px">Đặc trưng: ${escapeHtml(item.features || "—")}</div>` : ""}
+            ${isExpert ? `<div style="color:${palette.textMuted};margin-bottom:4px;font-family:${CHART_FONT_MONO};font-size:12px">Đặc trưng: ${escapeHtml(item.features || "—")}</div>` : ""}
             <div>${escapeHtml(baseLegend)}: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.r2_base.toFixed(4))}</span></div>
             <div>${escapeHtml(newLegend)}: <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.r2_new.toFixed(4))}</strong> (<span style="font-family:${CHART_FONT_MONO}">${escapeHtml(formatSigned(gain))}</span>)</div>
             ${isExpert ? `<div>Δ MSE: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.delta_mse !== null ? formatSigned(item.delta_mse) : "—")}</span></div>` : ""}
             <div>${isExpert ? "Kết quả theo MSE" : "Kết quả theo sai số dự báo"}: <strong>${escapeHtml(getOutcomeLabelVi(item.outcome))}</strong></div>
-            <div style="color:${palette.textMuted};margin-top:3px;font-size:11px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_rows.toLocaleString("vi-VN"))} mẫu</div>`;
+            <div style="color:${palette.textMuted};margin-top:3px;font-size:12px">${escapeHtml(item.eval_seasons)} · ${escapeHtml(item.n_rows.toLocaleString("vi-VN"))} mẫu</div>`;
         },
       },
       legend: {
         top: 0,
         right: 12,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
         itemWidth: 10,
         itemHeight: 10,
       },
-      grid: { top: 34, left: 108, right: 24, bottom: 43 },
+      grid: { top: 36, left: 118, right: 24, bottom: 46 },
       xAxis: {
         type: "value",
         min: xMin,
         max: xMax,
-        name: "R² (cao hơn là tốt hơn)",
+        name: isExpert ? "R² (cao hơn là tốt hơn)" : "Mức giải thích kết quả (cao hơn = tốt hơn)",
         nameLocation: "middle",
-        nameGap: 30,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        nameGap: 32,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -327,8 +329,8 @@ export function ReadinessEvidenceCharts({
         axisTick: { show: false },
         axisLabel: {
           color: palette.textPrimary,
-          fontSize: 11,
-          width: 96,
+          fontSize: 12,
+          width: 108,
           overflow: "truncate",
         },
       },
@@ -440,7 +442,7 @@ export function ReadinessEvidenceCharts({
           position: "right" as const,
           color: raw >= 0.25 ? palette.rose : palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
           formatter: () =>
             isZoomed && raw > zoomCap ? `${raw.toFixed(2)} →` : raw.toFixed(3),
         },
@@ -463,22 +465,23 @@ export function ReadinessEvidenceCharts({
             <div>Trạng thái: <strong>${escapeHtml(FEATURE_STATUS_LABELS[item.status.toLowerCase()] ?? (item.status || "Chưa xác định"))}</strong></div>
             <div>PSI (đầu mùa huấn luyện → hiện tại): <strong style="font-family:${CHART_FONT_MONO}">${escapeHtml(item.psi_train_current.toFixed(4))}</strong></div>
             ${isExpert ? `<div>PSI (tập huấn luyện → tập phát triển): <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(psiDevStr)}</span></div>` : ""}
-            ${isExpert && item.condition ? `<div style="color:${palette.textMuted};margin-top:4px;font-size:11px">Điều kiện: ${escapeHtml(item.condition)}</div>` : ""}`;
+            ${isExpert && item.condition ? `<div style="color:${palette.textMuted};margin-top:4px;font-size:12px">Điều kiện: ${escapeHtml(item.condition)}</div>` : ""}`;
         },
       },
-      grid: { top: 24, left: 108, right: 61, bottom: 38 },
+      grid: { top: 24, left: 118, right: 68, bottom: 42 },
       xAxis: {
         type: "value",
         min: 0,
         ...(isZoomed ? { max: zoomCap } : {}),
         name: "PSI",
         nameLocation: "middle",
-        nameGap: 28,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        nameGap: 30,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -490,8 +493,8 @@ export function ReadinessEvidenceCharts({
         axisLabel: {
           color: palette.textPrimary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
-          width: 96,
+          fontSize: 12,
+          width: 108,
           overflow: "truncate",
         },
       },
@@ -509,7 +512,7 @@ export function ReadinessEvidenceCharts({
               formatter: "Mốc 0,25",
               color: palette.rose,
               fontFamily: CHART_FONT_MONO,
-              fontSize: 10.5,
+              fontSize: 12,
               position: "insideEndTop",
             },
             data: [{ xAxis: 0.25 }],
@@ -532,7 +535,9 @@ export function ReadinessEvidenceCharts({
           <div>
             <h3 className="dash-card-title">Dự đoán thắng, hòa, thua</h3>
             <p className="dash-card-subtitle inline-flex flex-wrap items-center gap-1">
-              So sánh Log Loss trước và sau khi thêm từng nhóm chỉ số.
+              {isExpert
+                ? "So sánh Log Loss trước và sau khi thêm từng nhóm chỉ số."
+                : "So sánh độ chính xác xác suất trước và sau khi thêm từng nhóm chỉ số."}
               <TermHelp term="log_loss" />
             </p>
           </div>
@@ -570,7 +575,9 @@ export function ReadinessEvidenceCharts({
         <div>
           <h3 className="dash-card-title">Dự báo điểm trung bình mỗi trận đến hết mùa</h3>
           <p className="dash-card-subtitle">
-            So sánh R² khi dùng điểm/trận đã có và khi thêm từng chỉ số.
+            {isExpert
+              ? "So sánh R² khi dùng điểm/trận đã có và khi thêm từng chỉ số."
+              : "So sánh mức giải thích kết quả khi chỉ dùng điểm/trận với khi thêm chỉ số khác."}
           </p>
         </div>
         {strengthOption ? (
@@ -631,6 +638,7 @@ export function StyleStabilityChart({
   showLoadings?: boolean;
 }) {
   const palette = useMemo(() => getLabPalette(theme), [theme]);
+  const amberText = theme === "dark" ? "#FBBF24" : "#92400E";
   const displayedAxes = useMemo<StyleAxisItem[]>(
     () => [...evidence.style_axes].reverse(),
     [evidence.style_axes],
@@ -657,9 +665,9 @@ export function StyleStabilityChart({
       label: {
         show: ax.stability !== null,
         position: "right" as const,
-        color: ax.usable ? palette.emerald : palette.textMuted,
+        color: ax.usable ? palette.emeraldText : palette.textMuted,
         fontFamily: CHART_FONT_MONO,
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: ax.usable ? ("bold" as const) : ("normal" as const),
         formatter: () => `${ax.stability?.toFixed(3)} · ${ax.usable ? "Dùng được" : "Tạm ẩn"}`,
       },
@@ -677,19 +685,20 @@ export function StyleStabilityChart({
             <div>Tỷ lệ biến thiên được giải thích: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml((ax.explained * 100).toFixed(1))}%</span></div>`;
         },
       },
-      grid: { top: 22, left: 61, right: 115, bottom: 38 },
+      grid: { top: 24, left: 68, right: 138, bottom: 42 },
       xAxis: {
         type: "value",
         min: 0,
         max: 1.0,
         name: "Độ ổn định (0–1)",
         nameLocation: "middle",
-        nameGap: 24,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
+        nameGap: 26,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -698,7 +707,7 @@ export function StyleStabilityChart({
         data: cats,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textPrimary, fontWeight: 600, fontSize: 11.5 },
+        axisLabel: { color: palette.textPrimary, fontWeight: 600, fontSize: 12 },
       },
       series: [
         {
@@ -711,9 +720,9 @@ export function StyleStabilityChart({
             lineStyle: { color: palette.amber, type: "dashed", width: 1.8 },
             label: {
               formatter: `Ngưỡng ${threshold.toFixed(2)}`,
-              color: palette.amber,
+              color: amberText,
               fontFamily: CHART_FONT_MONO,
-              fontSize: 10.5,
+              fontSize: 12,
               position: "insideEndTop",
             },
             data: [{ xAxis: threshold }],
@@ -721,7 +730,7 @@ export function StyleStabilityChart({
         },
       ],
     };
-  }, [displayedAxes, evidence.style_threshold, palette, theme]);
+  }, [amberText, displayedAxes, evidence.style_threshold, palette, theme]);
 
   return (
     <div className="min-w-0 space-y-2">
@@ -742,7 +751,7 @@ export function StyleStabilityChart({
       )}
       {showLoadings && evidence.style_axes.some((axis) => axis.top_loadings.length > 0) ? (
         <details className="text-xs">
-          <summary className="cursor-pointer font-medium text-ink-secondary">
+          <summary className="inline-flex min-h-[44px] md:min-h-[28px] cursor-pointer items-center font-medium text-ink-secondary">
             Biến có trọng số lớn theo trục
           </summary>
           <dl className="mt-2 divide-y divide-hairline">

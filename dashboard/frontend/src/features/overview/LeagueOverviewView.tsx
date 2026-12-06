@@ -4,7 +4,8 @@ import { useEffect, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { AlertTriangle, CalendarClock } from "lucide-react";
 import { forecastApi } from "@/lib/api";
-import { useDashboardStore } from "@/stores/useDashboardStore";
+import { formatVerdictLabel } from "@/lib/formatters";
+import { useDashboardStore, type OverviewSubTab } from "@/stores/useDashboardStore";
 import { PageHeader } from "@/components/layout/PageHeader";
 import { Badge } from "@/components/ui/Badge";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -27,16 +28,10 @@ import { ScheduleDifficultyPanel } from "@/features/system/ScheduleDifficultyPan
 import { StyleProfilePanel } from "@/features/system/StyleProfilePanel";
 import type { EdaVenue } from "@/types/eda";
 
-export type OverviewSubTab = "race_sim" | "club_strength" | "eda_history";
+export type { OverviewSubTab };
 
 function formatReadinessShort(verdict: string | null | undefined, isExpert: boolean): string {
-  if (!verdict) return isExpert ? "N/A" : "Chưa kiểm định";
-  if (isExpert) return verdict;
-  const v = verdict.toUpperCase();
-  if (v === "PASS_WITH_WARNINGS" || v.includes("WARN")) return "Dữ liệu đã kiểm tra · Có lưu ý";
-  if (v === "PASS" || v === "READY" || v === "OK") return "Dữ liệu đạt chuẩn";
-  if (v.includes("FAIL") || v.includes("BLOCK")) return "Dữ liệu chưa đạt chuẩn";
-  return verdict;
+  return formatVerdictLabel(verdict, isExpert);
 }
 
 export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
@@ -45,11 +40,12 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const season = useDashboardStore((s) => s.season);
   const selectedClub = useDashboardStore((s) => s.selectedClub);
   const setSelectedClub = useDashboardStore((s) => s.setSelectedClub);
+  const overviewTab = useDashboardStore((s) => s.overviewSub);
+  const setOverviewTab = useDashboardStore((s) => s.setOverviewSub);
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
   const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
   const [venue, setVenue] = useState<EdaVenue>("all");
-  const [overviewTab, setOverviewTab] = useState<OverviewSubTab>("race_sim");
   const [bottomView, setBottomView] = useState<"tactical" | "compare">("tactical");
 
   const isExpert = audienceMode === "expert";
@@ -138,33 +134,33 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
         badges={<Badge tone="positive">Mùa {data.season}</Badge>}
       />
 
-      <nav aria-label="Khám phá EDA trong Tab 2" className="flex flex-wrap items-center gap-x-5 gap-y-2 border-b border-hairline pb-3 text-xs">
+      <nav aria-label="Khám phá EDA trong Tab 2" className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b border-hairline pb-3 text-xs">
         <button
           type="button"
           onClick={() => setLabSubTab("quality")}
           title="Mở EDA & Kiểm định dữ liệu"
-          className="inline-flex cursor-pointer items-center rounded-md border border-positive-border bg-positive-bg px-3 py-1.5 font-semibold text-positive-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="inline-flex min-h-[44px] md:min-h-[30px] cursor-pointer items-center rounded-md border border-positive-border bg-positive-bg px-3 py-1.5 font-semibold text-positive-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           Khám phá EDA
         </button>
         <a
           href="#eda-seasons"
           onClick={() => setOverviewTab("eda_history")}
-          className="text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="inline-flex min-h-[44px] md:min-h-[28px] items-center px-1.5 text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           Xu hướng mùa giải
         </a>
         <a
           href="#eda-scores"
           onClick={() => setOverviewTab("eda_history")}
-          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="inline-flex min-h-[44px] md:min-h-[28px] items-center px-1.5 text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           Bản đồ tỷ số
         </a>
         <a
           href="#eda-club"
           onClick={() => setOverviewTab("club_strength")}
-          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="inline-flex min-h-[44px] md:min-h-[28px] items-center px-1.5 text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           Kiểm soát bóng &amp; cơ hội
         </a>
@@ -174,7 +170,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             setOverviewTab("club_strength");
             setBottomView("compare");
           }}
-          className="text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
+          className="inline-flex min-h-[44px] md:min-h-[28px] items-center px-1.5 text-ink-secondary underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4"
         >
           So sánh CLB
         </a>
@@ -227,7 +223,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
           />
         </div>
         {latestMatchDate ? (
-          <span className="inline-flex items-center gap-1.5 text-[11px] text-ink-muted tabular-nums">
+          <span className="inline-flex items-center gap-1.5 text-xs text-ink-muted tabular-nums">
             <CalendarClock size={13} className="shrink-0" />
             Dữ liệu trận đấu mới nhất: <strong className="font-mono text-ink-secondary">{latestMatchDate}</strong>
           </span>
@@ -295,9 +291,9 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
                 <button
                   type="button"
                   onClick={() => setActiveTab("readiness")}
-                  className="text-[11px] font-semibold underline-offset-4 hover:underline cursor-pointer"
+                  className="inline-flex min-h-[44px] md:min-h-[28px] items-center text-xs font-semibold underline-offset-4 hover:underline cursor-pointer"
                 >
-                  Kiểm tra Readiness →
+                  {isExpert ? "Kiểm tra Readiness →" : "Xem chất lượng dữ liệu →"}
                 </button>
               </div>
             </div>
@@ -310,6 +306,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             onRetry={() => void seasonSimQuery.refetch()}
             selectedClub={selectedClub}
             onSelectClub={setSelectedClub}
+            latestMatchDate={latestMatchDate}
           />
 
           <RankProbabilityHeatmap
@@ -325,6 +322,34 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
 
       {overviewTab === "club_strength" ? (
         <div className="space-y-5">
+          <div className="lab-sticky-subbar rounded-xl border border-hairline bg-surface/95 backdrop-blur px-4 py-2.5 shadow-sm flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-wrap items-center gap-3">
+              <label htmlFor="s14-club-select" className="text-xs font-semibold text-ink">
+                Hồ sơ CLB đang xem
+              </label>
+              <select
+                id="s14-club-select"
+                aria-label="Hồ sơ CLB đang xem"
+                value={selectedClub}
+                onChange={(e) => setSelectedClub(e.target.value)}
+                className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline-strong bg-subtle px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-positive-mark cursor-pointer"
+              >
+                {data.standings.map((row) => (
+                  <option key={row.team_name} value={row.team_name}>
+                    #{row.rank} {row.team_name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <button
+              type="button"
+              onClick={() => setOverviewTab("race_sim")}
+              className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-hairline-strong bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer"
+            >
+              ← Quay lại Bảng xếp hạng
+            </button>
+          </div>
+
           {clubIntelQuery.data?.available ? (
             <div
               role="status"
@@ -393,7 +418,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
           {explorerQuery.isLoading ? <LoadingSkeleton rows={2} /> : null}
           {explorerQuery.data ? <div aria-busy={explorerQuery.isFetching}>
             {explorerQuery.isPlaceholderData ? <p className="mb-2 text-xs text-ink-muted" role="status">Đang cập nhật hồ sơ theo CLB, mùa và sân đã chọn…</p> : null}
-            <ClubPossessionEda data={explorerQuery.data} venue={venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} />
+            <ClubPossessionEda data={explorerQuery.data} venue={venue} onVenueChange={setVenue} teams={data.standings.map(row => row.team_name)} onTeamChange={setSelectedClub} theme={theme} audienceMode={audienceMode} hideClubSelector />
           </div> : null}
 
           {meta ? (

@@ -11,6 +11,7 @@ import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { TermHelp } from "@/components/ui/TermHelp";
 import { forecastApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { computeDateLagDays, formatDateVi, formatVerdictLabel } from "@/lib/formatters";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { SeasonSimRow, SystemSeasonSimResponse } from "@/types/system";
 
@@ -21,6 +22,7 @@ export interface SeasonSimulationPanelProps {
   onRetry?: () => void;
   selectedClub?: string;
   onSelectClub?: (team: string) => void;
+  latestMatchDate?: string | null;
 }
 
 /**
@@ -67,19 +69,9 @@ function getReadinessTone(verdict: string | null | undefined) {
 }
 
 function formatReadinessLabel(verdict: string | null | undefined, isExpert: boolean): string {
-  if (!verdict) return isExpert ? "Readiness: N/A" : "Dữ liệu đang kiểm tra";
+  if (!verdict) return isExpert ? "Readiness: N/A" : "Đang kiểm tra dữ liệu";
   if (isExpert) return `Readiness: ${verdict}`;
-  const v = verdict.toUpperCase();
-  if (v === "PASS_WITH_WARNINGS" || v.includes("WARN")) {
-    return "Dữ liệu đã kiểm tra · Có lưu ý";
-  }
-  if (v === "PASS" || v === "READY" || v === "OK") {
-    return "Dữ liệu đạt chuẩn";
-  }
-  if (v.includes("FAIL") || v.includes("BLOCK")) {
-    return "Dữ liệu chưa đạt chuẩn";
-  }
-  return verdict;
+  return formatVerdictLabel(verdict, false);
 }
 
 type MobileProbMetric = "title" | "top4" | "relegation";
@@ -101,6 +93,7 @@ export function SeasonSimulationPanel({
   onRetry,
   selectedClub: propSelectedClub,
   onSelectClub: propOnSelectClub,
+  latestMatchDate,
 }: SeasonSimulationPanelProps) {
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
@@ -174,9 +167,13 @@ export function SeasonSimulationPanel({
       <div className="dash-card">
         <EmptyState
           title="Chưa có dữ liệu mô phỏng mùa giải"
-          description="Mô-đun 6 chưa ghi nhận kết quả mô phỏng Monte Carlo. Kiểm tra trạng thái dữ liệu tại tab Readiness."
+          description={
+            isExpert
+              ? "Mô-đun 6 chưa ghi nhận kết quả mô phỏng Monte Carlo. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+              : "Chưa ghi nhận kết quả mô phỏng mùa giải. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
           onReset={() => setActiveTab("readiness")}
-          resetLabel="Kiểm tra Readiness"
+          resetLabel="Xem Chất lượng dữ liệu"
         />
       </div>
     );
@@ -189,6 +186,14 @@ export function SeasonSimulationPanel({
   const activeMobileOption =
     MOBILE_PROB_OPTIONS.find((o) => o.key === mobileProbMetric) ?? MOBILE_PROB_OPTIONS[1]!;
 
+  const simDate = data.data_as_of;
+  const lagDays = simDate && latestMatchDate ? computeDateLagDays(simDate, latestMatchDate) : 0;
+  const simCutoffLabel = simDate
+    ? lagDays > 0 && latestMatchDate
+      ? `Số liệu mô phỏng tính đến ${formatDateVi(simDate)} (chậm ${lagDays} ngày so với BXH ${formatDateVi(latestMatchDate)})`
+      : `Số liệu mô phỏng tính đến ${formatDateVi(simDate)} (${data.n_sims.toLocaleString("vi-VN")} lượt)`
+    : `Mô phỏng ${data.n_sims.toLocaleString("vi-VN")} lượt`;
+
   return (
     <div className="dash-card">
       <div className="dash-card-header">
@@ -199,26 +204,29 @@ export function SeasonSimulationPanel({
               <span>Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</span>
               <TermHelp term="monte_carlo" />
             </h3>
+            <Badge tone="warning" size="sm" className="text-xs whitespace-normal text-left">
+              {simCutoffLabel}
+            </Badge>
             {data.readiness_verdict ? (
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
-                className="inline-flex items-center gap-1 cursor-pointer group"
-                title="Mở tab Readiness để xem kiểm định điều kiện"
+                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
+                title="Mở tab Chất lượng dữ liệu để xem kiểm định điều kiện"
               >
                 <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
                   {formatReadinessLabel(data.readiness_verdict, isExpert)}
-                  <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
             ) : null}
           </div>
-          <p className="dash-card-subtitle mt-0.5">
+          <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
             Xếp hạng theo điểm kỳ vọng ({data.n_sims.toLocaleString("vi-VN")} lượt mô phỏng). Bấm chọn CLB để đồng bộ phân tích.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
             <span className="inline-block h-2 w-5 rounded-full bg-info-mark/40 border border-info-mark/60" />
             Khoảng P10–P90
@@ -231,7 +239,7 @@ export function SeasonSimulationPanel({
       </div>
 
       {/* Bộ chuyển nhanh cột xác suất trên màn hình nhỏ (< 640px) */}
-      <div className="flex sm:hidden items-center justify-between gap-2 border-b border-hairline bg-subtle/40 px-3 py-2 text-[11px]">
+      <div className="flex sm:hidden items-center justify-between gap-2 border-b border-hairline bg-subtle/40 px-3 py-2 text-xs">
         <span className="font-medium text-ink-muted">Cột xác suất:</span>
         <div className="inline-flex rounded-lg border border-hairline bg-surface p-0.5" role="group" aria-label="Chọn loại xác suất hiển thị">
           {MOBILE_PROB_OPTIONS.map((opt) => {
@@ -243,7 +251,7 @@ export function SeasonSimulationPanel({
                 aria-pressed={active}
                 onClick={() => setMobileProbMetric(opt.key)}
                 className={cn(
-                  "rounded-md px-2.5 py-1 text-[11px] font-medium transition-colors cursor-pointer",
+                  "min-h-[44px] min-w-[44px] rounded-md px-2.5 py-1 text-xs font-medium transition-colors cursor-pointer",
                   active
                     ? "bg-positive-bg text-positive-ink font-semibold"
                     : "text-ink-secondary hover:text-ink",
@@ -259,7 +267,7 @@ export function SeasonSimulationPanel({
       <div className="overflow-x-auto">
         <table className="w-full text-xs border-collapse">
           <thead>
-            <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+            <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-xs uppercase tracking-wider">
               <th className="py-2.5 pl-3 pr-1.5 sm:pl-4 sm:pr-2 text-left w-10 sm:w-16">
                 <span className="sm:hidden">#</span>
                 <span className="hidden sm:inline">Hạng DK</span>
@@ -303,9 +311,18 @@ export function SeasonSimulationPanel({
               return (
                 <tr
                   key={row.team}
+                  tabIndex={0}
+                  aria-selected={isSelected}
+                  aria-label={`Hạng dự kiến #${simRank} ${row.team}: ${row.exp_points.toFixed(1)} điểm kỳ vọng`}
                   onClick={() => onSelectClub(row.team)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      onSelectClub(row.team);
+                    }
+                  }}
                   className={cn(
-                    "cursor-pointer transition-colors",
+                    "cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-positive-mark",
                     isSelected
                       ? "bg-positive-bg/45 hover:bg-positive-bg/60"
                       : "hover:bg-subtle/60",
@@ -324,11 +341,11 @@ export function SeasonSimulationPanel({
                               : "bg-transparent",
                         )}
                       />
-                      <span className="font-mono font-semibold text-ink">
+                      <span className="font-mono tabular-nums font-semibold text-ink">
                         #{simRank}
                       </span>
                       {isExpert ? (
-                        <span className="hidden sm:inline font-mono text-[10px] text-ink-muted">
+                        <span className="hidden sm:inline font-mono text-xs text-ink-muted">
                           ({row.exp_rank.toFixed(1)})
                         </span>
                       ) : null}
@@ -353,7 +370,7 @@ export function SeasonSimulationPanel({
                         >
                           {row.team}
                         </div>
-                        <div className="text-[10.5px] text-ink-muted font-mono truncate">
+                        <div className="text-xs text-ink-muted font-mono truncate">
                           {row.played} tr · {row.points}đ
                           {isExpert ? (
                             <span className="hidden sm:inline">
@@ -363,7 +380,7 @@ export function SeasonSimulationPanel({
                           ) : null}
                         </div>
                         {isExpert ? (
-                          <div className="hidden sm:block text-[10px] text-ink-muted font-mono">
+                          <div className="hidden sm:block text-xs text-ink-muted font-mono">
                             Hạng khả dĩ nhất: #{row.most_likely_rank} ({formatSimPct(row.p_most_likely_rank, row.played)})
                           </div>
                         ) : null}
@@ -373,7 +390,7 @@ export function SeasonSimulationPanel({
 
                   {/* Mobile Điểm DK + thanh micro-bar 4px P10–P90 */}
                   <td className="py-2.5 px-1.5 text-right align-middle sm:hidden">
-                    <div className="font-mono font-semibold text-ink text-[11.5px]">
+                    <div className="font-mono tabular-nums font-semibold text-ink text-xs">
                       {row.exp_points.toFixed(1)} đ
                     </div>
                     <div
@@ -392,7 +409,7 @@ export function SeasonSimulationPanel({
                         style={{ left: `${expPct}%` }}
                       />
                     </div>
-                    <div className="mt-0.5 font-mono text-[9.5px] text-ink-muted">
+                    <div className="mt-0.5 font-mono tabular-nums text-xs text-ink-muted">
                       {Math.round(row.points_p10)}–{Math.round(row.points_p90)}
                     </div>
                   </td>
@@ -421,10 +438,10 @@ export function SeasonSimulationPanel({
                         />
                       </div>
                       <div className="w-[74px] text-right shrink-0">
-                        <div className="font-mono font-semibold text-ink text-[11.5px]">
+                        <div className="font-mono tabular-nums font-semibold text-ink text-xs">
                           {row.exp_points.toFixed(1)} đ
                         </div>
-                        <div className="font-mono text-[10px] text-ink-muted">
+                        <div className="font-mono tabular-nums text-xs text-ink-muted">
                           {Math.round(row.points_p10)}–{Math.round(row.points_p90)}
                         </div>
                       </div>
@@ -434,7 +451,7 @@ export function SeasonSimulationPanel({
                   {/* Mobile 1 cột xác suất theo nút chuyển nhanh */}
                   <td
                     className={cn(
-                      "py-2.5 pl-1.5 pr-3 text-right align-middle font-mono whitespace-nowrap sm:hidden",
+                      "py-2.5 pl-1.5 pr-3 text-right align-middle font-mono tabular-nums whitespace-nowrap sm:hidden",
                       getProbCellStyle(mobileProbVal, mobileProbMetric),
                     )}
                   >
@@ -444,7 +461,7 @@ export function SeasonSimulationPanel({
                   {/* Desktop 3 cột xác suất */}
                   <td
                     className={cn(
-                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono tabular-nums whitespace-nowrap",
                       getProbCellStyle(row.p_title, "title"),
                     )}
                   >
@@ -453,7 +470,7 @@ export function SeasonSimulationPanel({
 
                   <td
                     className={cn(
-                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono whitespace-nowrap",
+                      "hidden sm:table-cell py-2.5 px-2.5 text-right align-middle font-mono tabular-nums whitespace-nowrap",
                       getProbCellStyle(row.p_top4, "top4"),
                     )}
                   >
@@ -462,7 +479,7 @@ export function SeasonSimulationPanel({
 
                   <td
                     className={cn(
-                      "hidden sm:table-cell py-2.5 pl-2.5 pr-4 text-right align-middle font-mono whitespace-nowrap",
+                      "hidden sm:table-cell py-2.5 pl-2.5 pr-4 text-right align-middle font-mono tabular-nums whitespace-nowrap",
                       getProbCellStyle(row.p_relegation, "relegation"),
                     )}
                   >
@@ -475,7 +492,7 @@ export function SeasonSimulationPanel({
         </table>
       </div>
 
-      <div className="border-t border-hairline bg-subtle/40 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-[11px] text-ink-muted">
+      <div className="border-t border-hairline bg-subtle/40 px-5 py-3 flex flex-wrap items-center justify-between gap-2 text-xs text-ink-muted">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <span className="inline-flex items-center gap-1">
             <Info size={12} className="shrink-0" />
@@ -529,9 +546,9 @@ export function SeasonSimulationPanel({
         <button
           type="button"
           onClick={() => setActiveTab("readiness")}
-          className="text-info-ink hover:underline font-medium cursor-pointer"
+          className="inline-flex min-h-[44px] md:min-h-[28px] items-center text-info-ink hover:underline font-medium cursor-pointer"
         >
-          {isExpert ? "Chi tiết kiểm định Readiness →" : "Xem tình trạng dữ liệu →"}
+          {isExpert ? "Chi tiết kiểm định Readiness →" : "Xem chất lượng dữ liệu →"}
         </button>
       </div>
     </div>

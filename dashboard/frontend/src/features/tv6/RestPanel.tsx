@@ -1,10 +1,17 @@
 "use client";
 
-import { useMemo } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { BatteryMedium } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, escapeHtml, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  CHART_FONT_SANS,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import type { Tv6RestPanel, Tv6TeamRest } from "@/types/tv6";
 import { pct, ResultPill, shortDate, Stat, TeamHeading, Tv6Card, type Tv6Theme, teamColors } from "./tv6Shared";
 
@@ -37,36 +44,53 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
   const palette = getLabPalette(theme);
   const c = teamColors(theme);
   const hasDate = data.match_date !== null;
+  const [isNarrow, setIsNarrow] = useState(false);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const option = useMemo<EChartsOption | null>(() => {
     if (!data.buckets.length) return null;
     const cats = data.buckets.map((b) => b.key);
     const byKey = Object.fromEntries(data.buckets.map((b) => [b.key, b]));
+    const barHome = "#0369A1";
+    const barDraw = theme === "dark" ? "#475569" : "#334155";
+    const barAway = "#6D28D9";
     const seg = (field: "home_win" | "draw" | "away_win", name: string, color: string) => ({
       name,
       type: "bar" as const,
       stack: "r",
-      barWidth: 18,
+      barWidth: isNarrow ? 16 : 18,
       itemStyle: { color },
-      data: data.buckets.map((b) => ({
-        value: b[field] ?? 0,
-        label: data.bucket_key && b.key !== data.bucket_key ? { color: palette.textPrimary } : undefined,
-        itemStyle: {
-          color,
-          opacity: data.bucket_key && b.key !== data.bucket_key ? 0.45 : 1,
-          borderColor: palette.surface,
-          borderWidth: 1,
-        },
-      })),
+      data: data.buckets.map((b) => {
+        const faded = Boolean(data.bucket_key && b.key !== data.bucket_key);
+        return {
+          value: b[field] ?? 0,
+          label: {
+            color: faded ? palette.textPrimary : "#FFFFFF",
+          },
+          itemStyle: {
+            color,
+            opacity: faded ? 0.45 : 1,
+            borderColor: palette.surface,
+            borderWidth: 1,
+          },
+        };
+      }),
       label: {
         show: true,
         formatter: (p: unknown) => {
           const v = (p as { value?: number }).value ?? 0;
           return v >= 0.12 ? pct(v) : "";
         },
-        color: theme === "dark" ? "#0B1118" : "#FFFFFF",
+        color: "#FFFFFF",
         fontFamily: CHART_FONT_MONO,
-        fontSize: 10.5,
+        fontSize: 12,
         fontWeight: 600,
       },
       emphasis: { focus: "none" as const },
@@ -74,6 +98,9 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -94,10 +121,15 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
         left: 0,
         itemWidth: 10,
         itemHeight: 10,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
         data: ["Chủ nhà thắng", "Hòa", "Khách thắng"],
       },
-      grid: { top: 30, left: 168, right: 64, bottom: 8 },
+      grid: {
+        top: isNarrow ? 44 : 32,
+        left: isNarrow ? 8 : 172,
+        right: 68,
+        bottom: 8,
+      },
       xAxis: { type: "value", max: 1, show: false },
       yAxis: {
         type: "category",
@@ -106,17 +138,47 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
         axisLine: { show: false },
         axisTick: { show: false },
         axisLabel: {
+          show: !isNarrow,
           formatter: (k: string) => (k === data.bucket_key ? `{sel|▶ ${byKey[k]?.label ?? k}}` : `{n|${byKey[k]?.label ?? k}}`),
           rich: {
-            sel: { color: palette.textPrimary, fontWeight: 700, fontSize: 11.5 },
-            n: { color: palette.textSecondary, fontSize: 11 },
+            sel: { color: palette.textPrimary, fontWeight: 700, fontSize: 12 },
+            n: { color: palette.textSecondary, fontSize: 12 },
           },
         },
       },
       series: [
-        seg("home_win", "Chủ nhà thắng", c.home),
-        seg("draw", "Hòa", palette.neutral),
-        seg("away_win", "Khách thắng", c.away),
+        ...(isNarrow
+          ? [
+              {
+                name: "_bucket_labels",
+                type: "bar" as const,
+                barGap: "-100%",
+                barWidth: 16,
+                silent: true,
+                tooltip: { show: false },
+                data: data.buckets.map(() => 1),
+                itemStyle: { color: "transparent" },
+                label: {
+                  show: true,
+                  position: "insideTopLeft" as const,
+                  distance: 0,
+                  offset: [0, -18],
+                  formatter: (p: { dataIndex?: number }) => {
+                    const b = data.buckets[p.dataIndex ?? 0];
+                    if (!b) return "";
+                    return b.key === data.bucket_key ? `▶ ${b.label}` : b.label;
+                  },
+                  color: palette.textSecondary,
+                  fontFamily: CHART_FONT_SANS,
+                  fontSize: 12,
+                  fontWeight: 600,
+                },
+              },
+            ]
+          : []),
+        seg("home_win", "Chủ nhà thắng", barHome),
+        seg("draw", "Hòa", barDraw),
+        seg("away_win", "Khách thắng", barAway),
         // Số trận mỗi nhóm, hiển thị ở cuối thanh
         {
           name: "n",
@@ -133,14 +195,14 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
             },
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
           },
           tooltip: { show: false },
           silent: true,
         },
       ],
     };
-  }, [data, palette, c.home, c.away, theme]);
+  }, [data, palette, theme, isNarrow]);
 
   const current = data.buckets.find((b) => b.key === data.bucket_key);
   const equal = data.buckets.find((b) => b.key === "equal");
@@ -173,8 +235,8 @@ export function RestPanel({ data, theme }: { data: Tv6RestPanel; theme: Tv6Theme
           <span className="font-normal text-ink-muted">· {data.league_n.toLocaleString("vi-VN")} trận Premier League</span>
         </h3>
         {reading ? <p className="text-sm text-ink">{reading}</p> : null}
-        <EChartBase option={option} height={220} ariaLabel="Tỷ lệ thắng hòa thua theo chênh lệch ngày nghỉ" />
-        {data.note ? <p className="text-[11px] text-ink-muted">{data.note}</p> : null}
+        <EChartBase option={option} height={isNarrow ? 300 : 220} ariaLabel="Tỷ lệ thắng hòa thua theo chênh lệch ngày nghỉ" />
+        {data.note ? <p className="text-xs text-ink-muted">{data.note}</p> : null}
       </div>
     </Tv6Card>
   );

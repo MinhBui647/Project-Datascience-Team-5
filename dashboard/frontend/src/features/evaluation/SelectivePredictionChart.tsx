@@ -82,11 +82,11 @@ export function SelectivePredictionChart({
               : "";
 
           return [
-            `<div style="font-weight:600;margin-bottom:4px">Coverage mục tiêu ${escapeHtml(row.target_coverage)}% (thực tế ${escapeHtml(row.actual_coverage_pct.toFixed(1))}%)</div>`,
+            `<div style="font-weight:600;margin-bottom:4px">${isExpert ? "Coverage mục tiêu" : "Tỷ lệ trận chọn lọc mục tiêu"} ${escapeHtml(row.target_coverage)}% (thực tế ${escapeHtml(row.actual_coverage_pct.toFixed(1))}%)</div>`,
             `<div>Số trận dự báo: <b>${escapeHtml(row.n_predicted)}</b> · Bỏ qua: <b>${escapeHtml(row.n_abstained)}</b></div>`,
             tauLine,
-            `<div style="margin-top:4px;color:${palette.emerald}">Accuracy: <b>${escapeHtml(accPct)}%</b>${accCi}</div>`,
-            `<div style="color:${palette.violet}">Log Loss: <b>${escapeHtml(row.log_loss.toFixed(4))}</b>${llCi}</div>`,
+            `<div style="margin-top:4px;color:${palette.emeraldText}">${isExpert ? "Accuracy" : "Tỷ lệ đoán đúng"}: <b>${escapeHtml(accPct)}%</b>${accCi}</div>`,
+            `<div style="color:${palette.violetText}">${isExpert ? "Log Loss" : "Sai số xác suất"}: <b>${escapeHtml(row.log_loss.toFixed(4))}</b>${llCi}</div>`,
           ]
             .filter(Boolean)
             .join("");
@@ -95,46 +95,46 @@ export function SelectivePredictionChart({
       legend: {
         top: 0,
         itemGap: 14,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 48, left: 52, right: 54, bottom: 38 },
+      grid: { top: 48, left: 56, right: 58, bottom: 42 },
       xAxis: {
         type: "category",
         data: activeRows.map((r) => `${r.target_coverage}%`),
-        name: "Tỷ lệ phủ (Coverage)",
+        name: isExpert ? "Tỷ lệ phủ (Coverage)" : "Tỷ lệ trận được dự đoán",
         nameLocation: "middle",
-        nameGap: 24,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
+        nameGap: 26,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
       },
       yAxis: [
         {
           type: "value",
-          name: "Accuracy (%)",
-          nameTextStyle: { color: palette.emerald, fontSize: 10.5 },
+          name: isExpert ? "Accuracy (%)" : "Đoán đúng (%)",
+          nameTextStyle: { color: palette.emeraldText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => `${v.toFixed(0)}%`,
           },
           splitLine: { lineStyle: { color: palette.hairline } },
         },
         {
           type: "value",
-          name: "Log Loss",
-          nameTextStyle: { color: palette.violet, fontSize: 10.5 },
+          name: isExpert ? "Log Loss" : "Sai số xác suất",
+          nameTextStyle: { color: palette.violetText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => v.toFixed(2),
           },
           splitLine: { show: false },
@@ -155,7 +155,7 @@ export function SelectivePredictionChart({
             show: true,
             position: "top",
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10,
+            fontSize: 12,
             color: palette.textSecondary,
             formatter: (p: unknown) => {
               const v = (p as { value?: number }).value;
@@ -165,7 +165,7 @@ export function SelectivePredictionChart({
           data: accValues,
         },
         {
-          name: "Log Loss",
+          name: isExpert ? "Log Loss" : "Sai số xác suất",
           type: "line",
           yAxisIndex: 1,
           symbol: "circle",
@@ -198,17 +198,19 @@ export function SelectivePredictionChart({
           </h3>
           <p className="dash-card-subtitle">
             {mode === "oos"
-              ? `Ngưỡng tin cậy τ hiệu chuẩn ngoài mẫu (${holdoutSeasons.join(", ") || "Holdout"})`
-              : "Đánh giá trên toàn bộ tập Test theo mức phủ xác suất"}
+              ? isExpert
+                ? `Ngưỡng tin cậy τ hiệu chuẩn ngoài mẫu (${holdoutSeasons.join(", ") || "Holdout"})`
+                : `Lọc nhóm trận có độ chắc chắn cao ngoài mẫu (${holdoutSeasons.join(", ") || "kiểm định"})`
+              : "Đánh giá trên toàn bộ tập kiểm định theo mức độ chọn lọc"}
           </p>
         </div>
 
         <SegmentedControl
-          ariaLabel="Chế độ Selective Prediction"
+          ariaLabel="Chế độ chọn lọc trận tự tin cao"
           value={mode}
           onChange={setMode}
           options={[
-            { value: "oos", label: "Out-of-Sample Holdout" },
+            { value: "oos", label: isExpert ? "Out-of-Sample Holdout" : "Kiểm định ngoài mẫu" },
             { value: "insample", label: "Toàn tập Test" },
           ]}
         />
@@ -243,7 +245,7 @@ export function SelectivePredictionChart({
           {accLift !== null ? (
             <Badge tone={accLift >= 0 ? "positive" : "warning"} size="sm">
               {accLift >= 0 ? "+" : ""}
-              {accLift.toFixed(1)} pp Accuracy
+              {accLift.toFixed(1)} {isExpert ? "pp Accuracy" : "điểm % đoán đúng"}
             </Badge>
           ) : null}
         </div>

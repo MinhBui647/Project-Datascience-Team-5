@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
@@ -10,6 +10,7 @@ import {
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { sanitizeAudienceText } from "@/lib/formatters";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { HypothesisRow } from "@/types/forecast";
 
@@ -37,6 +38,24 @@ export function HypothesisForestChart({
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
   const [zoomMode, setZoomMode] = useState<"h2_h10" | "all">("h2_h10");
+  const cardRef = useRef<HTMLDivElement | null>(null);
+  const [isNarrow, setIsNarrow] = useState(false);
+
+  useEffect(() => {
+    const check = () => {
+      const w = cardRef.current?.clientWidth ?? (typeof window !== "undefined" ? window.innerWidth : 1024);
+      setIsNarrow(w < 520);
+    };
+    check();
+    const el = cardRef.current;
+    if (!el || typeof ResizeObserver === "undefined") {
+      window.addEventListener("resize", check);
+      return () => window.removeEventListener("resize", check);
+    }
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
 
   const visibleHypotheses = useMemo(
     () =>
@@ -69,8 +88,14 @@ export function HypothesisForestChart({
     const rawMin = allX.length ? Math.min(...allX, 0) : -0.01;
     const rawMax = allX.length ? Math.max(...allX, 0) : 0.01;
     const span = Math.max(0.005, rawMax - rawMin);
-    const xMin = Number((rawMin - span * 0.12).toFixed(4));
-    const xMax = Number((rawMax + span * 0.1).toFixed(4));
+    const defaultMin = Number((rawMin - span * 0.12).toFixed(4));
+    const defaultMax = Number((rawMax + span * 0.1).toFixed(4));
+    const absMax = Math.max(Math.abs(rawMin), Math.abs(rawMax));
+    const narrowSym = zoomMode === "h2_h10" && absMax <= 0.0068
+      ? 0.006
+      : Number(Math.max(absMax, 0.006).toFixed(3));
+    const xMin = isNarrow ? -narrowSym : defaultMin;
+    const xMax = isNarrow ? narrowSym : defaultMax;
 
     const data = displayed.map((h, idx) => {
       const color = h.verdict === "USEFUL" ? palette.emerald : palette.neutral;
@@ -96,18 +121,34 @@ export function HypothesisForestChart({
         },
       },
       // Fixed: explicit xMin/xMax from ci_low/ci_high ensures whiskers never touch Y-axis labels
-      grid: { top: 18, left: 60, right: 24, bottom: 52 },
+      grid: { top: 18, left: isNarrow ? 56 : 60, right: isNarrow ? 20 : 24, bottom: 54 },
       xAxis: {
         type: "value",
         min: xMin,
         max: xMax,
+        ...(isNarrow ? { interval: narrowSym } : {}),
         name: isExpert
-          ? "Δ Log Loss (giá trị âm = cải thiện mô hình)"
-          : "Mức giảm sai số (bên trái vạch 0 = yếu tố thực sự hữu ích)",
+          ? isNarrow
+            ? "Δ Log Loss (âm = cải thiện)"
+            : "Δ Log Loss (giá trị âm = cải thiện mô hình)"
+          : isNarrow
+            ? "Mức giảm sai số (trái 0 = hữu ích)"
+            : "Mức giảm sai số (bên trái vạch 0 = yếu tố thực sự hữu ích)",
         nameLocation: "middle",
-        nameGap: 30,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        nameGap: 32,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 12,
+          hideOverlap: true,
+          ...(isNarrow
+            ? {
+                formatter: (v: number) =>
+                  Math.abs(v) < 1e-6 ? "0" : `${v > 0 ? "+" : ""}${v.toFixed(3)}`,
+              }
+            : {}),
+        },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       yAxis: {
@@ -115,7 +156,7 @@ export function HypothesisForestChart({
         data: cats,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textPrimary, fontFamily: CHART_FONT_MONO, fontWeight: 600 },
+        axisLabel: { color: palette.textPrimary, fontFamily: CHART_FONT_MONO, fontWeight: 600, fontSize: 12 },
       },
       series: [
         {
@@ -147,15 +188,16 @@ export function HypothesisForestChart({
             silent: true,
             symbol: "none",
             lineStyle: { color: palette.borderStrong, type: "dashed", width: 1.5 },
+            label: { show: false },
             data: [{ xAxis: 0 }],
           },
         },
       ],
     };
-  }, [displayed, theme, palette, isExpert]);
+  }, [displayed, theme, palette, isExpert, isNarrow, zoomMode]);
 
   return (
-    <div className="dash-card">
+    <div ref={cardRef} className="dash-card">
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title">
@@ -198,7 +240,7 @@ export function HypothesisForestChart({
         <div className="border-t border-hairline pt-3 overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="text-ink-muted text-[11px] border-b border-hairline">
+              <tr className="text-ink-muted text-xs border-b border-hairline">
                 <th className="py-1.5 text-left">Mã</th>
                 <th className="py-1.5 text-left">Yếu tố kiểm định</th>
                 <th className="py-1.5 text-right">{isExpert ? "Δ Log Loss" : "Chênh lệch"}</th>
@@ -209,15 +251,15 @@ export function HypothesisForestChart({
             <tbody>
               {visibleHypotheses.map((h) => (
                 <tr key={h.H} className="border-b border-hairline/50">
-                  <td className="py-1.5 font-mono font-bold text-ink">{h.H}</td>
+                  <td className="py-1.5 text-left font-bold text-ink">{h.H}</td>
                   <td className="py-1.5 text-ink-secondary">
-                    {H_LABEL_VI[h.H] ?? h.hypothesis}
+                    {H_LABEL_VI[h.H] ?? sanitizeAudienceText(h.hypothesis, isExpert)}
                   </td>
-                  <td className="py-1.5 text-right font-mono text-ink">
+                  <td className="py-1.5 text-right font-mono tabular-nums text-ink">
                     {h.delta >= 0 ? `+${h.delta.toFixed(4)}` : h.delta.toFixed(4)}
                   </td>
                   {isExpert ? (
-                    <td className="py-1.5 text-right font-mono text-ink-muted">
+                    <td className="py-1.5 text-right font-mono tabular-nums text-ink-muted">
                       [{h.ci_low.toFixed(4)}, {h.ci_high.toFixed(4)}]
                     </td>
                   ) : null}

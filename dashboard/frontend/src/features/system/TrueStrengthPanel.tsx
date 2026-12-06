@@ -2,7 +2,7 @@
 
 import { useMemo } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { CustomSeriesRenderItemReturn, EChartsOption } from "echarts";
+import type { CustomSeriesRenderItemReturn, EChartsOption, TooltipComponentOption } from "echarts";
 import { Activity, ArrowDownRight, ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
@@ -11,6 +11,7 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
@@ -20,6 +21,7 @@ import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { forecastApi } from "@/lib/api";
 import { getClubVisual } from "@/lib/clubs";
 import { cn } from "@/lib/cn";
+import { formatVerdictLabel, sanitizeAudienceText } from "@/lib/formatters";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { StrengthRow, SystemClubIntelResponse } from "@/types/system";
 
@@ -58,25 +60,17 @@ function formatStrengthReadinessLabel(
   if (isExpert) {
     return `Readiness: ${condition ?? verdict ?? "Điều kiện Readiness"}`;
   }
-  const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
+  if (verdict) {
+    return formatVerdictLabel(verdict, false);
+  }
+  const txt = `${condition ?? ""}`.toLowerCase();
   if (txt.includes("fail") || txt.includes("block") || txt.includes("khóa")) {
-    return "Dữ liệu chưa đạt chuẩn";
+    return "Chưa đạt chuẩn";
   }
-  if (
-    txt.includes("pass_with_warnings") ||
-    txt.includes("warn") ||
-    txt.includes("conditional") ||
-    txt.includes("cảnh báo") ||
-    txt.includes("thiếu") ||
-    txt.includes("fallback") ||
-    Boolean(condition)
-  ) {
-    return "Dữ liệu đã kiểm tra · Có lưu ý";
+  if (txt.includes("warn") || txt.includes("cảnh báo") || txt.includes("thiếu") || txt.includes("fallback") || Boolean(condition)) {
+    return "Đạt chuẩn · Có lưu ý nhỏ";
   }
-  if (txt.includes("pass") || txt.includes("ready") || txt.trim() === "ok") {
-    return "Dữ liệu đạt chuẩn";
-  }
-  return "Dữ liệu đang kiểm tra";
+  return "Đang kiểm tra";
 }
 
 export function TrueStrengthPanel({
@@ -163,7 +157,7 @@ export function TrueStrengthPanel({
           ? palette.emerald
           : r.rank_gap <= -3
             ? palette.amber
-            : palette.violet;
+            : palette.violetText;
       return {
         value: [idx, r.true_strength_rank],
         teamName: r.team,
@@ -179,6 +173,7 @@ export function TrueStrengthPanel({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
         axisPointer: {
           type: "line",
@@ -200,20 +195,23 @@ export function TrueStrengthPanel({
                 : "0 bậc (Khớp thứ hạng)";
           const gapColor =
             row.rank_gap >= 3
-              ? palette.emerald
+              ? palette.emeraldText
               : row.rank_gap <= -3
-                ? palette.amber
-                : palette.textSecondary;
+                ? theme === "light"
+                  ? "#B45309"
+                  : palette.amber
+                : palette.violetText;
 
           const projHtml =
             row.projected_points !== null
               ? `<div>Điểm dự phóng: <strong style="font-family:${CHART_FONT_MONO}">${row.projected_points.toFixed(1)}</strong></div>`
               : "";
           const expertHtml = isExpert
-            ? `<div style="margin-top:3px;font-size:11px;color:${palette.textMuted}">Elo: <span style="font-family:${CHART_FONT_MONO}">${row.elo !== null ? row.elo.toFixed(0) : "—"}</span> · Rest PPG: <span style="font-family:${CHART_FONT_MONO}">${row.pred_rest_ppg !== null ? row.pred_rest_ppg.toFixed(2) : "—"}</span></div>`
+            ? `<div style="margin-top:3px;font-size:12px;color:${palette.textMuted}">Elo: <span style="font-family:${CHART_FONT_MONO}">${row.elo !== null ? row.elo.toFixed(0) : "—"}</span> · Rest PPG: <span style="font-family:${CHART_FONT_MONO}">${row.pred_rest_ppg !== null ? row.pred_rest_ppg.toFixed(2) : "—"}</span></div>`
             : "";
-          const verdictHtml = row.verdict
-            ? `<div style="margin-top:4px;font-size:11px;color:${palette.textSecondary}">${escapeHtml(row.verdict)}</div>`
+          const verdictText = row.verdict ? sanitizeAudienceText(row.verdict, isExpert) : "";
+          const verdictHtml = verdictText
+            ? `<div style="margin-top:4px;font-size:12px;color:${palette.textSecondary}">${escapeHtml(verdictText)}</div>`
             : "";
 
           const trueStrengthLabel = isExpert ? "Tầm thật (True Strength)" : "Thực lực thật";
@@ -228,17 +226,7 @@ export function TrueStrengthPanel({
           `;
         },
       },
-      legend: {
-        top: 0,
-        right: 8,
-        textStyle: {
-          color: palette.textSecondary,
-          fontSize: 11,
-          fontFamily: CHART_FONT_SANS,
-        },
-        data: ["BXH thực", isExpert ? "Tầm thật (True Strength)" : "Thực lực thật"],
-      },
-      grid: { top: 44, left: 56, right: 20, bottom: 72 },
+      grid: { top: 24, left: 58, right: 20, bottom: 78 },
       xAxis: {
         type: "category",
         data: teams,
@@ -246,25 +234,25 @@ export function TrueStrengthPanel({
         axisTick: { show: false },
         axisLabel: {
           interval: 0,
-          rotate: 36,
+          rotate: 45,
           fontFamily: CHART_FONT_SANS,
-          fontSize: 10.5,
+          fontSize: 12,
           formatter: (val: string) => {
             const code = getClubVisual(val).clubId;
             return val === selectedClub ? `{sel|${code}}` : `{norm|${code}}`;
           },
           rich: {
             sel: {
-              color: palette.emerald,
+              color: palette.emeraldText,
               fontWeight: 700,
               fontFamily: CHART_FONT_MONO,
-              fontSize: 11,
+              fontSize: 12,
             },
             norm: {
               color: palette.textSecondary,
               fontWeight: 500,
               fontFamily: CHART_FONT_MONO,
-              fontSize: 10.5,
+              fontSize: 12,
             },
           },
         },
@@ -277,16 +265,16 @@ export function TrueStrengthPanel({
         inverse: true,
         name: "Thứ hạng",
         nameLocation: "middle",
-        nameGap: 38,
+        nameGap: 40,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
           formatter: (v: number) => `#${v}`,
         },
         splitLine: {
@@ -378,10 +366,14 @@ export function TrueStrengthPanel({
     return (
       <div className="dash-card">
         <EmptyState
-          title="Chưa có dữ liệu True Strength (Mô-đun 1)"
-          description="Kiểm tra file strength_current.csv hoặc trạng thái dữ liệu tại tab Readiness."
+          title={isExpert ? "Chưa có dữ liệu True Strength (Mô-đun 1)" : "Chưa có dữ liệu thực lực CLB"}
+          description={
+            isExpert
+              ? "Kiểm tra file strength_current.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+              : "Chưa có dữ liệu đánh giá thực lực. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
           onReset={() => setActiveTab("readiness")}
-          resetLabel="Mở tab Readiness"
+          resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
     );
@@ -408,11 +400,11 @@ export function TrueStrengthPanel({
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
-                className="inline-flex items-center gap-1 cursor-pointer group"
+                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 title={
                   data.strength_condition
-                    ? `${data.strength_condition} — Mở tab Readiness để xem chi tiết`
-                    : "Mở tab Readiness để xem chi tiết điều kiện"
+                    ? `${data.strength_condition} — Mở tab Chất lượng dữ liệu để xem chi tiết`
+                    : "Mở tab Chất lượng dữ liệu để xem chi tiết điều kiện"
                 }
               >
                 <Badge
@@ -420,11 +412,11 @@ export function TrueStrengthPanel({
                   size="sm"
                 >
                   {conditionBadgeLabel}
-                  <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
             </div>
-            <p className="dash-card-subtitle mt-0.5">
+            <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
               Biểu đồ Dumbbell xếp hạng 1 ở trên cùng: đường nối xanh cho thấy CLB đang đá hay hơn vị trí BXH; đường cam là CLB có điểm số vượt thực lực.
             </p>
           </div>
@@ -432,13 +424,48 @@ export function TrueStrengthPanel({
           <button
             type="button"
             onClick={() => setActiveTab("readiness")}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-[11px] font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
+            className="inline-flex min-h-[44px] md:min-h-[28px] items-center rounded-lg border border-hairline bg-subtle px-3 py-1 text-xs font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
           >
-            {isExpert ? "Kiểm định Readiness →" : "Xem tình trạng dữ liệu →"}
+            {isExpert ? "Kiểm định Readiness →" : "Xem chất lượng dữ liệu →"}
           </button>
         </div>
 
-        <div className="p-4 sm:p-5">
+        <div className="p-4 sm:p-5 space-y-2">
+          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full border-2 bg-surface"
+                style={{ borderColor: palette.textSecondary }}
+              />
+              BXH thực
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: palette.emerald }}
+              />
+              {isExpert ? "Thực lực cao hơn (≥ +3)" : "Đá hay hơn BXH (≥ +3)"}
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: palette.violetText }}
+              />
+              Top 1–6 / Khớp thực lực
+            </span>
+            <span className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className="inline-block h-2.5 w-2.5 rounded-full"
+                style={{ backgroundColor: palette.amber }}
+              />
+              Điểm vượt thực lực (≤ −3)
+            </span>
+          </div>
+
           <EChartBase
             option={option}
             height={390}
@@ -482,7 +509,7 @@ export function TrueStrengthPanel({
                     type="button"
                     onClick={() => onSelectClub(row.team)}
                     className={cn(
-                      "w-full text-left px-5 py-3 flex items-start justify-between gap-3 cursor-pointer transition-colors",
+                      "w-full min-h-[44px] text-left px-5 py-3 flex items-start justify-between gap-3 cursor-pointer transition-colors",
                       isSel ? "bg-positive-bg/45" : "hover:bg-subtle/60",
                     )}
                   >
@@ -494,11 +521,13 @@ export function TrueStrengthPanel({
                             {row.team}
                           </span>
                           <Badge tone="positive" size="sm">
-                            <ArrowUpRight size={11} />+{row.rank_gap} bậc
+                            <ArrowUpRight size={12} />+{row.rank_gap} bậc
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-ink-muted mt-1 line-clamp-2">
-                          {row.verdict || "Chỉ số nền tảng cao hơn vị trí hiện tại trên BXH."}
+                        <p className="text-xs text-ink-muted mt-1 line-clamp-2 max-w-[68ch]">
+                          {row.verdict
+                            ? sanitizeAudienceText(row.verdict, isExpert)
+                            : "Chỉ số nền tảng cao hơn vị trí hiện tại trên BXH."}
                         </p>
                       </div>
                     </div>
@@ -506,7 +535,7 @@ export function TrueStrengthPanel({
                       <div className="font-mono text-xs font-semibold text-ink">
                         BXH #{row.table_rank} → {isExpert ? "Tầm" : "Thực lực"} #{row.true_strength_rank}
                       </div>
-                      <div className="font-mono text-[10.5px] text-positive-ink mt-0.5">
+                      <div className="font-mono text-xs text-positive-ink mt-0.5">
                         Dự phóng:{" "}
                         {row.projected_points !== null
                           ? `${row.projected_points.toFixed(1)} đ`
@@ -553,7 +582,7 @@ export function TrueStrengthPanel({
                     type="button"
                     onClick={() => onSelectClub(row.team)}
                     className={cn(
-                      "w-full text-left px-5 py-3 flex items-start justify-between gap-3 cursor-pointer transition-colors",
+                      "w-full min-h-[44px] text-left px-5 py-3 flex items-start justify-between gap-3 cursor-pointer transition-colors",
                       isSel ? "bg-warning-bg/45" : "hover:bg-subtle/60",
                     )}
                   >
@@ -565,12 +594,14 @@ export function TrueStrengthPanel({
                             {row.team}
                           </span>
                           <Badge tone="warning" size="sm">
-                            <ArrowDownRight size={11} />
+                            <ArrowDownRight size={12} />
                             {row.rank_gap} bậc
                           </Badge>
                         </div>
-                        <p className="text-[11px] text-ink-muted mt-1 line-clamp-2">
-                          {row.verdict || "Thành tích hiện tại tốt hơn chỉ số kiểm soát & cơ hội."}
+                        <p className="text-xs text-ink-muted mt-1 line-clamp-2 max-w-[68ch]">
+                          {row.verdict
+                            ? sanitizeAudienceText(row.verdict, isExpert)
+                            : "Thành tích hiện tại tốt hơn chỉ số kiểm soát & cơ hội."}
                         </p>
                       </div>
                     </div>
@@ -578,7 +609,7 @@ export function TrueStrengthPanel({
                       <div className="font-mono text-xs font-semibold text-ink">
                         BXH #{row.table_rank} → {isExpert ? "Tầm" : "Thực lực"} #{row.true_strength_rank}
                       </div>
-                      <div className="font-mono text-[10.5px] text-warning-ink mt-0.5">
+                      <div className="font-mono text-xs text-warning-ink mt-0.5">
                         Dự phóng:{" "}
                         {row.projected_points !== null
                           ? `${row.projected_points.toFixed(1)} đ`

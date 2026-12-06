@@ -9,6 +9,7 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
   type LabChartPalette,
 } from "@/components/charts/chartTheme";
 import { getClubVisual } from "@/lib/clubs";
@@ -107,18 +108,19 @@ export function TacticalMapPanel({
 
     const quadrantLabelStyle = {
       fill: palette.textMuted,
-      font: `600 11px ${CHART_FONT_SANS}`,
-      opacity: 0.72,
+      font: `600 12px ${CHART_FONT_SANS}`,
+      opacity: 0.8,
     };
 
-    const gridLeft = 58;
+    const gridLeft = 64;
     const gridRight = 32;
     const gridTop = 26;
-    const gridBottom = 52;
+    const gridBottom = 56;
 
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16),
         trigger: "item",
         formatter: (params: unknown) => {
           const d = (params as { data?: { club?: ClubTacticalPoint } })?.data;
@@ -152,7 +154,7 @@ export function TacticalMapPanel({
                     .slice(0, 3)
                     .map(
                       (b) =>
-                        `<span style="font-size:10px;padding:1px 6px;border-radius:4px;background:${palette.subtle};border:1px solid ${palette.hairline}">${escapeHtml(b)}</span>`,
+                        `<span style="font-size:12px;padding:2px 6px;border-radius:4px;background:${palette.subtle};border:1px solid ${palette.hairline}">${escapeHtml(b)}</span>`,
                     )
                     .join("")}
                 </div>`
@@ -164,13 +166,13 @@ export function TacticalMapPanel({
               <span style="font-family:${CHART_FONT_MONO};opacity:0.75">#${club.rank}</span>
               <span>${escapeHtml(club.team_name)}</span>
             </div>
-            <div style="display:grid;grid-template-columns:auto auto;gap:3px 14px;font-size:11.5px">
+            <div style="display:grid;grid-template-columns:auto auto;gap:3px 14px;font-size:12px">
               <span style="opacity:0.8">Áp đảo thế trận:</span>
               <span style="font-family:${CHART_FONT_MONO};font-weight:600;text-align:right">${domScore}/100 (${domPct}%)</span>
               <span style="opacity:0.8">Sắc bén dứt điểm:</span>
               <span style="font-family:${CHART_FONT_MONO};font-weight:600;text-align:right">${finScore}/100 (${finConv}%)</span>
               <span style="opacity:0.8">Chất lượng cơ hội:</span>
-              <span style="font-family:${CHART_FONT_MONO};font-weight:600;text-align:right">${cqScore}/100 (${xgShot} xG/sút)</span>
+              <span style="font-family:${CHART_FONT_MONO};font-weight:600;text-align:right">${cqScore}/100 (${xgShot} ${isExpert ? "xG/sút" : "bàn kỳ vọng/sút"})</span>
             </div>
             ${badgesHtml}
           </div>`;
@@ -189,17 +191,17 @@ export function TacticalMapPanel({
         interval: 25,
         name: "Áp đảo Thế trận & Ép sân (0–100)",
         nameLocation: "middle",
-        nameGap: 28,
+        nameGap: 30,
         nameTextStyle: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_SANS,
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: 600,
         },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
         splitLine: { lineStyle: { color: palette.hairline } },
@@ -211,17 +213,17 @@ export function TacticalMapPanel({
         interval: 25,
         name: "Độ Sắc bén Dứt điểm (0–100)",
         nameLocation: "middle",
-        nameGap: 38,
+        nameGap: 42,
         nameTextStyle: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_SANS,
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: 600,
         },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
         splitLine: { lineStyle: { color: palette.hairline } },
@@ -353,7 +355,7 @@ export function TacticalMapPanel({
                 style: {
                   text: club.short_code,
                   fill: visual.crestText,
-                  font: `700 9.5px ${CHART_FONT_MONO}`,
+                  font: `700 12px ${CHART_FONT_MONO}`,
                   align: "center",
                   verticalAlign: "middle",
                 },
@@ -367,9 +369,9 @@ export function TacticalMapPanel({
                 style: {
                   text: club.short_code,
                   x: 0,
-                  y: r + 13,
+                  y: r + 14,
                   fill: palette.textPrimary,
-                  font: `700 10.5px ${CHART_FONT_MONO}`,
+                  font: `700 12px ${CHART_FONT_MONO}`,
                   align: "center",
                   verticalAlign: "middle",
                 },
@@ -386,7 +388,7 @@ export function TacticalMapPanel({
         },
       ],
     } as EChartsOption;
-  }, [data, selectedClub, theme, palette]);
+  }, [data, selectedClub, theme, palette, isExpert]);
 
   const handleChartClick = useCallback(
     (params: unknown) => {
@@ -462,7 +464,7 @@ export function TacticalMapPanel({
                 ))}
               </div>
               {selectedClub ? (
-                <span className="text-[11.5px] text-ink-muted">
+                <span className="text-xs text-ink-muted">
                   Đang chọn:{" "}
                   <strong className="font-semibold text-ink">{selectedClub}</strong>
                 </span>

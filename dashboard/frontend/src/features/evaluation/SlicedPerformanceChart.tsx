@@ -11,10 +11,20 @@ import {
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { sanitizeAudienceText } from "@/lib/formatters";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { SlicedEvalRow } from "@/types/forecast";
 
 type SliceDim = "phase" | "tier";
+
+function formatSliceNote(note: string | undefined, isExpert: boolean): string {
+  if (!note) return "";
+  if (isExpert) return note;
+  return sanitizeAudienceText(note, false)
+    .replace(/Log Loss cao nhất/gi, "sai số xác suất cao nhất")
+    .replace(/\bAcc\s*=/gi, "tỷ lệ đoán đúng =")
+    .replace(/\bAcc\b/gi, "tỷ lệ đoán đúng");
+}
 
 function toPct(v: number): number {
   return v <= 1 ? v * 100 : v;
@@ -58,10 +68,10 @@ export function SlicedPerformanceChart({
           if (!row) return "";
           return [
             `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(row.label)} <span style="opacity:0.7">(${escapeHtml(row.n)} trận)</span></div>`,
-            `<div style="color:${palette.emerald}">Accuracy: <b>${escapeHtml(toPct(row.accuracy).toFixed(1))}%</b></div>`,
-            `<div style="color:${palette.violet}">Log Loss: <b>${escapeHtml(row.log_loss.toFixed(4))}</b> · RPS: <b>${escapeHtml(row.rps.toFixed(4))}</b></div>`,
+            `<div style="color:${palette.emeraldText}">${isExpert ? "Accuracy" : "Tỷ lệ đoán đúng"}: <b>${escapeHtml(toPct(row.accuracy).toFixed(1))}%</b></div>`,
+            `<div style="color:${palette.violetText}">${isExpert ? `Log Loss: <b>${escapeHtml(row.log_loss.toFixed(4))}</b> · RPS: <b>${escapeHtml(row.rps.toFixed(4))}</b>` : `Sai số xác suất: <b>${escapeHtml(row.log_loss.toFixed(4))}</b>`}</div>`,
             row.note
-              ? `<div style="margin-top:5px;font-size:11px;opacity:0.85">${escapeHtml(row.note)}</div>`
+              ? `<div style="margin-top:5px;font-size:12px;opacity:0.85">${escapeHtml(formatSliceNote(row.note, isExpert))}</div>`
               : "",
           ]
             .filter(Boolean)
@@ -71,15 +81,15 @@ export function SlicedPerformanceChart({
       legend: {
         top: 0,
         itemGap: 14,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 46, left: 50, right: 54, bottom: 28 },
+      grid: { top: 46, left: 54, right: 58, bottom: 28 },
       xAxis: {
         type: "category",
         data: rows.map((r) => r.label),
         axisLabel: {
           color: palette.textSecondary,
-          fontSize: 11,
+          fontSize: 12,
           interval: 0,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
@@ -87,26 +97,26 @@ export function SlicedPerformanceChart({
       yAxis: [
         {
           type: "value",
-          name: "Accuracy (%)",
-          nameTextStyle: { color: palette.emerald, fontSize: 10.5 },
+          name: isExpert ? "Accuracy (%)" : "Đoán đúng (%)",
+          nameTextStyle: { color: palette.emeraldText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => `${v.toFixed(0)}%`,
           },
           splitLine: { lineStyle: { color: palette.hairline } },
         },
         {
           type: "value",
-          name: "Log Loss",
-          nameTextStyle: { color: palette.violet, fontSize: 10.5 },
+          name: isExpert ? "Log Loss" : "Sai số xác suất",
+          nameTextStyle: { color: palette.violetText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => v.toFixed(2),
           },
           splitLine: { show: false },
@@ -127,7 +137,7 @@ export function SlicedPerformanceChart({
             show: true,
             position: "top",
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             color: palette.textSecondary,
             formatter: (p: unknown) => {
               const v = (p as { value?: number }).value;
@@ -137,7 +147,7 @@ export function SlicedPerformanceChart({
           data: rows.map((r) => Number(toPct(r.accuracy).toFixed(2))),
         },
         {
-          name: "Log Loss",
+          name: isExpert ? "Log Loss" : "Sai số xác suất",
           type: "line",
           yAxisIndex: 1,
           symbol: "circle",
@@ -201,16 +211,16 @@ export function SlicedPerformanceChart({
                   <Badge tone="neutral" size="sm">
                     {r.label}
                   </Badge>
-                  <span className="text-ink-secondary truncate" title={r.note}>
-                    {r.note || `RPS ${r.rps.toFixed(4)}`}
+                  <span className="text-ink-secondary truncate" title={formatSliceNote(r.note, isExpert) || undefined}>
+                    {r.note ? formatSliceNote(r.note, isExpert) : (isExpert ? `RPS ${r.rps.toFixed(4)}` : `Sai số xếp hạng ${r.rps.toFixed(4)}`)}
                   </span>
                 </div>
-                <div className="font-mono text-[11px] text-ink-muted shrink-0 tabular-nums">
-                  n={r.n} · Acc{" "}
+                <div className="font-mono text-xs text-ink-muted shrink-0 tabular-nums">
+                  {r.n} trận · {isExpert ? "Acc" : "Đúng"}{" "}
                   <span className="text-ink font-semibold">
                     {toPct(r.accuracy).toFixed(1)}%
                   </span>{" "}
-                  · LL{" "}
+                  · {isExpert ? "LL" : "Sai số"}{" "}
                   <span className="text-ink font-semibold">
                     {r.log_loss.toFixed(3)}
                   </span>

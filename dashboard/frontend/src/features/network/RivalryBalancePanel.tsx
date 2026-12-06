@@ -6,9 +6,9 @@ import type { RivalryRow } from "@/types/forecast";
 function RivalryList({ title, note, rows }: { title: string; note: string; rows: RivalryRow[] }) {
   return (
     <div className="space-y-2">
-      <div>
+      <div className="max-w-[68ch]">
         <div className="text-xs font-semibold text-ink">{title}</div>
-        <div className="text-[11px] text-ink-muted">{note}</div>
+        <div className="text-xs text-ink-muted">{note}</div>
       </div>
       <ul className="space-y-1.5">
         {rows.map((r) => (
@@ -24,7 +24,7 @@ function RivalryList({ title, note, rows }: { title: string; note: string; rows:
               </span>
               <span className="font-medium text-ink truncate">{r.team_b}</span>
               <ClubCrest teamName={r.team_b} size="xs" />
-              <span className="ml-auto shrink-0 font-mono text-[11px] text-ink-muted">{r.meetings} trận</span>
+              <span className="ml-auto shrink-0 font-mono text-xs text-ink-muted">{r.meetings} trận</span>
             </div>
             <div
               className="h-1.5 rounded-full bg-hairline overflow-hidden"
@@ -75,7 +75,7 @@ export function RivalryBalancePanel({
             rows={balanced}
           />
         </div>
-        <p className="text-sm text-ink-secondary leading-relaxed">
+        <p className="text-sm text-ink-secondary leading-relaxed max-w-[68ch]">
           Các cặp đối đầu chênh lệch đều là đội thuộc nhóm đầu gặp đội yếu hơn rõ rệt, và mức chênh lệch đó duy trì ổn
           định qua nhiều mùa. Ngược lại, các cặp cân bằng nhất là những đội có thực lực tương đương
           {balanced[0]

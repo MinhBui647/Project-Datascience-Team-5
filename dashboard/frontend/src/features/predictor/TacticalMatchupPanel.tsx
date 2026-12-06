@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
@@ -9,6 +9,7 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
@@ -71,7 +72,7 @@ const AXES: ReadonlyArray<AxisSpec> = [
     label: "Giữ lợi thế & Ngược dòng",
     getScore: (s) => clamp100(s.resilience_score_100),
     formatRaw: (s) =>
-      `Tính từ lead_hold_pct (${fmtFixed(s.lead_hold_pct, 0, "%")}) & comeback_pct (${fmtFixed(s.comeback_pct, 0, "%")}) trên mẫu trận đã xét`,
+      `Tỷ lệ giữ lợi thế (${fmtFixed(s.lead_hold_pct, 0, "%")}) & Ngược dòng (${fmtFixed(s.comeback_pct, 0, "%")}) trên mẫu trận đã xét`,
   },
   {
     label: "Xâm nhập vòng cấm",
@@ -125,11 +126,11 @@ function DualProgressRow({
     <div className="space-y-1.5">
       <div className="flex items-baseline justify-between gap-2">
         <span className="text-xs font-semibold text-ink">{label}</span>
-        <span className="text-[11px] text-ink-muted">{hint}</span>
+        <span className="text-xs text-ink-muted">{hint}</span>
       </div>
       <div className="space-y-1">
         <div className="flex items-center gap-2">
-          <span className="w-9 shrink-0 font-mono text-[11px] font-semibold text-positive-ink">
+          <span className="w-9 shrink-0 font-mono text-xs font-semibold text-positive-ink">
             {homeShort}
           </span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-subtle">
@@ -138,12 +139,12 @@ function DualProgressRow({
               style={{ width: `${Math.max(4, h)}%` }}
             />
           </div>
-          <span className="w-11 shrink-0 text-right font-mono text-[11px] tabular-nums text-ink-secondary">
+          <span className="w-11 shrink-0 text-right font-mono text-xs tabular-nums text-ink-secondary">
             {h.toFixed(0)}%
           </span>
         </div>
         <div className="flex items-center gap-2">
-          <span className="w-9 shrink-0 font-mono text-[11px] font-semibold text-info-ink">
+          <span className="w-9 shrink-0 font-mono text-xs font-semibold text-info-ink">
             {awayShort}
           </span>
           <div className="h-2 flex-1 overflow-hidden rounded-full bg-subtle">
@@ -152,7 +153,7 @@ function DualProgressRow({
               style={{ width: `${Math.max(4, a)}%` }}
             />
           </div>
-          <span className="w-11 shrink-0 text-right font-mono text-[11px] tabular-nums text-ink-secondary">
+          <span className="w-11 shrink-0 text-right font-mono text-xs tabular-nums text-ink-secondary">
             {a.toFixed(0)}%
           </span>
         </div>
@@ -168,8 +169,17 @@ export function TacticalMatchupPanel({
   audienceMode,
 }: TacticalMatchupPanelProps) {
   const [tab, setTab] = useState<TacticalTab>("compare");
+  const [isNarrow, setIsNarrow] = useState(false);
   const isExpert = audienceMode === "expert";
   const palette = getLabPalette(theme);
+
+  useEffect(() => {
+    const mq = window.matchMedia("(max-width: 639px)");
+    const update = () => setIsNarrow(mq.matches);
+    update();
+    mq.addEventListener("change", update);
+    return () => mq.removeEventListener("change", update);
+  }, []);
 
   const butterflyOption = useMemo<EChartsOption | null>(() => {
     if (!data) return null;
@@ -178,9 +188,94 @@ export function TacticalMatchupPanel({
     const homeVals = AXES.map((a) => -Math.round(a.getScore(home)));
     const awayVals = AXES.map((a) => Math.round(a.getScore(away)));
 
+    const series: NonNullable<EChartsOption["series"]> = [
+      ...(isNarrow
+        ? [
+            {
+              name: "_category_labels",
+              type: "bar" as const,
+              barGap: "-100%",
+              barMaxWidth: 16,
+              silent: true,
+              tooltip: { show: false },
+              data: labels.map(() => -100),
+              itemStyle: { color: "transparent" },
+              label: {
+                show: true,
+                position: "insideTopLeft" as const,
+                distance: 0,
+                offset: [0, -18],
+                formatter: (p: { dataIndex?: number }) =>
+                  labels[p.dataIndex ?? 0] ?? "",
+                color: palette.textSecondary,
+                fontFamily: CHART_FONT_SANS,
+                fontSize: 12,
+                fontWeight: 600,
+              },
+            },
+          ]
+        : []),
+      {
+        name: home.team_name,
+        type: "bar",
+        stack: "butterfly",
+        barMaxWidth: isNarrow ? 14 : 18,
+        data: homeVals,
+        itemStyle: {
+          color: palette.emerald,
+          borderRadius: [4, 0, 0, 4],
+        },
+        label: {
+          show: true,
+          position: "left",
+          color: palette.emeraldText,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 12,
+          fontWeight: 600,
+          formatter: (p: { value?: unknown }) => {
+            const v = Number(p.value ?? 0);
+            return Number.isFinite(v) ? String(Math.abs(v)) : "0";
+          },
+        },
+      },
+      {
+        name: away.team_name,
+        type: "bar",
+        stack: "butterfly",
+        barMaxWidth: isNarrow ? 14 : 18,
+        data: awayVals,
+        itemStyle: {
+          color: palette.violet,
+          borderRadius: [0, 4, 4, 0],
+        },
+        label: {
+          show: true,
+          position: "right",
+          color: palette.violetText,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 12,
+          fontWeight: 600,
+          formatter: (p: { value?: unknown }) => {
+            const v = Number(p.value ?? 0);
+            return Number.isFinite(v) ? String(Math.abs(v)) : "0";
+          },
+        },
+        markLine: {
+          silent: true,
+          symbol: "none",
+          lineStyle: { color: palette.borderStrong, width: 1, type: "solid" },
+          data: [{ xAxis: 0 }],
+          label: { show: false },
+        },
+      },
+    ];
+
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -194,33 +289,33 @@ export function TacticalMatchupPanel({
           return `<div>
             <div style="font-weight:700;margin-bottom:6px">${escapeHtml(axis.label)}</div>
             <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:3px">
-              <span style="color:${palette.emerald};font-weight:600">${escapeHtml(home.team_name)}</span>
+              <span style="color:${palette.emeraldText};font-weight:600">${escapeHtml(home.team_name)}</span>
               <span style="font-family:${CHART_FONT_MONO};font-weight:700">${hScore}/100</span>
             </div>
-            <div style="font-size:11px;opacity:0.78;margin-bottom:6px">${escapeHtml(axis.formatRaw(home))}</div>
+            <div style="font-size:12px;opacity:0.84;margin-bottom:6px">${escapeHtml(axis.formatRaw(home))}</div>
             <div style="display:flex;justify-content:space-between;gap:14px;margin-bottom:3px">
-              <span style="color:${palette.violet};font-weight:600">${escapeHtml(away.team_name)}</span>
+              <span style="color:${palette.violetText};font-weight:600">${escapeHtml(away.team_name)}</span>
               <span style="font-family:${CHART_FONT_MONO};font-weight:700">${aScore}/100</span>
             </div>
-            <div style="font-size:11px;opacity:0.78">${escapeHtml(axis.formatRaw(away))}</div>
+            <div style="font-size:12px;opacity:0.84">${escapeHtml(axis.formatRaw(away))}</div>
           </div>`;
         },
       },
       grid: {
-        top: 12,
+        top: isNarrow ? 28 : 12,
         bottom: 26,
-        left: 138,
-        right: 26,
+        left: isNarrow ? 38 : 156,
+        right: isNarrow ? 38 : 34,
       },
       xAxis: {
         type: "value",
         min: -100,
         max: 100,
-        interval: 25,
+        interval: isNarrow ? 50 : 25,
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
           formatter: (val: number) => String(Math.abs(val)),
         },
         axisLine: { show: false },
@@ -233,69 +328,18 @@ export function TacticalMatchupPanel({
         axisTick: { show: false },
         axisLine: { show: false },
         axisLabel: {
+          show: !isNarrow,
           color: palette.textSecondary,
           fontFamily: CHART_FONT_SANS,
-          fontSize: 11.5,
+          fontSize: 12,
           fontWeight: 500,
+          width: 146,
+          overflow: "break",
         },
       },
-      series: [
-        {
-          name: home.team_name,
-          type: "bar",
-          stack: "butterfly",
-          barMaxWidth: 18,
-          data: homeVals,
-          itemStyle: {
-            color: palette.emerald,
-            borderRadius: [4, 0, 0, 4],
-          },
-          label: {
-            show: true,
-            position: "left",
-            color: palette.emerald,
-            fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
-            fontWeight: 600,
-            formatter: (p: { value?: unknown }) => {
-              const v = Number(p.value ?? 0);
-              return Number.isFinite(v) ? String(Math.abs(v)) : "0";
-            },
-          },
-        },
-        {
-          name: away.team_name,
-          type: "bar",
-          stack: "butterfly",
-          barMaxWidth: 18,
-          data: awayVals,
-          itemStyle: {
-            color: palette.violet,
-            borderRadius: [0, 4, 4, 0],
-          },
-          label: {
-            show: true,
-            position: "right",
-            color: palette.violet,
-            fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
-            fontWeight: 600,
-            formatter: (p: { value?: unknown }) => {
-              const v = Number(p.value ?? 0);
-              return Number.isFinite(v) ? String(Math.abs(v)) : "0";
-            },
-          },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: { color: palette.borderStrong, width: 1, type: "solid" },
-            data: [{ xAxis: 0 }],
-            label: { show: false },
-          },
-        },
-      ],
+      series,
     };
-  }, [data, theme, palette]);
+  }, [data, theme, palette, isNarrow]);
 
   const tempoGaugeOption = useMemo<EChartsOption | null>(() => {
     if (!data) return null;
@@ -341,7 +385,7 @@ export function TacticalMatchupPanel({
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10,
+            fontSize: 12,
             distance: -24,
             formatter: (v: number) => (v === 0 || v === 50 || v === 100 ? String(v) : ""),
           },
@@ -356,7 +400,7 @@ export function TacticalMatchupPanel({
           },
           title: {
             offsetCenter: [0, "50%"],
-            fontSize: 11,
+            fontSize: 12,
             fontFamily: CHART_FONT_SANS,
             color: palette.textMuted,
           },
@@ -421,10 +465,10 @@ export function TacticalMatchupPanel({
                 <div className="flex items-center gap-2">
                   <ClubCrest teamName={home.team_name} shortCode={home.short_code} size="xs" />
                   <span className="font-semibold text-positive-ink">{home.team_name}</span>
-                  <span className="font-mono text-[10.5px] text-ink-muted">(Trái)</span>
+                  <span className="font-mono text-xs text-ink-muted">(Trái)</span>
                 </div>
                 <div className="flex items-center gap-2">
-                  <span className="font-mono text-[10.5px] text-ink-muted">(Phải)</span>
+                  <span className="font-mono text-xs text-ink-muted">(Phải)</span>
                   <span className="font-semibold text-info-ink">{away.team_name}</span>
                   <ClubCrest teamName={away.team_name} shortCode={away.short_code} size="xs" />
                 </div>
@@ -453,7 +497,7 @@ export function TacticalMatchupPanel({
 
             <EChartBase
               option={butterflyOption}
-              height={280}
+              height={isNarrow ? 360 : 280}
               ariaLabel={`Biểu đồ đối chiếu 7 chỉ số chiến thuật giữa ${home.team_name} và ${away.team_name}`}
             />
           </>
@@ -466,8 +510,8 @@ export function TacticalMatchupPanel({
                   <span>Giữ lợi thế &amp; Ngược dòng</span>
                   <TermHelp term="resilience" />
                 </div>
-                <p className="mt-0.5 text-[11px] text-ink-muted">
-                  Tính từ lead_hold_pct &amp; comeback_pct trên mẫu trận đã xét
+                <p className="mt-0.5 text-xs text-ink-muted">
+                  Tỷ lệ giữ lợi thế &amp; Ngược dòng trên mẫu trận đã xét
                 </p>
               </div>
               <DualProgressRow
@@ -506,9 +550,9 @@ export function TacticalMatchupPanel({
                       <span className={`font-mono text-xs font-bold ${toneCls.split(" ")[1]}`}>
                         {side.short_code}
                       </span>
-                      <span className="text-[10.5px] text-ink-muted">{label}</span>
+                      <span className="text-xs text-ink-muted">{label}</span>
                     </div>
-                    <dl className="space-y-1 text-[11.5px]">
+                    <dl className="space-y-1 text-xs">
                       <div className="flex justify-between gap-1">
                         <dt className="text-ink-muted">Hiệu số H2</dt>
                         <dd className="font-mono font-semibold tabular-nums text-ink">
@@ -569,7 +613,7 @@ export function TacticalMatchupPanel({
 
       {data.auto_insights.length > 0 ? (
         <div className="dash-card-footer block">
-          <ul className="space-y-1 text-[11.5px] text-ink-secondary">
+          <ul className="space-y-1 text-xs text-ink-secondary">
             {data.auto_insights.slice(0, 3).map((insight, idx) => (
               <li key={idx} className="flex items-start gap-2">
                 <span

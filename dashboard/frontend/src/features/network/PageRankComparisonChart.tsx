@@ -8,6 +8,7 @@ import {
   CHART_FONT_MONO,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
@@ -85,6 +86,13 @@ export function PageRankComparisonChart({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as (
+          point: [number, number],
+          params: unknown,
+          dom: unknown,
+          rect: unknown,
+          size: { contentSize: [number, number]; viewSize: [number, number] },
+        ) => [number, number],
         formatter: (params: unknown) => {
           const p = params as { dataIndex?: number; seriesType?: string };
           if (p.seriesType !== "scatter") return "";
@@ -92,12 +100,12 @@ export function PageRankComparisonChart({
           if (!r) return "";
           return `<div style="font-weight:700">${r.team}</div>
                   <div>Hạng BXH điểm: <strong>#${r.rank_points}</strong> (${r.pts} đ)</div>
-                  <div>Hạng ${isExpert ? "PageRank" : "mạng lưới"}: <strong>#${r.rank_pagerank}</strong></div>
+                  <div>Hạng ${isExpert ? "PageRank" : "vị thế mạng lưới"}: <strong>#${r.rank_pagerank}</strong></div>
                   <div>Chênh lệch: <span style="font-family:${CHART_FONT_MONO}">${r.rank_gap >= 0 ? "+" : ""}${r.rank_gap}</span></div>`;
         },
       },
-      // Fixed: yAxis.nameLocation = "middle" + grid.left = 56 avoids overlapping X=20!
-      grid: { top: 18, left: 56, right: 20, bottom: 48 },
+      // Fixed: yAxis.nameLocation = "middle" + grid.left = 56 avoids overlapping X=20; 24px outer padding
+      grid: { top: 24, left: 56, right: 24, bottom: 52 },
       xAxis: {
         type: "value",
         min: 1,
@@ -105,9 +113,9 @@ export function PageRankComparisonChart({
         inverse: true,
         name: "Hạng BXH thực tế",
         nameLocation: "middle",
-        nameGap: 28,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        nameGap: 30,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       yAxis: {
@@ -115,11 +123,11 @@ export function PageRankComparisonChart({
         min: 1,
         max: 20,
         inverse: true,
-        name: isExpert ? "Hạng PageRank" : "Hạng mạng lưới",
+        name: isExpert ? "Hạng PageRank" : "Hạng vị thế mạng lưới",
         nameLocation: "middle",
         nameGap: 36,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series: [
@@ -150,7 +158,7 @@ export function PageRankComparisonChart({
                     position: "right",
                     formatter: r.team,
                     color: palette.textPrimary,
-                    fontSize: 11,
+                    fontSize: 12,
                     fontWeight: 600,
                   }
                 : undefined,
@@ -173,21 +181,21 @@ export function PageRankComparisonChart({
               <span>
                 {isExpert
                   ? `PageRank cuối mùa so với BXH ${selectedSeason}`
-                  : `Sức mạnh mạng lưới so với thứ hạng mùa ${selectedSeason}`}
+                  : `Chỉ số vị thế mạng lưới so với thứ hạng mùa ${selectedSeason}`}
               </span>
               <TermHelp term="pagerank" />
             </h3>
             <p className="dash-card-subtitle">
               {isExpert
                 ? `Mùa ${selectedSeason}: Spearman ρ = ${rhoExpertStr} · Tính trên cả mùa (TB các mùa: ${spearmanMean.toFixed(4).replace(".", ",")})`
-                : `Mùa ${selectedSeason}: độ khớp thứ hạng Spearman = ${rhoStr} (TB các mùa: ${spearmanMean.toFixed(2).replace(".", ",")})`}
+                : `Mùa ${selectedSeason}: mức tương đồng thứ hạng = ${rhoStr} (TB các mùa: ${spearmanMean.toFixed(2).replace(".", ",")})`}
             </p>
           </div>
           <select
             aria-label="Chọn mùa cho PageRank"
             value={selectedSeason}
             onChange={(e) => onSelectSeason(e.target.value)}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 font-mono text-xs text-ink outline-none"
+            className="min-h-[44px] min-w-[44px] md:min-h-[30px] rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 font-mono text-xs text-ink outline-none cursor-pointer"
           >
             {availableSeasons.map((s) => (
               <option key={s} value={s}>
@@ -203,7 +211,7 @@ export function PageRankComparisonChart({
           <div className="border-t border-hairline pt-3 space-y-2">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-ink-muted text-[11px] border-b border-hairline">
+                <tr className="text-ink-muted text-xs border-b border-hairline">
                   <th className="py-1.5 text-left">CLB</th>
                   <th className="py-1.5 text-right">Điểm</th>
                   <th className="py-1.5 text-right">Hạng BXH</th>
@@ -241,7 +249,7 @@ export function PageRankComparisonChart({
               <button
                 type="button"
                 onClick={() => setShowAllRows((v) => !v)}
-                className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                className="w-full min-h-[44px] min-w-[44px] md:min-h-[30px] inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
               >
                 {showAllRows ? (
                   <>

@@ -7,7 +7,10 @@ import { AlertTriangle, ArrowDownRight, ChevronDown, Database, Info, ScanLine } 
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, escapeHtml, getHeatmapLabelColor, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import { CHART_FONT_MONO, escapeHtml, getLabPalette, getLabTooltipStyle, getReadableTextOnBg, interpolateHex } from "@/components/charts/chartTheme";
+
+const COVERAGE_STOPS_DARK = ["#131C28", "#0F3B36", "#065F46", "#10B981", "#34D399"] as const;
+const COVERAGE_STOPS_LIGHT = ["#F1F5F9", "#A7F3D0", "#34D399", "#047857", "#065F46"] as const;
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
@@ -44,40 +47,43 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
           return cell ? `<strong>${escapeHtml(cell.metric)}</strong><br/>Mùa ${escapeHtml(cell.season)}<br/>${number(cell.n_valid)} / ${number(cell.n_total)} trận<br/><strong>${cell.coverage_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}% có dữ liệu</strong>` : "";
         },
       },
-      grid: { top: 10, left: 130, right: 16, bottom: 100 },
+      grid: { top: 10, left: 142, right: 16, bottom: 108 },
       xAxis: {
         type: "category", data: seasons, splitArea: { show: false },
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: palette.textMuted, rotate: 45, fontSize: 10, fontFamily: CHART_FONT_MONO, interval: 0 },
+        axisLabel: { color: palette.textMuted, rotate: 45, fontSize: 12, fontFamily: CHART_FONT_MONO, interval: 0 },
       },
       yAxis: {
         type: "category", data: data.metrics, inverse: true,
         axisLine: { show: false }, axisTick: { show: false },
-        axisLabel: { color: palette.textSecondary, fontSize: 11, width: 120, overflow: "truncate" },
+        axisLabel: { color: palette.textSecondary, fontSize: 12, width: 132, overflow: "truncate" },
       },
       visualMap: {
         min: 0, max: 100, orient: "horizontal", left: "center", bottom: 1,
         itemWidth: 11, itemHeight: 100, text: ["Đầy đủ", "Thiếu"],
-        textStyle: { color: palette.textMuted, fontSize: 10 },
-        inRange: { color: [palette.subtle, palette.emerald] },
+        textStyle: { color: palette.textMuted, fontSize: 12 },
+        inRange: { color: [...(theme === "dark" ? COVERAGE_STOPS_DARK : COVERAGE_STOPS_LIGHT)] },
         calculable: false,
       },
       dataZoom: [
-        { type: "slider", xAxisIndex: 0, bottom: 40, height: 13, borderColor: palette.hairline, showDetail: false, brushSelect: false, start: 0, end: 100 },
+        { type: "slider", xAxisIndex: 0, bottom: 44, height: 14, borderColor: palette.hairline, showDetail: false, brushSelect: false, start: 0, end: 100 },
         { type: "inside", xAxisIndex: 0, zoomOnMouseWheel: false, moveOnMouseWheel: false },
       ],
       series: [{
         type: "heatmap", itemStyle: { borderColor: palette.surface, borderWidth: 2 },
-        label: { show: true, fontSize: 9, fontFamily: CHART_FONT_MONO, formatter: (p: unknown) => `${Math.round((p as { value: number[] }).value[2] ?? 0)}` },
+        label: { show: true, fontSize: 12, fontFamily: CHART_FONT_MONO, formatter: (p: unknown) => `${Math.round((p as { value: number[] }).value[2] ?? 0)}` },
         emphasis: { itemStyle: { borderColor: palette.textSecondary, borderWidth: 2 } },
-        data: data.coverage.map((cell) => ({
-          value: [seasons.indexOf(cell.season), data.metrics.indexOf(cell.metric), cell.coverage_pct],
-          label: { color: getHeatmapLabelColor(cell.coverage_pct / 100, theme) },
-          ...(cell.season === activeSeason ? { itemStyle: { borderColor: palette.borderStrong, borderWidth: 2 } } : {}),
-        })),
+        data: data.coverage.map((cell) => {
+          const stops = theme === "dark" ? COVERAGE_STOPS_DARK : COVERAGE_STOPS_LIGHT;
+          return {
+            value: [seasons.indexOf(cell.season), data.metrics.indexOf(cell.metric), cell.coverage_pct],
+            label: { color: getReadableTextOnBg(interpolateHex(stops, cell.coverage_pct / 100), theme) },
+            ...(cell.season === activeSeason ? { itemStyle: { borderColor: palette.borderStrong, borderWidth: 2 } } : {}),
+          };
+        }),
       }],
       media: [
-        { query: { maxWidth: 760 }, option: { grid: { left: 101 }, yAxis: { axisLabel: { width: 94, fontSize: 10 } }, series: [{ label: { show: false } }], dataZoom: [{ start: 65, end: 100 }] } },
+        { query: { maxWidth: 760 }, option: { grid: { left: 118 }, yAxis: { axisLabel: { width: 108, fontSize: 12 } }, series: [{ label: { show: false } }], dataZoom: [{ start: 65, end: 100 }] } },
       ],
     };
   }, [activeSeason, data, palette, theme]);
@@ -104,7 +110,7 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
     <div className="space-y-5" aria-busy={query.isFetching}>
       <div className="flex flex-col gap-3 border-l-2 border-info-mark pl-4 sm:flex-row sm:items-start sm:justify-between">
         <div>
-          <div className="mb-1 flex items-center gap-2 text-[10px] font-semibold uppercase tracking-[0.18em] text-info-ink"><ScanLine size={13} /> EDA · Kiểm định dữ liệu</div>
+          <div className="mb-1 flex items-center gap-2 text-xs font-semibold uppercase tracking-[0.14em] text-info-ink"><ScanLine size={13} /> EDA · Kiểm định dữ liệu</div>
           <h2 className="text-xl font-semibold tracking-tight text-ink">
             {data.season === "all" ? `Độ phủ dữ liệu qua ${data.seasons.length} mùa` : `Độ phủ dữ liệu mùa ${data.season}`}
           </h2>
@@ -135,7 +141,7 @@ export function EdaDataQualityView({ season: seasonProp }: { season?: string } =
       </section>
 
       <details className="group rounded-lg border border-hairline bg-surface">
-        <summary className="flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs sm:px-5 [&::-webkit-details-marker]:hidden">
+        <summary className="flex min-h-[44px] cursor-pointer list-none flex-wrap items-center justify-between gap-3 px-4 py-3.5 text-xs sm:px-5 [&::-webkit-details-marker]:hidden">
           <span className="inline-flex min-w-0 items-start gap-2.5 text-ink-secondary">
             <QualityIcon size={16} className={`mt-0.5 shrink-0 ${warnings ? "text-warning-ink" : "text-info-ink"}`} aria-hidden="true" />
             <span className="leading-relaxed"><strong className="font-semibold text-ink">Kiểm tra tính nhất quán</strong><span className="mx-1.5" aria-hidden="true">·</span>{qualitySummary}</span>

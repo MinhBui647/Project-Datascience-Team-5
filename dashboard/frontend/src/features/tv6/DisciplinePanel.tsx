@@ -17,9 +17,9 @@ function Delta({ v, avg, k }: { v: number | null; avg: number | null; k: Key }) 
   if (k === "red_pg") return null;
   if (v === null || avg === null || avg === 0) return null;
   const d = v / avg - 1;
-  if (Math.abs(d) < 0.1) return <span className="text-[10.5px] text-ink-muted"> ≈ TB</span>;
+  if (Math.abs(d) < 0.1) return <span className="text-xs text-ink-muted"> ≈ TB</span>;
   return (
-    <span className={`text-[10.5px] ${d > 0 ? "text-warning-ink" : "text-ink-muted"}`}>
+    <span className={`text-xs ${d > 0 ? "text-warning-ink" : "text-ink-muted"}`}>
       {" "}
       {d > 0 ? "▲" : "▼"} {pct(Math.abs(d))}
     </span>
@@ -49,7 +49,7 @@ export function DisciplinePanel({ data, theme }: { data: Tv6DisciplinePanel; the
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-hairline text-[11px] text-ink-muted">
+              <tr className="border-b border-hairline text-xs text-ink-muted">
                 <th className="py-1.5 pr-2 text-left font-medium">Chỉ số</th>
                 {teams.map(([t, color]) =>
                   t ? (
@@ -92,7 +92,7 @@ export function DisciplinePanel({ data, theme }: { data: Tv6DisciplinePanel; the
               </div>
               <table className="mt-2 w-full">
                 <thead>
-                  <tr className="text-[11px] text-ink-muted">
+                  <tr className="text-xs text-ink-muted">
                     <th className="py-1 text-left font-medium" />
                     <th className="py-1 text-right font-medium">{ref.name}</th>
                     <th className="py-1 text-right font-medium">TB giải</th>
@@ -121,7 +121,7 @@ export function DisciplinePanel({ data, theme }: { data: Tv6DisciplinePanel; the
                   </tr>
                 </tbody>
               </table>
-              {ref.n < 20 ? <p className="mt-1 text-[11px] text-ink-muted">Dưới 20 trận: chênh lệch có thể chỉ là ngẫu nhiên.</p> : null}
+              {ref.n < 20 ? <p className="mt-1 text-xs text-ink-muted">Dưới 20 trận: chênh lệch có thể chỉ là ngẫu nhiên.</p> : null}
             </>
           ) : (
             <p className="mt-1 text-ink-secondary">{data.referee_note}</p>

@@ -5,6 +5,7 @@ import { persist } from "zustand/middleware";
 
 export type LabTab = "predict" | "overview" | "readiness" | "lab";
 export type LabSubTab = "performance" | "diagnostics" | "network" | "quality";
+export type OverviewSubTab = "race_sim" | "club_strength" | "eda_history";
 export type AudienceMode = "general" | "expert";
 export type ThemeMode = "dark" | "light";
 export type StoryId = "title_clash" | "big_upset" | "covid_shock";
@@ -38,8 +39,12 @@ interface DashboardState {
   audienceMode: AudienceMode;
   activeTab: LabTab;
   labSubTab: LabSubTab;
+  overviewSub: OverviewSubTab;
   season: string;
   selectedClub: string;
+  networkClub: string | null;
+  networkView: string;
+  prSeason: string;
   homeTeam: string;
   awayTeam: string;
   inspectMatchId: string | null;
@@ -57,8 +62,12 @@ interface DashboardState {
   toggleAudienceMode: () => void;
   setActiveTab: (tab: LabTab) => void;
   setLabSubTab: (sub: LabSubTab) => void;
+  setOverviewSub: (sub: OverviewSubTab) => void;
   setSeason: (season: string) => void;
   setSelectedClub: (club: string) => void;
+  setNetworkClub: (club: string | null) => void;
+  setNetworkView: (view: string) => void;
+  setPrSeason: (prSeason: string) => void;
   setMatchup: (home: string, away: string) => void;
   swapMatchup: () => void;
   setWhatIfOpen: (open: boolean) => void;
@@ -77,8 +86,12 @@ interface DashboardState {
         | "storyStep"
         | "activeTab"
         | "labSubTab"
+        | "overviewSub"
         | "season"
         | "selectedClub"
+        | "networkClub"
+        | "networkView"
+        | "prSeason"
         | "homeTeam"
         | "awayTeam"
         | "inspectMatchId"
@@ -109,8 +122,12 @@ export const useDashboardStore = create<DashboardState>()(
       audienceMode: "general",
       activeTab: "predict",
       labSubTab: "performance",
-      season: "",
+      overviewSub: "race_sim",
+      season: "2026/27",
       selectedClub: "Arsenal",
+      networkClub: null,
+      networkView: "force",
+      prSeason: "all",
       homeTeam: "Arsenal",
       awayTeam: "Manchester City",
       inspectMatchId: null,
@@ -132,9 +149,13 @@ export const useDashboardStore = create<DashboardState>()(
         })),
       setActiveTab: (activeTab) => set({ activeTab }),
       setLabSubTab: (labSubTab) => set({ activeTab: "lab", labSubTab }),
+      setOverviewSub: (overviewSub) => set({ activeTab: "overview", overviewSub }),
       setSeason: (season) =>
         set({ season, inspectMatchId: null, returnContext: null }),
       setSelectedClub: (selectedClub) => set({ selectedClub }),
+      setNetworkClub: (networkClub) => set({ networkClub }),
+      setNetworkView: (networkView) => set({ networkView }),
+      setPrSeason: (prSeason) => set({ prSeason }),
       setMatchup: (homeTeam, awayTeam) =>
         set({
           homeTeam,
@@ -208,6 +229,7 @@ export const useDashboardStore = create<DashboardState>()(
       inspectClubHistory: (team) =>
         set({
           activeTab: "overview",
+          overviewSub: "club_strength",
           selectedClub: team,
         }),
     }),
@@ -216,8 +238,17 @@ export const useDashboardStore = create<DashboardState>()(
       partialize: (s) => ({
         theme: s.theme,
         audienceMode: s.audienceMode,
-        season: s.season,
       }),
+      merge: (persisted, current) => {
+        const p = persisted as Partial<DashboardState> | undefined;
+        return {
+          ...current,
+          ...(p?.theme === "dark" || p?.theme === "light" ? { theme: p.theme } : {}),
+          ...(p?.audienceMode === "general" || p?.audienceMode === "expert"
+            ? { audienceMode: p.audienceMode }
+            : {}),
+        };
+      },
     },
   ),
 );

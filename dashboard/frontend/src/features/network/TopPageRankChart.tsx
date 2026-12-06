@@ -3,7 +3,12 @@
 import { useMemo, useState } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { NetworkNode } from "@/types/forecast";
@@ -78,6 +83,13 @@ export function TopPageRankChart({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as (
+          point: [number, number],
+          params: unknown,
+          dom: unknown,
+          rect: unknown,
+          size: { contentSize: [number, number]; viewSize: [number, number] },
+        ) => [number, number],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -85,15 +97,15 @@ export function TopPageRankChart({
           const n = p ? rows[p.dataIndex] : undefined;
           if (!n) return "";
           return `<div style="font-weight:700">${n.team}</div>
-            <div>${isExpert ? "PageRank toàn giai đoạn" : "Sức mạnh mạng lưới, cả giai đoạn"}: <b>${n.pagerank_alltime.toFixed(2)}</b></div>
+            <div>${isExpert ? "PageRank toàn giai đoạn" : "Chỉ số vị thế mạng lưới (cả giai đoạn)"}: <b>${n.pagerank_alltime.toFixed(2)}</b></div>
             <div>${isExpert ? "PageRank trung bình mỗi mùa" : "Trung bình mỗi mùa"}: <b>${n.mean_season_pagerank.toFixed(3)}</b></div>
             <div>${n.seasons_in_league} mùa · ${n.strength_matches} trận</div>`;
         },
       },
-      grid: { top: 24, left: 128, right: 44, bottom: 24 },
+      grid: { top: 24, left: 140, right: 48, bottom: 24 },
       xAxis: {
         type: "value",
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       yAxis: {
@@ -101,7 +113,7 @@ export function TopPageRankChart({
         data: rows.map((n) => n.team),
         axisTick: { show: false },
         axisLine: { show: false },
-        axisLabel: { color: palette.textSecondary, fontSize: 11 },
+        axisLabel: { color: palette.textSecondary, fontSize: 12 },
       },
       series: [
         {
@@ -119,7 +131,7 @@ export function TopPageRankChart({
             position: "right",
             color: palette.textSecondary,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10,
+            fontSize: 12,
             // Per-season means sit close together (several clubs ~1.20), so show 3 decimals there
             formatter: (p: unknown) => Number((p as { value: number }).value).toFixed(mode === "per_season" ? 3 : 2),
           },
@@ -129,7 +141,7 @@ export function TopPageRankChart({
                   silent: true,
                   symbol: "none",
                   lineStyle: { color: palette.textMuted, type: "dashed" },
-                  label: { formatter: "Trung bình = 1", color: palette.textMuted, fontSize: 10 },
+                  label: { formatter: "Trung bình = 1", color: palette.textSecondary, fontSize: 12 },
                   data: [{ xAxis: 1 }],
                 }
               : undefined,
@@ -143,7 +155,7 @@ export function TopPageRankChart({
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title">
-            Top {TOP_N} {isExpert ? "PageRank" : "sức mạnh mạng lưới"}
+            Top {TOP_N} {isExpert ? "PageRank" : "chỉ số vị thế mạng lưới"}
           </h3>
           <p className="dash-card-subtitle">1 là mức trung bình của một CLB</p>
         </div>
@@ -159,7 +171,7 @@ export function TopPageRankChart({
       </div>
       <div className="dash-card-body space-y-3">
         <EChartBase option={option} height={320} ariaLabel="Top CLB theo sức mạnh mạng lưới" />
-        <p className="text-xs text-ink-secondary leading-relaxed">
+        <p className="text-xs text-ink-secondary leading-relaxed max-w-[68ch]">
           {mode === "alltime" ? (
             <>
               Thứ hạng cả giai đoạn gắn sát số mùa tham dự

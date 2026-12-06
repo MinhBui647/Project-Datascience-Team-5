@@ -94,6 +94,7 @@ export function PredictorView({
   const setWhatIf = useDashboardStore((s) => s.setWhatIf);
   const resetWhatIf = useDashboardStore((s) => s.resetWhatIf);
   const goBackToReturnContext = useDashboardStore((s) => s.goBackToReturnContext);
+  const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
 
   const isExpert = audienceMode === "expert";
   const [copyState, setCopyState] = useState<"idle" | "copied" | "error">("idle");
@@ -309,7 +310,7 @@ export function PredictorView({
           <button
             type="button"
             onClick={goBackToReturnContext}
-            className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer transition-colors"
+            className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-hairline bg-surface px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:bg-subtle hover:text-ink cursor-pointer transition-colors"
           >
             <ArrowLeft size={13} />
             <span>Quay lại {returnContext.label}</span>
@@ -339,7 +340,7 @@ export function PredictorView({
             <button
               type="button"
               onClick={handleCopyBrief}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-hairline-strong bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer transition-colors"
             >
               {copyState === "copied" ? (
                 <>
@@ -377,7 +378,7 @@ export function PredictorView({
                   key={`${p.home}-${p.away}`}
                   type="button"
                   onClick={() => setMatchup(p.home, p.away)}
-                  className={`inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
+                  className={`inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1.5 rounded-lg border px-2.5 py-1 text-xs font-medium cursor-pointer transition-colors ${
                     isActive
                       ? "border-positive-border bg-positive-bg text-ink font-semibold"
                       : "border-hairline bg-subtle text-ink-secondary hover:border-hairline-strong hover:text-ink"
@@ -401,7 +402,7 @@ export function PredictorView({
               <select
                 value={homeTeam}
                 onChange={(e) => setMatchup(e.target.value, awayTeam)}
-                className="w-full rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none focus:border-positive-mark"
+                className="w-full min-h-[44px] md:min-h-[40px] rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none focus:border-positive-mark"
               >
                 {availableTeams.map((t) => (
                   <option key={t} value={t} disabled={t === awayTeam}>
@@ -416,7 +417,7 @@ export function PredictorView({
               onClick={swapMatchup}
               aria-label="Đổi sân nhà và sân khách"
               title="Đổi sân nhà / sân khách"
-              className="inline-flex h-10 items-center justify-center rounded-lg border border-hairline bg-subtle px-3 text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
+              className="inline-flex min-h-[44px] min-w-[44px] md:min-h-10 md:h-10 items-center justify-center rounded-lg border border-hairline bg-subtle px-3 text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
             >
               <ArrowLeftRight size={16} />
             </button>
@@ -426,7 +427,7 @@ export function PredictorView({
               <select
                 value={awayTeam}
                 onChange={(e) => setMatchup(homeTeam, e.target.value)}
-                className="w-full rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none focus:border-info-mark"
+                className="w-full min-h-[44px] md:min-h-[40px] rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none focus:border-info-mark"
               >
                 {availableTeams.map((t) => (
                   <option key={t} value={t} disabled={t === homeTeam}>
@@ -440,7 +441,7 @@ export function PredictorView({
               type="button"
               onClick={() => setWhatIfOpen(!whatIfOpen)}
               aria-expanded={whatIfOpen}
-              className={`inline-flex h-10 items-center justify-center gap-2 rounded-lg border px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
+              className={`inline-flex min-h-[44px] md:min-h-10 md:h-10 items-center justify-center gap-2 rounded-lg border px-3.5 text-xs font-semibold cursor-pointer transition-colors ${
                 whatIfOpen || whatIfDirty
                   ? "border-info-border bg-info-bg text-info-ink"
                   : "border-hairline bg-subtle text-ink-secondary hover:text-ink"
@@ -455,7 +456,7 @@ export function PredictorView({
           <div className="flex justify-end">
             <Link
               href={`/phan-tich-truoc-tran?home=${encodeURIComponent(homeTeam)}&away=${encodeURIComponent(awayTeam)}`}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-positive-border bg-positive-bg px-3 py-1.5 text-xs font-semibold text-positive-ink hover:brightness-110"
+              className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-positive-border bg-positive-bg px-3 py-1.5 text-xs font-semibold text-positive-ink hover:brightness-110"
             >
               Phân tích sâu trước trận →
             </Link>
@@ -488,7 +489,13 @@ export function PredictorView({
                 ) : null}
               </div>
               <p className="text-xs text-ink-secondary">
-                Bộ suy luận tương tác (<span className="font-mono">final_models.joblib</span>) · Mốc gốc:{" "}
+                {isExpert ? (
+                  <>
+                    Mô hình suy luận tương tác tại chỗ (<span className="font-mono">final_models.joblib</span>) · Mốc gốc:{" "}
+                  </>
+                ) : (
+                  <>Bộ mô hình tương tác (giả lập kịch bản) · Mốc gốc: </>
+                )}
                 {baseline &&
                 baseline.home_club.team_name === homeTeam &&
                 baseline.away_club.team_name === awayTeam ? (
@@ -501,8 +508,10 @@ export function PredictorView({
                   <span className="text-ink-muted">Đang tính mốc gốc...</span>
                 )}
               </p>
-              <p className="text-[11.5px] text-ink-muted">
-                Bộ suy luận tương tác What-If (tính theo trạng thái hiện tại, có thể chênh vài % so với bản chốt theo lịch của hệ thống bên dưới).
+              <p className="text-xs text-ink-muted max-w-[68ch] leading-relaxed">
+                {isExpert
+                  ? "Hai mô hình khác nguồn dữ liệu tức thời: bản 4a · M3 tổng hợp là kết quả chốt chính thức theo lịch của hệ thống; mô hình suy luận tương tác tại chỗ tính trực tiếp theo tham số giả lập What-If hiện tại nên có thể chênh ±1–3%."
+                  : "Tính trực tiếp theo các thanh trượt giả lập bên dưới; có thể chênh ±1–3% so với nhận định chính theo lịch của hệ thống."}
               </p>
             </div>
 
@@ -511,7 +520,7 @@ export function PredictorView({
                 <button
                   type="button"
                   onClick={resetWhatIf}
-                  className="inline-flex items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                  className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1 rounded-lg border border-hairline bg-surface px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
                 >
                   <RotateCcw size={12} /> Đặt lại gốc
                 </button>
@@ -520,7 +529,7 @@ export function PredictorView({
                 type="button"
                 onClick={() => setWhatIfOpen(!whatIfOpen)}
                 aria-expanded={whatIfOpen}
-                className="inline-flex items-center gap-1.5 rounded-lg border border-info-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-info-ink hover:bg-subtle cursor-pointer"
+                className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-info-border bg-surface px-2.5 py-1.5 text-xs font-semibold text-info-ink hover:bg-subtle cursor-pointer"
               >
                 <Sliders size={12} />
                 <span>{whatIfOpen ? "Thu gọn Sandbox" : "Mở thanh trượt giả lập"}</span>
@@ -550,7 +559,7 @@ export function PredictorView({
                             goalsAway: sc.goalsAway,
                           })
                         }
-                        className="rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-[11.5px] font-medium text-ink-secondary hover:border-hairline-strong hover:text-ink cursor-pointer"
+                        className="inline-flex min-h-[44px] md:min-h-[28px] items-center rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium text-ink-secondary hover:border-hairline-strong hover:text-ink cursor-pointer"
                       >
                         {sc.label}
                       </button>
@@ -559,7 +568,7 @@ export function PredictorView({
                   <button
                     type="button"
                     onClick={resetWhatIf}
-                    className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer"
+                    className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 text-xs font-medium text-ink-muted hover:text-ink cursor-pointer px-2"
                   >
                     <RotateCcw size={12} /> Đặt lại gốc
                   </button>
@@ -782,6 +791,14 @@ export function PredictorView({
       <SystemPredictionCard
         homeTeam={homeTeam}
         awayTeam={awayTeam}
+        matrixTopScores={
+          !whatIfDirty && data?.top_scores
+            ? data.top_scores.map((s) => ({
+                score: s.score,
+                probability_pct: Number((s.probability * 100).toFixed(1)),
+              }))
+            : undefined
+        }
         onSelectMatch={(h, a, mId) => {
           setMatchup(h, a);
           setSelectedSystemMatch(
@@ -801,16 +818,21 @@ export function PredictorView({
 
       {!query.isError && data && briefing ? (
         <>
-          {/* Hero Prediction Stage từ final_models.joblib: chỉ hiện ở Chuyên sâu hoặc khi mở Sandbox */}
+          {/* Hero Prediction Stage: chỉ hiện ở Chuyên sâu hoặc khi mở Sandbox */}
           {isExpert || whatIfOpen ? (
             <div className="dash-card">
               <div className="dash-card-header bg-subtle/40">
                 <div className="flex flex-wrap items-center gap-2 text-xs">
                   <span className="font-semibold text-ink">
-                    {whatIfOpen
-                      ? "Kết quả giả lập từ Bộ suy luận tương tác (final_models.joblib)"
-                      : "Phân tích chuyên sâu · Bộ suy luận tương tác (final_models.joblib)"}
+                    {isExpert
+                      ? "Mô hình suy luận tương tác tại chỗ (dùng cho giả lập What-If)"
+                      : "Bộ mô hình tương tác (giả lập kịch bản)"}
                   </span>
+                  {whatIfOpen ? (
+                    <Badge tone="info" size="sm">
+                      Đang mở giả lập
+                    </Badge>
+                  ) : null}
                   {baseline &&
                   baseline.home_club.team_name === data.home_club.team_name &&
                   baseline.away_club.team_name === data.away_club.team_name ? (
@@ -824,8 +846,10 @@ export function PredictorView({
                 </div>
               </div>
               <div className="dash-card-body space-y-5">
-              <p className="rounded-lg border border-info-border/50 bg-info-bg/20 px-3 py-2 text-xs text-ink-secondary">
-                Bộ suy luận tương tác What-If (tính theo trạng thái hiện tại, có thể chênh vài % so với bản chốt theo lịch của hệ thống 4a ở thẻ trên).
+              <p className="rounded-lg border border-info-border/50 bg-info-bg/20 px-3 py-2 text-xs text-ink-secondary max-w-[68ch] leading-relaxed">
+                {isExpert
+                  ? "Hai mô hình khác nguồn dữ liệu tức thời: bản 4a · M3 tổng hợp là kết quả chốt chính thức theo lịch của hệ thống; mô hình suy luận tương tác tại chỗ tính trực tiếp theo tham số giả lập What-If hiện tại nên có thể chênh ±1–3%."
+                  : "Bộ mô hình tương tác tính trực tiếp theo tham số giả lập What-If hiện tại nên có thể chênh ±1–3% so với nhận định chính ở thẻ trên."}
               </p>
               <div className="grid grid-cols-1 lg:grid-cols-[1fr_auto_1fr] items-center gap-6">
                 {/* Home Side */}
@@ -837,12 +861,16 @@ export function PredictorView({
                     size="lg"
                   />
                   <div>
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-positive-ink">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-positive-ink">
                       Chủ nhà · Home
                     </div>
-                    <div className="text-xl font-bold text-ink">
+                    <Link
+                      href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(data.home_club.team_name)}`}
+                      onClick={() => inspectClubHistory(data.home_club.team_name)}
+                      className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-xl font-bold text-ink hover:text-positive-ink hover:underline"
+                    >
                       {data.home_club.team_name}
-                    </div>
+                    </Link>
                     <div className="font-mono text-xs text-ink-muted mt-0.5">
                       {isExpert ? "λ kỳ vọng: " : "Số bàn dự kiến: "}
                       <strong className="text-ink">
@@ -879,7 +907,7 @@ export function PredictorView({
                           suffix="%"
                         />
                       </div>
-                      <div className="text-[11px] text-ink-muted">Chủ thắng</div>
+                      <div className="text-xs text-ink-muted">Chủ thắng</div>
                     </div>
                     <div>
                       <div className="text-2xl font-bold text-warning-ink tabular-nums">
@@ -889,7 +917,7 @@ export function PredictorView({
                           suffix="%"
                         />
                       </div>
-                      <div className="text-[11px] text-ink-muted">Hòa</div>
+                      <div className="text-xs text-ink-muted">Hòa</div>
                     </div>
                     <div>
                       <div className="text-3xl font-bold text-info-ink tabular-nums">
@@ -899,7 +927,7 @@ export function PredictorView({
                           suffix="%"
                         />
                       </div>
-                      <div className="text-[11px] text-ink-muted">Khách thắng</div>
+                      <div className="text-xs text-ink-muted">Khách thắng</div>
                     </div>
                   </div>
                 </div>
@@ -907,12 +935,16 @@ export function PredictorView({
                 {/* Away Side */}
                 <div className="flex items-center justify-start lg:justify-end gap-4">
                   <div className="lg:text-right order-2 lg:order-1">
-                    <div className="text-[11px] font-semibold uppercase tracking-wider text-info-ink">
+                    <div className="text-xs font-semibold uppercase tracking-wider text-info-ink">
                       Đội khách · Away
                     </div>
-                    <div className="text-xl font-bold text-ink">
+                    <Link
+                      href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(data.away_club.team_name)}`}
+                      onClick={() => inspectClubHistory(data.away_club.team_name)}
+                      className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-xl font-bold text-ink hover:text-info-ink hover:underline"
+                    >
                       {data.away_club.team_name}
-                    </div>
+                    </Link>
                     <div className="font-mono text-xs text-ink-muted mt-0.5">
                       {isExpert ? "λ kỳ vọng: " : "Số bàn dự kiến: "}
                       <strong className="text-ink">
@@ -955,14 +987,14 @@ export function PredictorView({
                     <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                       Tóm tắt tự động từ xác suất
                     </div>
-                    <p className="text-sm font-medium text-ink mt-0.5 leading-relaxed">
+                    <p className="text-sm font-medium text-ink mt-0.5 leading-relaxed max-w-[68ch]">
                       {briefing.headline}
                     </p>
                   </div>
                 </div>
 
                 <div className="space-y-2 pt-2 border-t border-hairline/70">
-                  <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                  <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                     3 lý do chính đứng sau dự đoán
                   </div>
                   <div className="grid grid-cols-1 md:grid-cols-3 gap-2">
@@ -972,7 +1004,7 @@ export function PredictorView({
                         className="rounded-lg border border-hairline bg-surface px-3 py-2.5 text-xs"
                       >
                         <div className="font-semibold text-ink">{r.title}</div>
-                        <div className="text-ink-muted mt-1 leading-relaxed">
+                        <div className="text-ink-muted mt-1 leading-relaxed max-w-[68ch]">
                           {r.detail}
                         </div>
                       </div>
@@ -1073,7 +1105,7 @@ export function PredictorView({
                   return (
                     <div className="rounded-xl border border-hairline bg-subtle/60 p-3.5 space-y-2">
                       <div className="flex items-center justify-between">
-                        <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+                        <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
                           Đối chiếu 3 mô hình suy luận (M3 / M4 / M7)
                         </span>
                         <TermHelp term="log_loss" />
@@ -1085,7 +1117,7 @@ export function PredictorView({
 
                 return (
                   <details className="group rounded-xl border border-hairline bg-subtle/60 px-3.5 py-2.5">
-                    <summary className="flex items-center justify-between gap-2 text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer list-none">
+                    <summary className="flex min-h-[44px] md:min-h-[28px] items-center justify-between gap-2 text-xs font-semibold text-ink-secondary hover:text-ink cursor-pointer list-none">
                       <span>Xem đối chiếu 3 góc nhìn mô hình</span>
                       <ChevronDown
                         size={14}

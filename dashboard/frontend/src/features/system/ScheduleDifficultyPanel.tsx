@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { EChartsOption } from "echarts";
+import type { CustomSeriesRenderItemReturn, EChartsOption, TooltipComponentOption } from "echarts";
 import { AlertTriangle, ArrowUpRight, CalendarClock, Flame, Home, Plane } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
@@ -11,6 +11,7 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
@@ -19,6 +20,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { forecastApi } from "@/lib/api";
 import { cn } from "@/lib/cn";
+import { formatVerdictLabel, sanitizeAudienceText } from "@/lib/formatters";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { ScheduleRow, SystemClubIntelResponse } from "@/types/system";
 
@@ -36,6 +38,20 @@ function getReadinessTone(verdict: string | null | undefined) {
   if (v.includes("pass") || v.includes("ready") || v === "ok") return "positive" as const;
   if (v.includes("fail") || v.includes("block")) return "negative" as const;
   return "warning" as const;
+}
+
+function subscribeNarrowMedia(cb: () => void) {
+  const mq = window.matchMedia("(max-width: 639px)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+function getNarrowMediaSnapshot() {
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
+function getNarrowMediaServerSnapshot() {
+  return false;
 }
 
 function getVenueLabel(venue: "home" | "away" | "unknown"): string {
@@ -58,10 +74,17 @@ export function ScheduleDifficultyPanel({
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
 
+  const isControlledClub = propSelectedClub !== undefined;
   const selectedClub = propSelectedClub ?? storeClub;
   const onSelectClub = propOnSelectClub ?? storeSetClub;
   const isExpert = audienceMode === "expert";
   const palette = getLabPalette(theme);
+  const selectedTextColor = theme === "light" ? "#0369A1" : palette.sky;
+  const isNarrow = useSyncExternalStore(
+    subscribeNarrowMedia,
+    getNarrowMediaSnapshot,
+    getNarrowMediaServerSnapshot,
+  );
 
   const query = useQuery({
     queryKey: ["system", "club-intel"],
@@ -148,6 +171,7 @@ export function ScheduleDifficultyPanel({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -164,34 +188,38 @@ export function ScheduleDifficultyPanel({
           const ownEloHtml = isExpert
             ? `<div>Elo CLB: <strong style="font-family:${CHART_FONT_MONO}">${row.own_elo !== null ? row.own_elo.toFixed(0) : "—"}</strong> · Số trận sân nhà: <strong style="font-family:${CHART_FONT_MONO}">${row.n_home}/${row.n_matches}</strong></div>`
             : "";
+          const verdictText = row.verdict ? sanitizeAudienceText(row.verdict, isExpert) : "";
 
           return `
             <div style="font-weight:700;margin-bottom:4px">#${row.difficulty_rank} ${escapeHtml(row.team)}</div>
-            <div>Elo TB đối thủ: <strong style="font-family:${CHART_FONT_MONO}">${eloStr}</strong></div>
+            <div>${isExpert ? "Elo TB đối thủ" : "Sức mạnh TB đối thủ"}: <strong style="font-family:${CHART_FONT_MONO}">${eloStr}</strong></div>
             <div>Điểm kỳ vọng chuỗi trận: <strong style="font-family:${CHART_FONT_MONO}">${expPtsStr}</strong></div>
             <div>Đối thủ khó nhất: <strong>${escapeHtml(row.hardest_opponent || "—")}</strong></div>
             ${ownEloHtml}
-            <div style="margin-top:4px;font-size:11px;color:${palette.textSecondary}">${escapeHtml(row.verdict)}</div>
+            ${verdictText ? `<div style="margin-top:4px;font-size:12px;color:${palette.textSecondary}">${escapeHtml(verdictText)}</div>` : ""}
           `;
         },
       },
-      grid: { top: 18, left: 142, right: 98, bottom: 38 },
+      grid: isNarrow
+        ? { top: 18, left: 24, right: 24, bottom: 48 }
+        : { top: 18, left: 162, right: 108, bottom: 44 },
       xAxis: {
         type: "value",
         min: minElo,
         max: maxElo,
-        name: "Elo TB đối thủ",
+        name: isExpert ? "Elo TB đối thủ" : "Sức mạnh TB đối thủ",
         nameLocation: "middle",
-        nameGap: 24,
+        nameGap: 26,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: {
           lineStyle: { color: palette.hairline, type: "dashed" },
@@ -203,35 +231,39 @@ export function ScheduleDifficultyPanel({
         inverse: true,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: {
-          fontFamily: CHART_FONT_SANS,
-          fontSize: 11,
-          formatter: (val: string) => {
-            const row = sortedRows.find((r) => r.team === val);
-            const prefix = row ? `#${row.difficulty_rank} ` : "";
-            return val === activeRow?.team
-              ? `{sel|${prefix}${val}}`
-              : `{norm|${prefix}${val}}`;
-          },
-          rich: {
-            sel: {
-              color: palette.sky,
-              fontWeight: 700,
-              fontSize: 11.5,
+        axisLabel: isNarrow
+          ? { show: false }
+          : {
               fontFamily: CHART_FONT_SANS,
+              fontSize: 12,
+              width: 150,
+              overflow: "truncate",
+              formatter: (val: string) => {
+                const row = sortedRows.find((r) => r.team === val);
+                const prefix = row ? `#${row.difficulty_rank} ` : "";
+                return val === activeRow?.team
+                  ? `{sel|${prefix}${val}}`
+                  : `{norm|${prefix}${val}}`;
+              },
+              rich: {
+                sel: {
+                  color: selectedTextColor,
+                  fontWeight: 700,
+                  fontSize: 12,
+                  fontFamily: CHART_FONT_SANS,
+                },
+                norm: {
+                  color: palette.textSecondary,
+                  fontWeight: 500,
+                  fontSize: 12,
+                  fontFamily: CHART_FONT_SANS,
+                },
+              },
             },
-            norm: {
-              color: palette.textSecondary,
-              fontWeight: 500,
-              fontSize: 11,
-              fontFamily: CHART_FONT_SANS,
-            },
-          },
-        },
       },
       series: [
         {
-          name: "Elo TB đối thủ",
+          name: isExpert ? "Elo TB đối thủ" : "Sức mạnh TB đối thủ",
           type: "bar",
           barWidth: 5,
           data: barData,
@@ -242,27 +274,83 @@ export function ScheduleDifficultyPanel({
           type: "scatter",
           data: dotData,
           z: 3,
-          label: {
-            show: true,
-            position: "right",
-            distance: 8,
-            fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
-            color: palette.textSecondary,
-            formatter: (params: unknown) => {
-              const p = params as { dataIndex?: number };
-              const row = typeof p.dataIndex === "number" ? sortedRows[p.dataIndex] : undefined;
-              if (!row) return "";
-              const elo = row.difficulty !== null ? row.difficulty.toFixed(0) : "—";
-              const pts =
-                row.expected_points !== null ? `${row.expected_points.toFixed(1)}đ` : "—";
-              return `${elo} · ${pts}`;
-            },
-          },
+          label: isNarrow
+            ? { show: false }
+            : {
+                show: true,
+                position: "right",
+                distance: 8,
+                fontFamily: CHART_FONT_MONO,
+                fontSize: 12,
+                color: palette.textSecondary,
+                formatter: (params: unknown) => {
+                  const p = params as { dataIndex?: number };
+                  const row = typeof p.dataIndex === "number" ? sortedRows[p.dataIndex] : undefined;
+                  if (!row) return "";
+                  const elo = row.difficulty !== null ? row.difficulty.toFixed(0) : "—";
+                  const pts =
+                    row.expected_points !== null ? `${row.expected_points.toFixed(1)}đ` : "—";
+                  return `${elo} · ${pts}`;
+                },
+              },
         },
+        ...(isNarrow
+          ? [
+              {
+                name: "Nhãn CLB",
+                type: "custom" as const,
+                silent: true,
+                tooltip: { show: false },
+                z: 4,
+                renderItem: (params: unknown, api: { coord: (val: [number, number]) => number[] }) => {
+                  const p = params as { dataIndex?: number };
+                  const idx = p.dataIndex ?? 0;
+                  const row = sortedRows[idx];
+                  if (!row) return null;
+                  const yCenter = api.coord([minElo, idx])[1] ?? 0;
+                  const leftX = api.coord([minElo, idx])[0] ?? 24;
+                  const rightX = api.coord([maxElo, idx])[0] ?? 300;
+                  const isSel = row.team === activeRow?.team;
+                  const elo = row.difficulty !== null ? row.difficulty.toFixed(0) : "—";
+                  const pts =
+                    row.expected_points !== null ? `${row.expected_points.toFixed(1)}đ` : "—";
+                  return {
+                    type: "group",
+                    children: [
+                      {
+                        type: "text",
+                        style: {
+                          text: `#${row.difficulty_rank} ${row.team}`,
+                          x: leftX,
+                          y: yCenter - 8,
+                          fill: isSel ? selectedTextColor : palette.textSecondary,
+                          font: `${isSel ? 700 : 500} 12px ${CHART_FONT_SANS}`,
+                          align: "left",
+                          verticalAlign: "bottom",
+                        },
+                      },
+                      {
+                        type: "text",
+                        style: {
+                          text: `${elo} · ${pts}`,
+                          x: rightX,
+                          y: yCenter - 8,
+                          fill: palette.textSecondary,
+                          font: `500 12px ${CHART_FONT_MONO}`,
+                          align: "right",
+                          verticalAlign: "bottom",
+                        },
+                      },
+                    ],
+                  } satisfies CustomSeriesRenderItemReturn;
+                },
+                data: sortedRows.map((_, idx) => idx),
+              },
+            ]
+          : []),
       ],
     };
-  }, [sortedRows, activeRow?.team, theme, isExpert, palette]);
+  }, [sortedRows, activeRow?.team, theme, isExpert, palette, selectedTextColor, isNarrow]);
 
   const chartEvents = useMemo(
     () => ({
@@ -295,10 +383,14 @@ export function ScheduleDifficultyPanel({
     return (
       <div className="dash-card">
         <EmptyState
-          title="Chưa có dữ liệu độ khó lịch thi đấu (Mô-đun 3)"
-          description="Kiểm tra file schedule_difficulty.csv hoặc trạng thái dữ liệu tại tab Readiness."
+          title={isExpert ? "Chưa có dữ liệu độ khó lịch thi đấu (Mô-đun 3)" : "Chưa có dữ liệu độ khó lịch thi đấu"}
+          description={
+            isExpert
+              ? "Kiểm tra file schedule_difficulty.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+              : "Chưa ghi nhận dữ liệu lịch thi đấu sắp tới. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
           onReset={() => setActiveTab("readiness")}
-          resetLabel="Mở tab Readiness"
+          resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
     );
@@ -318,21 +410,25 @@ export function ScheduleDifficultyPanel({
                 <button
                   type="button"
                   onClick={() => setActiveTab("readiness")}
-                  className="inline-flex items-center gap-1 cursor-pointer group"
+                  className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 >
                   <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
-                    Readiness: {data.readiness_verdict}
-                    <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                    {isExpert
+                      ? `Readiness: ${data.readiness_verdict}`
+                      : formatVerdictLabel(data.readiness_verdict, false)}
+                    <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                   </Badge>
                 </button>
               ) : null}
             </div>
-            <p className="dash-card-subtitle mt-0.5">
-              Xếp hạng từ khó nhất (#1) đến dễ nhất (#20) theo Elo trung bình đối thủ &amp; điểm kỳ vọng.
+            <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
+              {isExpert
+                ? "Xếp hạng từ khó nhất (#1) đến dễ nhất (#20) theo Elo trung bình đối thủ & điểm kỳ vọng."
+                : "Xếp hạng từ khó nhất (#1) đến dễ nhất (#20) theo sức mạnh trung bình của đối thủ và điểm kỳ vọng."}
             </p>
           </div>
 
-          <div className="flex flex-wrap items-center gap-1.5 text-[11px]">
+          <div className="flex flex-wrap items-center gap-1.5 text-xs">
             <Badge tone="negative" size="sm">Khó nhất (1–5)</Badge>
             <Badge tone="positive" size="sm">Dễ nhất (16–20)</Badge>
           </div>
@@ -341,7 +437,7 @@ export function ScheduleDifficultyPanel({
         <div className="p-4 sm:p-5">
           <EChartBase
             option={option}
-            height={540}
+            height={isNarrow ? 840 : 540}
             onEvents={chartEvents}
             ariaLabel="Biểu đồ Lollipop xếp hạng độ khó lịch thi đấu 20 câu lạc bộ"
           />
@@ -376,18 +472,20 @@ export function ScheduleDifficultyPanel({
                 </div>
               </div>
 
-              <select
-                aria-label="Chọn câu lạc bộ xem lịch thi đấu"
-                value={activeRow.team}
-                onChange={(e) => onSelectClub(e.target.value)}
-                className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
-              >
-                {sortedRows.map((r) => (
-                  <option key={r.team} value={r.team}>
-                    #{r.difficulty_rank} {r.team}
-                  </option>
-                ))}
-              </select>
+              {!isControlledClub ? (
+                <select
+                  aria-label="Chọn câu lạc bộ xem lịch thi đấu"
+                  value={activeRow.team}
+                  onChange={(e) => onSelectClub(e.target.value)}
+                  className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
+                >
+                  {sortedRows.map((r) => (
+                    <option key={r.team} value={r.team}>
+                      #{r.difficulty_rank} {r.team}
+                    </option>
+                  ))}
+                </select>
+              ) : null}
             </div>
 
             <div className="p-5 space-y-4">
@@ -405,13 +503,15 @@ export function ScheduleDifficultyPanel({
 
               <div className="grid grid-cols-3 gap-3">
                 <div className="rounded-xl border border-hairline bg-subtle/60 px-3 py-2.5">
-                  <div className="text-[11px] text-ink-muted">Elo TB đối thủ</div>
+                  <div className="text-xs text-ink-muted">
+                    {isExpert ? "Elo TB đối thủ" : "Sức mạnh đối thủ"}
+                  </div>
                   <div className="font-mono text-base font-bold text-ink mt-0.5">
                     {activeRow.difficulty !== null ? activeRow.difficulty.toFixed(0) : "—"}
                   </div>
                 </div>
                 <div className="rounded-xl border border-hairline bg-subtle/60 px-3 py-2.5">
-                  <div className="text-[11px] text-ink-muted">Điểm kỳ vọng</div>
+                  <div className="text-xs text-ink-muted">Điểm kỳ vọng</div>
                   <div className="font-mono text-base font-bold text-positive-ink mt-0.5">
                     {activeRow.expected_points !== null
                       ? `${activeRow.expected_points.toFixed(2)} đ`
@@ -419,7 +519,7 @@ export function ScheduleDifficultyPanel({
                   </div>
                 </div>
                 <div className="rounded-xl border border-hairline bg-subtle/60 px-3 py-2.5">
-                  <div className="text-[11px] text-ink-muted">Khó nhất</div>
+                  <div className="text-xs text-ink-muted">Khó nhất</div>
                   <div className="text-xs font-semibold text-negative-ink mt-1 truncate">
                     {activeRow.hardest_opponent || "—"}
                   </div>
@@ -427,16 +527,16 @@ export function ScheduleDifficultyPanel({
               </div>
 
               <div>
-                <div className="flex items-center justify-between text-[11px] text-ink-muted mb-2">
+                <div className="flex items-center justify-between text-xs text-ink-muted mb-2">
                   <span className="font-semibold uppercase tracking-wider">
                     Chuỗi đối thủ sắp tới ({activeRow.opponents.length} trận)
                   </span>
                   <span className="flex items-center gap-2">
                     <span className="inline-flex items-center gap-1 text-info-ink">
-                      <Home size={11} /> Nhà
+                      <Home size={12} /> Nhà
                     </span>
                     <span className="inline-flex items-center gap-1 text-warning-ink">
-                      <Plane size={11} /> Khách
+                      <Plane size={12} /> Khách
                     </span>
                   </span>
                 </div>
@@ -462,7 +562,7 @@ export function ScheduleDifficultyPanel({
                           onClick={() => onSelectClub(opp.opponent)}
                           title={`Bấm để xem lịch của ${opp.opponent}`}
                           className={cn(
-                            "flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
+                            "min-h-[44px] flex items-center gap-2 rounded-xl border px-3 py-2 text-left transition-all cursor-pointer",
                             isHardest
                               ? "border-negative-border bg-negative-bg/70 ring-1 ring-negative-mark/40"
                               : isHome
@@ -484,7 +584,7 @@ export function ScheduleDifficultyPanel({
                                 />
                               ) : null}
                             </div>
-                            <div className="flex items-center gap-1.5 text-[10.5px] mt-0.5">
+                            <div className="flex items-center gap-1.5 text-xs mt-0.5">
                               <span
                                 className={cn(
                                   "font-medium",
@@ -498,7 +598,7 @@ export function ScheduleDifficultyPanel({
                                 Sân {getVenueLabel(opp.venue).toLowerCase()}
                               </span>
                               {isHardest ? (
-                                <span className="rounded bg-negative-mark/15 px-1 py-0.2 text-[9.5px] font-bold text-negative-ink">
+                                <span className="rounded bg-negative-mark/15 px-1.5 py-0.5 text-xs font-bold text-negative-ink">
                                   Khó nhất
                                 </span>
                               ) : null}
@@ -511,9 +611,11 @@ export function ScheduleDifficultyPanel({
                 )}
               </div>
 
-              <div className="rounded-xl border border-hairline bg-subtle/50 px-3.5 py-2.5 text-xs text-ink-secondary">
+              <div className="rounded-xl border border-hairline bg-subtle/50 px-3.5 py-2.5 text-xs text-ink-secondary max-w-[68ch]">
                 <span className="font-semibold text-ink">Nhận định: </span>
-                {activeRow.verdict || "Chưa có nhận định chi tiết cho chuỗi trận này."}
+                {activeRow.verdict
+                  ? sanitizeAudienceText(activeRow.verdict, isExpert)
+                  : "Chưa có nhận định chi tiết cho chuỗi trận này."}
               </div>
             </div>
           </div>
@@ -539,12 +641,12 @@ export function ScheduleDifficultyPanel({
                   type="button"
                   onClick={() => onSelectClub(row.team)}
                   className={cn(
-                    "w-full text-left px-4 py-2.5 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors",
+                    "w-full min-h-[44px] text-left px-4 py-2.5 flex items-center justify-between gap-2 text-xs cursor-pointer transition-colors",
                     isSel ? "bg-info-bg/45" : "hover:bg-subtle/60",
                   )}
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[11px] font-semibold text-ink-muted w-6">
+                    <span className="font-mono text-xs font-semibold text-ink-muted w-7">
                       #{row.difficulty_rank}
                     </span>
                     <ClubCrest teamName={row.team} size="xs" />
@@ -557,9 +659,9 @@ export function ScheduleDifficultyPanel({
                       </Badge>
                     ) : null}
                   </div>
-                  <div className="flex items-center gap-3 font-mono text-[11px] shrink-0">
+                  <div className="flex items-center gap-3 font-mono text-xs shrink-0">
                     <span className="text-ink-muted">
-                      Elo {row.difficulty !== null ? row.difficulty.toFixed(0) : "—"}
+                      {isExpert ? "Elo" : "Sức mạnh"} {row.difficulty !== null ? row.difficulty.toFixed(0) : "—"}
                     </span>
                     <span className="font-semibold text-ink">
                       {row.expected_points !== null ? `${row.expected_points.toFixed(1)}đ` : "—"}

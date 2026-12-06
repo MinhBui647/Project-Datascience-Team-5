@@ -4,7 +4,13 @@ import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { TrendingUp } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, escapeHtml, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import { getClubVisual } from "@/lib/clubs";
 import type { Tv6FormPanel, Tv6TeamForm } from "@/types/tv6";
 import { num, RESULT_VI, shortDate, signed, Stat, TeamHeading, Tv6Card, type Tv6Theme, teamColors } from "./tv6Shared";
@@ -71,6 +77,9 @@ function TeamFormChart({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -92,22 +101,22 @@ function TeamFormChart({
         left: 0,
         itemWidth: 10,
         itemHeight: 10,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 30, left: 28, right: 8, bottom: 40 },
+      grid: { top: 32, left: 30, right: 8, bottom: 46 },
       xAxis: {
         type: "category",
         data: cats,
         axisTick: { show: false },
         axisLine: { lineStyle: { color: palette.borderStrong } },
-        axisLabel: { color: palette.textMuted, fontSize: 9.5, interval: 0, lineHeight: 12 },
+        axisLabel: { color: palette.textMuted, fontSize: 12, interval: 0, lineHeight: 14 },
       },
       yAxis: {
         type: "value",
         min: -yMax,
         max: yMax,
         interval: 1,
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10, formatter: (v: number) => `${Math.abs(v)}` },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12, formatter: (v: number) => `${Math.abs(v)}` },
         splitLine: { lineStyle: { color: palette.hairline, type: "dashed" } },
       },
       series,

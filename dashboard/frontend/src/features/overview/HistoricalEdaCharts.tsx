@@ -41,26 +41,27 @@ export function HistoricalEdaCharts({
         ...getLabTooltipStyle(theme),
         trigger: "axis",
       },
-      grid: { top: 20, left: 56, right: 16, bottom: 36 },
+      grid: { top: 20, left: 20, right: 16, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: clubDetail.elo_history.map((h) => h.season),
         axisLabel: {
           interval: clubDetail.elo_history.length > 14 ? 2 : 0,
+          hideOverlap: true,
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
           rotate: 35,
         },
       },
       yAxis: {
         type: "value",
         scale: true,
-        name: isExpert ? "Điểm Elo" : "Sức mạnh (Elo)",
+        name: isExpert ? "Điểm Elo" : "Chỉ số sức mạnh",
         nameLocation: "middle",
-        nameGap: 42,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        nameGap: 46,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series: [
@@ -84,10 +85,10 @@ export function HistoricalEdaCharts({
               width: 1.2,
             },
             label: {
-              formatter: "TB giải (1500)",
+              formatter: isExpert ? "TB giải (1500)" : "Mức trung bình giải",
               position: "insideEndTop",
               color: palette.textMuted,
-              fontSize: 10,
+              fontSize: 12,
             },
             data: [{ yAxis: 1500 }],
           },
@@ -107,17 +108,18 @@ export function HistoricalEdaCharts({
       legend: {
         top: 0,
         itemGap: 12,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 38, left: 44, right: 12, bottom: 36 },
+      grid: { top: 38, left: 16, right: 12, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: rows.map((r) => r.season),
         axisLabel: {
           interval: rows.length > 14 ? 2 : 0,
+          hideOverlap: true,
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
           rotate: 35,
         },
       },
@@ -129,7 +131,7 @@ export function HistoricalEdaCharts({
           formatter: "{value}%",
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -165,30 +167,31 @@ export function HistoricalEdaCharts({
       legend: {
         top: 0,
         itemGap: 12,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 38, left: 44, right: 12, bottom: 28 },
+      grid: { top: 38, left: 16, right: 12, bottom: 24, containLabel: true },
       xAxis: {
         type: "category",
         name: "Vòng",
         nameLocation: "middle",
-        nameGap: 18,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10 },
+        nameGap: 24,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         data: rounds,
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
+          hideOverlap: true,
         },
       },
       yAxis: {
         type: "value",
         name: "Điểm tích lũy",
-        nameTextStyle: { color: palette.textMuted, fontSize: 10 },
+        nameTextStyle: { color: palette.textMuted, fontSize: 12, align: "left" },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -250,7 +253,7 @@ export function HistoricalEdaCharts({
                       : "Arsenal");
                   onPredictClub(clubDetail.club.team_name, recentOpp);
                 }}
-                className="inline-flex items-center gap-1 rounded-lg border border-positive-border bg-positive-bg px-2.5 py-1 text-xs font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
+                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 rounded-lg border border-positive-border bg-positive-bg px-3 py-1 text-xs font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
               >
                 Dự đoán <ArrowUpRight size={12} />
               </button>
@@ -288,9 +291,9 @@ export function HistoricalEdaCharts({
                 />
                 {clubDetail.venue_summary && clubDetail.venue_summary.length > 0 ? (
                   <div className="overflow-x-auto rounded-lg border border-hairline">
-                    <table className="w-full text-[11.5px] border-collapse">
+                    <table className="w-full text-xs border-collapse">
                       <thead>
-                        <tr className="border-b border-hairline bg-subtle/60 text-ink-muted uppercase tracking-wider text-[10.5px]">
+                        <tr className="border-b border-hairline bg-subtle/60 text-ink-muted uppercase tracking-wider text-xs">
                           <th className="py-1.5 px-2.5 text-left">Địa điểm</th>
                           <th className="py-1.5 px-2 text-right">Trận</th>
                           <th className="py-1.5 px-2 text-right">Thắng</th>
@@ -304,12 +307,12 @@ export function HistoricalEdaCharts({
                         {clubDetail.venue_summary.map((row) => (
                           <tr key={row.venue} className="border-b border-hairline/60 last:border-0">
                             <td className="py-1.5 px-2.5 font-semibold text-ink">{row.venue}</td>
-                            <td className="py-1.5 px-2 text-right font-mono text-ink-secondary">{row.played}</td>
-                            <td className="py-1.5 px-2 text-right font-mono font-semibold text-positive-ink">{row.win_pct.toFixed(1)}%</td>
-                            <td className="py-1.5 px-2 text-right font-mono text-warning-ink">{row.draw_pct.toFixed(1)}%</td>
-                            <td className="py-1.5 px-2 text-right font-mono text-ink-secondary">{row.loss_pct.toFixed(1)}%</td>
-                            <td className="py-1.5 px-2 text-right font-mono text-ink">{row.avg_gf.toFixed(2)}</td>
-                            <td className="py-1.5 px-2.5 text-right font-mono text-ink-secondary">{row.avg_ga.toFixed(2)}</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums text-ink-secondary">{row.played}</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums font-semibold text-positive-ink">{row.win_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums text-warning-ink">{row.draw_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums text-ink-secondary">{row.loss_pct.toFixed(1)}%</td>
+                            <td className="py-1.5 px-2 text-right font-mono tabular-nums text-ink">{row.avg_gf.toFixed(2)}</td>
+                            <td className="py-1.5 px-2.5 text-right font-mono tabular-nums text-ink-secondary">{row.avg_ga.toFixed(2)}</td>
                           </tr>
                         ))}
                       </tbody>
@@ -329,7 +332,7 @@ export function HistoricalEdaCharts({
 
             {/* Responsive Match Log (no cramped nested scrollbox, 2-line mobile layout) */}
             <div className="space-y-2 border-t border-hairline pt-3">
-              <div className="flex items-center justify-between text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+              <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 <span>Nhật ký trận đấu gần đây</span>
                 <span>{clubDetail.match_log.length} trận</span>
               </div>
@@ -345,7 +348,7 @@ export function HistoricalEdaCharts({
                       <span className="hidden sm:inline font-mono text-ink-muted w-22 shrink-0">
                         {m.date}
                       </span>
-                      <span className="hidden sm:inline font-mono text-[11px] px-1.5 py-0.5 rounded bg-surface border border-hairline text-ink-secondary shrink-0">
+                      <span className="hidden sm:inline font-mono text-xs px-1.5 py-0.5 rounded bg-surface border border-hairline text-ink-secondary shrink-0">
                         {m.venue === "H" ? "Sân nhà" : "Sân khách"}
                       </span>
                       <span className="inline-flex items-center gap-2 font-semibold text-ink min-w-0 flex-1">
@@ -372,7 +375,7 @@ export function HistoricalEdaCharts({
                     </div>
 
                     {/* Mobile Line 2 (date + venue) */}
-                    <div className="flex sm:hidden items-center justify-between text-[11px] text-ink-muted font-mono">
+                    <div className="flex sm:hidden items-center justify-between text-xs text-ink-muted font-mono">
                       <span>{m.date}</span>
                       <span>{m.venue === "H" ? "Sân nhà" : "Sân khách"}</span>
                     </div>
@@ -403,7 +406,7 @@ export function HistoricalEdaCharts({
                 <button
                   type="button"
                   onClick={() => setShowAllMatches((v) => !v)}
-                  className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                  className="w-full min-h-[44px] md:min-h-[32px] inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
                 >
                   {showAllMatches ? (
                     <>

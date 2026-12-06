@@ -85,12 +85,16 @@ export const DeepDiagnosticsView: FC<{ meta?: MetaResponse }> = () => {
             label: isExpert ? "Top-50% Tự tin" : "Độ chính xác Top-50% tự tin",
             value: top50 ? `${toPct(top50.accuracy).toFixed(1)}%` : "—",
             sublabel: top50
-              ? `Log Loss ${top50.log_loss.toFixed(4)} · Coverage ${top50.actual_coverage_pct.toFixed(1)}% (n=${top50.n_predicted.toLocaleString("vi-VN")})`
-              : "Chưa có dữ liệu Holdout",
+              ? isExpert
+                ? `Log Loss ${top50.log_loss.toFixed(4)} · Coverage ${top50.actual_coverage_pct.toFixed(1)}% (n=${top50.n_predicted.toLocaleString("vi-VN")})`
+                : `Sai số xác suất ${top50.log_loss.toFixed(4)} · Tỷ lệ phủ ${top50.actual_coverage_pct.toFixed(1)}% (${top50.n_predicted.toLocaleString("vi-VN")} trận)`
+              : "Chưa có dữ liệu kiểm định ngoài mẫu",
             tone: "emerald",
           },
           {
-            label: `Tối ưu dự đoán Hòa (w_draw* = ${data.best_w_draw.toFixed(2)})`,
+            label: isExpert
+              ? `Tối ưu dự đoán Hòa (w_draw* = ${data.best_w_draw.toFixed(2)})`
+              : "Tối ưu nhận diện trận Hòa",
             value:
               f1Lift !== null
                 ? `${f1Lift >= 0 ? "+" : ""}${f1Lift.toFixed(1)} pp`
@@ -99,32 +103,46 @@ export const DeepDiagnosticsView: FC<{ meta?: MetaResponse }> = () => {
                   : "—",
             sublabel:
               drawPp && basePp
-                ? `Holdout Macro-F1: ${toPct(basePp.macro_f1).toFixed(1)}% → ${toPct(drawPp.macro_f1).toFixed(1)}% · Draw Rec ${toPct(drawPp.draw_recall).toFixed(1)}%`
+                ? isExpert
+                  ? `Holdout Macro-F1: ${toPct(basePp.macro_f1).toFixed(1)}% → ${toPct(drawPp.macro_f1).toFixed(1)}% · Draw Rec ${toPct(drawPp.draw_recall).toFixed(1)}%`
+                  : `Kiểm định ngoài mẫu · Điểm cân bằng 3 kết quả: ${toPct(basePp.macro_f1).toFixed(1)}% → ${toPct(drawPp.macro_f1).toFixed(1)}% · Tỷ lệ bắt đúng trận Hòa ${toPct(drawPp.draw_recall).toFixed(1)}%`
                 : `${data.val_season} → ${data.holdout_seasons.join(", ")}`,
             tone: "amber",
           },
           {
-            label: `Hiệu chuẩn Nhiệt độ (T* = ${data.opt_temperature.toFixed(3)})`,
+            label: isExpert
+              ? `Hiệu chuẩn Nhiệt độ (T* = ${data.opt_temperature.toFixed(3)})`
+              : "Hiệu chỉnh độ tự tin xác suất",
             value:
               llDiff !== null
                 ? `${llDiff >= 0 ? "+" : ""}${llDiff.toFixed(4)}`
-                : `T* = ${data.opt_temperature.toFixed(3)}`,
+                : isExpert
+                  ? `T* = ${data.opt_temperature.toFixed(3)}`
+                  : "Đã hiệu chỉnh",
             sublabel:
               tempPp && basePp
-                ? `Holdout Log Loss: ${basePp.log_loss.toFixed(4)} → ${tempPp.log_loss.toFixed(4)}`
+                ? isExpert
+                  ? `Holdout Log Loss: ${basePp.log_loss.toFixed(4)} → ${tempPp.log_loss.toFixed(4)}`
+                  : `Sai số xác suất ngoài mẫu: ${basePp.log_loss.toFixed(4)} → ${tempPp.log_loss.toFixed(4)}`
                 : `Khớp trên ${data.val_season} (${data.n_val.toLocaleString("vi-VN")} trận)`,
             tone: "violet",
           },
           {
-            label: "M3 vs M0 (Paired Bootstrap)",
+            label: isExpert
+              ? "M3 vs M0 (Paired Bootstrap)"
+              : "Mô hình chính vs Mốc cơ sở (Kiểm định ghép cặp)",
             value: sig0
               ? sig0.p_value < 0.001
                 ? "p < 0.001"
                 : `p = ${sig0.p_value.toFixed(3)}`
               : "—",
             sublabel: sig0
-              ? `Δ ${sig0.metric} = ${sig0.delta >= 0 ? "+" : ""}${sig0.delta.toFixed(4)} [${sig0.ci_low.toFixed(4)}, ${sig0.ci_high.toFixed(4)}]`
-              : "Chưa có kiểm định Bootstrap",
+              ? isExpert
+                ? `Δ ${sig0.metric} = ${sig0.delta >= 0 ? "+" : ""}${sig0.delta.toFixed(4)} [${sig0.ci_low.toFixed(4)}, ${sig0.ci_high.toFixed(4)}]`
+                : `Chênh lệch = ${sig0.delta >= 0 ? "+" : ""}${sig0.delta.toFixed(4)} [${sig0.ci_low.toFixed(4)}, ${sig0.ci_high.toFixed(4)}]`
+              : isExpert
+                ? "Chưa có kiểm định Bootstrap"
+                : "Chưa có kiểm định ghép cặp",
             tone: sig0?.significant ? "emerald" : "default",
           },
         ]}

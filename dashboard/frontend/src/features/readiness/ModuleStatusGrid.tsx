@@ -71,7 +71,7 @@ function getRelatedIssue(
   return specific ?? summary ?? explicit ?? related[0];
 }
 
-const ACTION_CLASS = "inline-flex min-h-9 items-center gap-1.5 rounded-md px-2 text-xs font-semibold text-ink-secondary hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink cursor-pointer";
+const ACTION_CLASS = "inline-flex min-h-[44px] md:min-h-9 items-center gap-1.5 rounded-md px-2.5 text-xs font-semibold text-ink-secondary hover:bg-elevated hover:text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink cursor-pointer";
 
 export function ModuleStatusGrid({
   modules,
@@ -154,7 +154,7 @@ export function ModuleStatusGrid({
           <h2 id="readiness-selected-feature" className="text-base font-semibold text-ink">{formatModuleName(selected)}</h2>
           {visualization ?? (
             reasons.length > 0 ? (
-              <div className="space-y-1 text-sm text-ink-secondary">
+              <div className="max-w-[68ch] space-y-1 text-sm text-ink-secondary leading-relaxed">
                 {reasons.map((reason) => <p key={reason}>{reason}</p>)}
               </div>
             ) : null

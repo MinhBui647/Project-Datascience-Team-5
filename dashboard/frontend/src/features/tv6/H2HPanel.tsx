@@ -4,7 +4,13 @@ import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { Swords } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, escapeHtml, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import type { Tv6H2HPanel, Tv6Result } from "@/types/tv6";
 import { num, pct, RESULT_VI, ResultPill, resultColors, shortDate, Stat, Tv6Card, type Tv6Theme } from "./tv6Shared";
 
@@ -47,6 +53,9 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "item",
         formatter: (p: unknown) => {
           const m = pts[(p as { dataIndex: number }).dataIndex];
@@ -57,19 +66,19 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
             ${m.home_manager ? `<div style="color:${palette.textMuted}">${escapeHtml(m.home_manager)} vs ${escapeHtml(m.away_manager ?? "?")}</div>` : ""}`;
         },
       },
-      grid: { top: 12, left: 44, right: 12, bottom: 40 },
+      grid: { top: 14, left: 48, right: 14, bottom: 44 },
       xAxis: {
         type: "value", min: 0, max,
-        name: `xG của ${home}`, nameLocation: "middle", nameGap: 26,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 },
+        name: `xG của ${home}`, nameLocation: "middle", nameGap: 28,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline, type: "dashed" } },
       },
       yAxis: {
         type: "value", min: 0, max,
-        name: `xG của ${away}`, nameLocation: "middle", nameGap: 30,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 },
+        name: `xG của ${away}`, nameLocation: "middle", nameGap: 32,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline, type: "dashed" } },
       },
       series: [
@@ -84,7 +93,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
             silent: true,
             symbol: "none",
             lineStyle: { color: palette.textMuted, type: "dashed", width: 1 },
-            label: { show: true, formatter: "Cân bằng xG", color: palette.textMuted, fontSize: 10, position: "insideEndTop" },
+            label: { show: true, formatter: "Cân bằng xG", color: palette.textMuted, fontSize: 12, position: "insideEndTop" },
             data: [[{ coord: [0, 0] }, { coord: [max, max] }]],
           },
         },
@@ -119,7 +128,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
           <div className="overflow-x-auto">
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-hairline text-left text-[11px] text-ink-muted">
+                <tr className="border-b border-hairline text-left text-xs text-ink-muted">
                   <th className="py-1.5 pr-2 font-medium">Ngày</th>
                   <th className="py-1.5 pr-2 font-medium">Trận</th>
                   {data.has_xg ? <th className="py-1.5 pr-2 text-right font-medium">xG</th> : null}
@@ -151,7 +160,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
           {option ? (
             <div className="space-y-1">
               <h3 className="text-sm font-semibold text-ink">Mỗi lần gặp theo xG hai đội</h3>
-              <p className="text-[11px] text-ink-muted">
+              <p className="text-xs text-ink-muted">
                 Chấm nằm dưới đường chéo: {home} tạo cơ hội tốt hơn. Màu là kết quả (xanh lá: {home} thắng, xám: hòa, đỏ: {home} thua).
               </p>
               <EChartBase option={option} height={250} ariaLabel="Các lần gặp nhau theo xG" />
@@ -189,7 +198,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
             </div>
           ) : null}
           {data.notes.map((n) => (
-            <p key={n} className="text-[11px] text-ink-muted">
+            <p key={n} className="text-xs text-ink-muted">
               {n}
             </p>
           ))}

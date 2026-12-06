@@ -87,7 +87,7 @@ export function ReadinessView() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Kiểm tra dữ liệu"
+        title="Chất lượng dữ liệu"
         description={createdAt ? `Báo cáo lập lúc ${createdAt}` : ""}
         badges={summary?.verdict === "FAIL" ? <ReadinessVerdictBadge verdict={summary.verdict} /> : undefined}
         rightSlot={
@@ -96,7 +96,7 @@ export function ReadinessView() {
               type="button"
               onClick={refetchAll}
               disabled={isFetching}
-              className="inline-flex items-center gap-2 rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60"
+              className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-2 rounded-lg border border-hairline-strong bg-surface px-3 py-2 text-xs font-semibold text-ink transition-colors hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 disabled:opacity-60 cursor-pointer"
             >
               <RefreshCw
                 aria-hidden="true"
@@ -172,7 +172,7 @@ export function ReadinessView() {
               if (open !== detailsOpen) setDetailsOpen(open);
             }}
           >
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
+            <summary className="flex min-h-[44px] cursor-pointer list-none items-center justify-between gap-3 rounded-xl px-4 py-3.5 text-sm font-semibold text-ink transition-colors hover:bg-subtle focus-visible:outline-2 focus-visible:outline-offset-2 [&::-webkit-details-marker]:hidden">
               Chi tiết kiểm tra
               <ChevronDown
                 size={16}
@@ -193,7 +193,7 @@ export function ReadinessView() {
                 {issues ? (
                   <IssuesBoardTable issues={issues} modules={summary.modules} issueSelection={issueSelection} />
                 ) : issuesQuery.data && !issuesQuery.isError ? (
-                  <p className="text-sm text-ink-muted">Chưa có báo cáo về các vấn đề cần xử lý.</p>
+                  <p className="max-w-[68ch] text-sm text-ink-muted">Chưa có báo cáo về các vấn đề cần xử lý.</p>
                 ) : null}
                 <ReadinessReportDetails summary={summary} />
                 {evidenceQuery.isError ? (
@@ -207,7 +207,7 @@ export function ReadinessView() {
                 {evidence ? (
                   <ReadinessEvidenceCharts evidence={evidence} theme={theme} audienceMode={audienceMode} />
                 ) : evidenceQuery.data && !evidenceQuery.isError ? (
-                  <p className="text-sm text-ink-muted">Chưa có số liệu cho biểu đồ kiểm định.</p>
+                  <p className="max-w-[68ch] text-sm text-ink-muted">Chưa có số liệu cho biểu đồ kiểm định.</p>
                 ) : null}
               </div>
             ) : null}

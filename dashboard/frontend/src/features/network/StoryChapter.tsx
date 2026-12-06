@@ -25,7 +25,7 @@ export function StoryChapter({
         </span>
         <div className="space-y-1">
           <h2 className="text-base font-semibold text-ink leading-snug">{question}</h2>
-          <div className="text-sm text-ink-secondary leading-relaxed max-w-4xl">{answer}</div>
+          <div className="text-sm text-ink-secondary leading-relaxed max-w-[68ch]">{answer}</div>
         </div>
       </div>
       {children}

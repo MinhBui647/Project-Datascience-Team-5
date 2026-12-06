@@ -10,6 +10,7 @@ import { ClubCrest } from "@/components/ui/ClubCrest";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { cn } from "@/lib/cn";
+import { forecastApi } from "@/lib/api";
 import { tv6Api } from "@/lib/tv6Api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { Tv6FixturesResponse, Tv6PrematchResponse } from "@/types/tv6";
@@ -45,7 +46,7 @@ function dayBefore(iso: string): string {
 
 function selectCls(accent?: string) {
   return cn(
-    "w-full rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none",
+    "w-full min-h-[44px] md:min-h-[40px] rounded-lg border border-hairline bg-subtle px-3 py-2.5 text-sm font-semibold text-ink outline-none",
     accent ?? "focus:border-positive-mark",
   );
 }
@@ -112,14 +113,14 @@ function MatchHeader({ d, theme }: { d: Tv6PrematchResponse; theme: Tv6Theme }) 
               <div className="text-lg font-bold text-ink" style={{ borderBottom: `3px solid ${c.home}` }}>
                 {m.home_team}
               </div>
-              <div className="text-[11px] text-ink-muted">Chủ nhà</div>
+              <div className="text-xs text-ink-muted">Chủ nhà</div>
             </div>
             <span className="px-2 font-mono text-lg font-bold text-ink-muted">{m.score ?? "vs"}</span>
             <div>
               <div className="text-lg font-bold text-ink" style={{ borderBottom: `3px solid ${c.away}` }}>
                 {m.away_team}
               </div>
-              <div className="text-[11px] text-ink-muted">Đội khách</div>
+              <div className="text-xs text-ink-muted">Đội khách</div>
             </div>
             <ClubCrest teamName={m.away_team} size="lg" />
           </div>
@@ -158,6 +159,17 @@ function Controls({
   const home = current?.match.home_team ?? fixtures.teams[0] ?? "";
   const away = current?.match.away_team ?? fixtures.teams[1] ?? "";
   const currentId = current?.match.match_id ?? "";
+  const hasCurrentInRecent = Boolean(
+    currentId && fixtures.recent_played.some((f) => f.match_id === currentId),
+  );
+  const syntheticPlayedOption =
+    mode === "verify" && current && currentId && !hasCurrentInRecent
+      ? {
+          match_id: currentId,
+          label: `${shortDate(current.match.date)} · ${current.match.home_team} ${current.actual?.score ?? current.match.score ?? ""} ${current.match.away_team}`.replace(/\s+/g, " ").trim(),
+        }
+      : null;
+
   return (
     <section className="dash-card">
       <div className="dash-card-body space-y-3">
@@ -170,8 +182,10 @@ function Controls({
               aria-selected={mode === m.id}
               onClick={() => onMode(m.id)}
               className={cn(
-                "rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
-                mode === m.id ? "bg-surface text-ink shadow-sm" : "text-ink-secondary hover:text-ink",
+                "inline-flex min-h-[44px] md:min-h-[30px] items-center justify-center rounded-md px-3 py-1.5 text-xs font-semibold cursor-pointer transition-colors",
+                mode === m.id
+                  ? "bg-surface text-ink shadow-sm border border-hairline"
+                  : "text-ink-secondary hover:text-ink",
               )}
             >
               {m.label}
@@ -221,7 +235,7 @@ function Controls({
                 ))}
               </select>
             </label>
-            <p className="text-[11px] text-ink-muted md:col-span-2">
+            <p className="text-xs text-ink-muted md:col-span-2">
               Nếu cặp đấu có trong lịch sắp tới, trang tự dùng ngày thi đấu đó. Nếu không, số liệu tính đến trận gần nhất đã đá.
             </p>
           </div>
@@ -231,13 +245,18 @@ function Controls({
           <label className="block space-y-1.5 text-xs">
             <span className="font-medium text-ink-muted">Chọn một trận đã đá để xem hồ sơ trước trận và đối chiếu với kết quả thật</span>
             <select
-              value={fixtures.recent_played.some((f) => f.match_id === currentId) ? currentId : ""}
+              value={hasCurrentInRecent || syntheticPlayedOption ? currentId : ""}
               onChange={(e) => e.target.value && onSelectMatch(e.target.value)}
               className={selectCls("focus:border-info-mark")}
             >
               <option value="" disabled>
                 — Chọn trận —
               </option>
+              {syntheticPlayedOption ? (
+                <option value={syntheticPlayedOption.match_id}>
+                  {syntheticPlayedOption.label}
+                </option>
+              ) : null}
               {fixtures.recent_played.map((f) => (
                 <option key={f.match_id} value={f.match_id}>
                   {shortDate(f.date)} · {f.home_team} {f.score} {f.away_team}
@@ -262,10 +281,11 @@ export function Tv6PrematchView() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  const matchId = params.get("match");
+  const tabParam = params.get("tab");
+  const modeParam = params.get("mode") as Mode | null;
+  const matchId = params.get("match") || params.get("match_id");
   const home = params.get("home");
   const away = params.get("away");
-  const modeParam = params.get("mode") as Mode | null;
   const hasSelection = Boolean(matchId || (home && away));
 
   const fixturesQ = useQuery({ queryKey: ["tv6", "fixtures"], queryFn: tv6Api.getFixtures, staleTime: 60_000 });
@@ -295,23 +315,57 @@ export function Tv6PrematchView() {
   }, [hasSelection, fixturesQ.data]);
 
   const data = prematchQ.data;
-  const mode: Mode = modeParam && MODES.some((m) => m.id === modeParam)
-    ? modeParam
-    : data?.match.mode === "verify"
+  const mode: Mode =
+    tabParam === "played" || modeParam === "verify"
       ? "verify"
-      : data?.match.mode === "pair"
+      : modeParam === "pair"
         ? "pair"
-        : "upcoming";
+        : data?.match.mode === "verify"
+          ? "verify"
+          : data?.match.mode === "pair"
+            ? "pair"
+            : "upcoming";
+
+  const predictionsQ = useQuery({
+    queryKey: [
+      "evaluation",
+      "predictions-for-verify",
+      data?.match.season ?? null,
+      data?.match.home_team ?? null,
+    ],
+    queryFn: () =>
+      forecastApi.getPredictions({
+        season: data!.match.season!,
+        team: data!.match.home_team,
+        limit: 100,
+      }),
+    enabled: Boolean(
+      mode === "verify" &&
+        data?.actual &&
+        data?.match.season &&
+        data?.match.home_team,
+    ),
+    staleTime: 60_000,
+  });
+
+  const matchIdForPred = data?.match.match_id ?? null;
+  const verifiedPrediction = useMemo(() => {
+    if (!matchIdForPred || !predictionsQ.data?.items?.length) return null;
+    return (
+      predictionsQ.data.items.find((r) => r.match_id === matchIdForPred) ??
+      null
+    );
+  }, [matchIdForPred, predictionsQ.data]);
 
   const onMode = (m: Mode) => {
     const f = fixturesQ.data;
     if (!f) return;
     const nextUp = f.upcoming[0];
     const lastPlayed = f.recent_played[0];
-    if (m === "upcoming" && nextUp) setQuery({ match: nextUp.match_id, mode: m });
-    else if (m === "verify" && lastPlayed) setQuery({ match: lastPlayed.match_id, mode: m });
+    if (m === "upcoming" && nextUp) setQuery({ match: nextUp.match_id, mode: "upcoming" });
+    else if (m === "verify" && lastPlayed) setQuery({ tab: "played", match: lastPlayed.match_id });
     else if (m === "pair") {
-      setQuery({ home: data?.match.home_team ?? f.teams[0] ?? null, away: data?.match.away_team ?? f.teams[1] ?? null, mode: m });
+      setQuery({ home: data?.match.home_team ?? f.teams[0] ?? null, away: data?.match.away_team ?? f.teams[1] ?? null, mode: "pair" });
     }
   };
 
@@ -345,11 +399,11 @@ export function Tv6PrematchView() {
   return (
     <div className="min-h-screen bg-canvas">
       <header className="sticky top-0 z-30 border-b border-hairline bg-surface">
-        <div className="mx-auto flex max-w-[1440px] flex-wrap items-center justify-between gap-3 px-4 py-3 md:px-6">
+        <div className="lab-shell-container flex flex-wrap items-center justify-between gap-3 py-3">
           <div className="flex items-center gap-3">
             <Link
               href={backHref}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:text-ink"
+              className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-ink-secondary hover:text-ink"
             >
               <ArrowLeft size={14} /> Quay lại dashboard
             </Link>
@@ -362,14 +416,14 @@ export function Tv6PrematchView() {
             type="button"
             onClick={toggleTheme}
             aria-label={theme === "dark" ? "Chuyển giao diện sáng" : "Chuyển giao diện tối"}
-            className="inline-flex h-8 w-8 items-center justify-center rounded-lg border border-hairline bg-subtle text-ink-secondary hover:text-ink cursor-pointer"
+            className="inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 md:h-8 md:w-8 items-center justify-center rounded-lg border border-hairline bg-subtle text-ink-secondary hover:text-ink cursor-pointer"
           >
             {theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}
           </button>
         </div>
       </header>
 
-      <main className="mx-auto max-w-[1440px] space-y-5 px-4 py-5 md:px-6">
+      <main className="lab-shell-container space-y-5 py-5">
         {fixturesQ.error ? (
           <ErrorBanner
             title="Không tải được lịch thi đấu"
@@ -384,7 +438,11 @@ export function Tv6PrematchView() {
             mode={mode}
             current={data}
             onMode={onMode}
-            onSelectMatch={(id) => setQuery({ match: id, mode })}
+            onSelectMatch={(id) =>
+              mode === "verify"
+                ? setQuery({ tab: "played", match: id })
+                : setQuery({ match: id, mode: "upcoming" })
+            }
             onSelectPair={(h, a) => h !== a && setQuery({ home: h, away: a, mode: "pair" })}
           />
         ) : null}
@@ -418,7 +476,14 @@ export function Tv6PrematchView() {
         {data ? (
           <div className={cn("space-y-5 transition-opacity", prematchQ.isFetching && "opacity-60")}>
             <MatchHeader d={data} theme={theme} />
-            {data.actual ? <ActualPanel data={data} theme={theme} /> : null}
+            {data.actual ? (
+              <ActualPanel
+                data={data}
+                theme={theme}
+                prediction={verifiedPrediction}
+                isLoadingPrediction={predictionsQ.isLoading}
+              />
+            ) : null}
             {panels.map((p) => (
               <div key={p.key}>{p.node}</div>
             ))}

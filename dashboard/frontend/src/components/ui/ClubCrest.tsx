@@ -13,9 +13,9 @@ export interface ClubCrestProps {
 }
 
 const SIZE_MAP = {
-  xs: "h-5 w-5 text-[8px] p-[1.5px]",
-  sm: "h-7 w-7 text-[9.5px] p-[2px]",
-  md: "h-9 w-9 text-[11px] p-1",
+  xs: "h-6 w-6 text-xs p-0.5 tracking-tighter",
+  sm: "h-7 w-7 text-xs p-0.5 tracking-tight",
+  md: "h-9 w-9 text-xs p-1",
   lg: "h-12 w-12 text-xs p-1.5",
 };
 

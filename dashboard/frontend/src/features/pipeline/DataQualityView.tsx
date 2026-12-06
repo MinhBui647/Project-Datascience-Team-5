@@ -172,16 +172,16 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
                 value={search}
                 onChange={(e) => setSearch(e.target.value)}
                 placeholder="Tìm hạng mục..."
-                className="rounded-lg border border-hairline bg-subtle pl-8 pr-7 py-1.5 text-xs text-ink outline-none"
+                className="min-h-[44px] md:min-h-8 rounded-lg border border-hairline bg-subtle pl-8 pr-10 py-1.5 text-xs text-ink outline-none"
               />
               {search ? (
                 <button
                   type="button"
                   aria-label="Xóa từ khóa QA"
                   onClick={() => setSearch("")}
-                  className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                  className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
                 >
-                  <X size={12} />
+                  <X size={13} />
                 </button>
               ) : null}
             </div>
@@ -210,21 +210,21 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
                     <div className="flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <div className="font-medium text-ink">{item.formatted.title}</div>
-                        <div className="text-[11px] text-ink-muted">
+                        <div className="text-xs text-ink-muted">
                           {item.formatted.summary}
                         </div>
                       </div>
                       <Badge tone={item.passed ? "positive" : "negative"} size="sm">
-                        <CheckCircle2 size={11} />
+                        <CheckCircle2 size={12} />
                         {item.passed ? "Đạt" : "Lỗi"}
                       </Badge>
                     </div>
                     {isExpert && item.formatted.rawDetail ? (
-                      <details className="text-[11px] text-ink-muted">
-                        <summary className="cursor-pointer hover:text-ink">
+                      <details className="text-xs text-ink-muted">
+                        <summary className="inline-flex min-h-[44px] md:min-h-[28px] items-center cursor-pointer hover:text-ink">
                           Xem dữ liệu kiểm toán gốc ({item.name})
                         </summary>
-                        <pre className="mt-1 overflow-x-auto rounded bg-surface p-2 font-mono text-[10.5px]">
+                        <pre className="mt-1 overflow-x-auto rounded bg-surface p-2 font-mono text-xs">
                           {item.formatted.rawDetail}
                         </pre>
                       </details>
@@ -236,7 +236,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
                   <button
                     type="button"
                     onClick={() => setShowAllQa((v) => !v)}
-                    className="w-full inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+                    className="w-full min-h-[44px] md:min-h-[34px] inline-flex items-center justify-center gap-1 rounded-lg border border-hairline bg-subtle py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
                   >
                     {showAllQa ? (
                       <>

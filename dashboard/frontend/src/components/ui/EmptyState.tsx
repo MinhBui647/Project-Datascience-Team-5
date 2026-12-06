@@ -22,7 +22,7 @@ export function EmptyState({
         <button
           type="button"
           onClick={onReset}
-          className="mt-3 rounded-lg border border-hairline-strong bg-subtle px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer"
+          className="mt-3 inline-flex min-h-[44px] md:min-h-8 items-center justify-center rounded-lg border border-hairline-strong bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer"
         >
           {resetLabel}
         </button>

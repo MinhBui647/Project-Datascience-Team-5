@@ -54,9 +54,9 @@ export function EraCards({
               >
                 <div className="flex items-baseline justify-between gap-2">
                   <div className="text-xs font-semibold text-ink">{c.label}</div>
-                  <div className="font-mono text-[11px] text-ink-muted">{c.size} CLB</div>
+                  <div className="font-mono text-xs text-ink-muted">{c.size} CLB</div>
                 </div>
-                <div className="text-[11px] text-ink-muted">
+                <div className="text-xs text-ink-muted">
                   Trung vị số mùa tham dự: {c.median_seasons} mùa
                 </div>
                 <div className="flex flex-wrap gap-1">
@@ -66,14 +66,14 @@ export function EraCards({
                     </span>
                   ))}
                   {members.length > MAX_CRESTS ? (
-                    <span className="text-[11px] text-ink-muted self-center">+{members.length - MAX_CRESTS}</span>
+                    <span className="text-xs text-ink-muted self-center">+{members.length - MAX_CRESTS}</span>
                   ) : null}
                 </div>
               </div>
             );
           })}
         </div>
-        <p className="text-sm text-ink-secondary leading-relaxed">
+        <p className="text-sm text-ink-secondary leading-relaxed max-w-[68ch]">
           Các nhóm không được phân theo lối chơi hay khu vực địa lý mà theo{" "}
           <strong className="text-ink">thời gian tham dự</strong>: hai đội chỉ đối đầu khi cùng thi đấu ở Ngoại hạng Anh,
           nên các đội cùng giai đoạn có xu hướng liên kết chặt với nhau.

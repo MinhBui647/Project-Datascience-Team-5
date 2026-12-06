@@ -1,8 +1,9 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { ArrowUpRight, Search, X } from "lucide-react";
+import { Search, X } from "lucide-react";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import { Badge } from "@/components/ui/Badge";
@@ -28,7 +29,6 @@ export function TestPredictionsTable({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const outcome = useDashboardStore((s) => s.testOutcomeFilter);
   const setOutcome = useDashboardStore((s) => s.setTestOutcomeFilter);
-  const inspectMatchup = useDashboardStore((s) => s.inspectMatchup);
 
   const isExpert = audienceMode === "expert";
   const [season, setSeason] = useState("all");
@@ -105,7 +105,7 @@ export function TestPredictionsTable({
             {testSeasons.length > 0
               ? `Mùa ${testSeasons[0]} – ${testSeasons[testSeasons.length - 1]} · `
               : ""}
-            Bấm &ldquo;Mổ xẻ →&rdquo; ở bất kỳ trận nào để xem phân tích chi tiết tại màn hình Dự đoán
+            Bấm &ldquo;Xem chi tiết trận →&rdquo; ở bất kỳ trận nào để xem kiểm chứng và phân tích chi tiết trận đấu
           </p>
         </div>
 
@@ -121,7 +121,7 @@ export function TestPredictionsTable({
                 setPage(0);
               }}
               placeholder="Lọc tên CLB..."
-              className="w-full rounded-lg border border-hairline bg-subtle pl-8 pr-7 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
+              className="w-full min-h-[44px] md:min-h-8 rounded-lg border border-hairline bg-subtle pl-8 pr-10 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
             />
             {team ? (
               <button
@@ -132,9 +132,9 @@ export function TestPredictionsTable({
                   setDebouncedTeam("");
                   setPage(0);
                 }}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                className="absolute right-0 top-1/2 -translate-y-1/2 inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
               >
-                <X size={12} />
+                <X size={13} />
               </button>
             ) : null}
           </div>
@@ -146,7 +146,7 @@ export function TestPredictionsTable({
               setSeason(e.target.value);
               setPage(0);
             }}
-            className="max-w-full min-w-0 flex-1 sm:flex-initial rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="max-w-full min-w-0 min-h-[44px] md:min-h-8 flex-1 sm:flex-initial rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-ink outline-none"
           >
             <option value="all">Tất cả mùa Test</option>
             {testSeasons.map((s) => (
@@ -163,7 +163,7 @@ export function TestPredictionsTable({
               setOutcome(e.target.value);
               setPage(0);
             }}
-            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] md:min-h-8 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-ink outline-none"
           >
             <option value="all">Tất cả trận</option>
             <option value="upset">Địa chấn Big Upset (tin ≥ 50% nhưng sai)</option>
@@ -178,7 +178,7 @@ export function TestPredictionsTable({
               setSort(e.target.value);
               setPage(0);
             }}
-            className="w-full sm:w-auto max-w-full min-w-0 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-ink outline-none"
+            className="w-full sm:w-auto max-w-full min-w-0 min-h-[44px] md:min-h-8 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-ink outline-none"
           >
             <option value="log_loss_desc">
               {isExpert ? "Log Loss cao nhất" : "Bất ngờ nặng nhất"}
@@ -207,11 +207,15 @@ export function TestPredictionsTable({
           <div className="hidden md:block overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-xs uppercase tracking-wider">
                   <th className="py-2.5 pl-3 pr-1.5 text-left whitespace-nowrap">Ngày</th>
                   <th className="py-2.5 px-1.5 text-left">Cặp đấu</th>
-                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">P(H / D / A)</th>
-                  <th className="py-2.5 px-1.5 text-center whitespace-nowrap">Dự đoán (M3)</th>
+                  <th className="py-2.5 px-1.5 text-right whitespace-nowrap">
+                    {isExpert ? "P(H / D / A)" : "Chủ / Hòa / Khách"}
+                  </th>
+                  <th className="py-2.5 px-1.5 text-center whitespace-nowrap">
+                    {isExpert ? "Dự đoán (M3)" : "Dự đoán"}
+                  </th>
                   <th className="py-2.5 px-1.5 text-center whitespace-nowrap">Thực tế</th>
                   <th className="py-2.5 px-1.5 text-right whitespace-nowrap">
                     {isExpert ? (
@@ -225,7 +229,7 @@ export function TestPredictionsTable({
                   <th className="py-2.5 px-1.5 text-right whitespace-nowrap">
                     {isExpert ? "Log Loss" : "Mức phạt sai"}
                   </th>
-                  <th className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">Mổ xẻ</th>
+                  <th className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">Chi tiết</th>
                 </tr>
               </thead>
               <tbody>
@@ -243,7 +247,7 @@ export function TestPredictionsTable({
                           <ClubCrest teamName={r.home_team} size="xs" />
                           <span>{r.home_team}</span>
                         </span>
-                        <span className="text-ink-muted text-[11px]">vs</span>
+                        <span className="text-ink-muted text-xs">vs</span>
                         <span className="inline-flex items-center gap-1.5">
                           <ClubCrest teamName={r.away_team} size="xs" />
                           <span>{r.away_team}</span>
@@ -260,7 +264,7 @@ export function TestPredictionsTable({
                           {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
                         </Badge>
                         {r.pred_score_consistent && r.likeliest_score !== r.pred_score_consistent ? (
-                          <span className="text-[10px] text-ink-muted font-sans leading-tight">
+                          <span className="text-xs text-ink-muted font-sans leading-tight">
                             Cao nhất: <span className="font-mono">{r.likeliest_score}</span>
                           </span>
                         ) : null}
@@ -281,19 +285,13 @@ export function TestPredictionsTable({
                       {r.log_loss.toFixed(3)}
                     </td>
                     <td className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">
-                      <button
-                        type="button"
-                        onClick={() =>
-                          inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
-                            tab: "lab",
-                            subTab: "performance",
-                            label: nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test",
-                          })
-                        }
-                        className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
+                      <Link
+                        href={`/phan-tich-truoc-tran?tab=played&match=${encodeURIComponent(r.match_id)}`}
+                        aria-label={`Xem chi tiết trận ${r.home_team} vs ${r.away_team} (${r.date})`}
+                        className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-3 py-1 rounded-lg border border-hairline bg-subtle text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg whitespace-nowrap transition-colors"
                       >
-                        Mổ xẻ <ArrowUpRight size={11} />
-                      </button>
+                        Xem chi tiết trận →
+                      </Link>
                     </td>
                   </tr>
                 ))}
@@ -306,14 +304,14 @@ export function TestPredictionsTable({
             {items.map((r) => (
               <div key={r.match_id} className="p-3.5 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5 text-[11px] font-mono tabular-nums text-ink-muted">
+                  <div className="flex items-center gap-1.5 text-xs font-mono tabular-nums text-ink-muted">
                     <span className="font-semibold text-ink-secondary">{r.season}</span>
                     <span>·</span>
                     <span title={r.date}>{formatShortDate(r.date)}</span>
                   </div>
                   <div className="flex flex-wrap items-center gap-1.5">
                     <Badge tone="neutral" size="sm">
-                      M3: {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
+                      {isExpert ? "M3" : "Dự đoán"}: {r.pred_result} ({r.pred_score_consistent ?? r.likeliest_score})
                     </Badge>
                     <Badge
                       size="sm"
@@ -330,22 +328,24 @@ export function TestPredictionsTable({
                       <ClubCrest teamName={r.home_team} size="xs" />
                       <span className="truncate">{r.home_team}</span>
                     </span>
-                    <span className="text-[11px] font-normal text-ink-muted">vs</span>
+                    <span className="text-xs font-normal text-ink-muted">vs</span>
                     <span className="inline-flex items-center gap-1.5 min-w-0">
                       <ClubCrest teamName={r.away_team} size="xs" />
                       <span className="truncate">{r.away_team}</span>
                     </span>
                   </div>
                   {r.pred_score_consistent && r.likeliest_score !== r.pred_score_consistent ? (
-                    <div className="text-[11px] text-ink-muted">
+                    <div className="text-xs text-ink-muted">
                       Tỷ số khả dĩ nhất: <span className="font-mono">{r.likeliest_score}</span>
                     </div>
                   ) : null}
                 </div>
 
-                <div className="grid grid-cols-3 gap-2 rounded-lg border border-hairline/70 bg-subtle/50 px-2.5 py-2 text-[11px]">
+                <div className="grid grid-cols-3 gap-2 rounded-lg border border-hairline/70 bg-subtle/50 px-2.5 py-2 text-xs">
                   <div className="min-w-0">
-                    <div className="text-ink-muted">P(H/D/A)</div>
+                    <div className="text-ink-muted">
+                      {isExpert ? "P(H/D/A)" : "Chủ/Hòa/Khách"}
+                    </div>
                     <div className="font-mono tabular-nums font-medium text-ink-secondary truncate">
                       {(r.p_home * 100).toFixed(0)}/{(r.p_draw * 100).toFixed(0)}/{(r.p_away * 100).toFixed(0)}%
                     </div>
@@ -369,19 +369,13 @@ export function TestPredictionsTable({
                 </div>
 
                 <div className="flex justify-end">
-                  <button
-                    type="button"
-                    onClick={() =>
-                      inspectMatchup(r.home_team, r.away_team, r.season, r.match_id, {
-                        tab: "lab",
-                        subTab: "performance",
-                        label: nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test",
-                      })
-                    }
-                    className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-3 py-1.5 text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer"
+                  <Link
+                    href={`/phan-tich-truoc-tran?tab=played&match=${encodeURIComponent(r.match_id)}`}
+                    aria-label={`Xem chi tiết trận ${r.home_team} vs ${r.away_team} (${r.date})`}
+                    className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-3 py-1.5 rounded-lg border border-hairline bg-subtle text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg whitespace-nowrap transition-colors"
                   >
-                    Mổ xẻ →
-                  </button>
+                    Xem chi tiết trận →
+                  </Link>
                 </div>
               </div>
             ))}
@@ -398,7 +392,7 @@ export function TestPredictionsTable({
             type="button"
             disabled={page === 0}
             onClick={() => setPage((p) => Math.max(0, p - 1))}
-            className="rounded border border-hairline bg-surface px-2.5 py-1 disabled:opacity-40 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] md:min-h-[30px] rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40 cursor-pointer"
           >
             Trước
           </button>
@@ -406,7 +400,7 @@ export function TestPredictionsTable({
             type="button"
             disabled={page + 1 >= totalPages}
             onClick={() => setPage((p) => p + 1)}
-            className="rounded border border-hairline bg-surface px-2.5 py-1 disabled:opacity-40 cursor-pointer"
+            className="min-h-[44px] min-w-[44px] md:min-h-[30px] rounded border border-hairline bg-surface px-3 py-1 disabled:opacity-40 cursor-pointer"
           >
             Sau
           </button>

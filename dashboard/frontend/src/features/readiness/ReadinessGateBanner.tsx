@@ -57,7 +57,7 @@ export function ReadinessReportDetails({ summary }: { summary: ReadinessSummaryR
           </dd>
         </div>
       </dl>
-      {summary.note ? <p className="text-xs text-ink-muted">{summary.note}</p> : null}
+      {summary.note ? <p className="max-w-[68ch] text-xs text-ink-muted leading-relaxed">{summary.note}</p> : null}
 
       <section aria-labelledby="readiness-output-files" className="space-y-2">
         <div className="flex flex-wrap items-center gap-2">
@@ -69,15 +69,15 @@ export function ReadinessReportDetails({ summary }: { summary: ReadinessSummaryR
           ) : null}
         </div>
         {summary.features_sha256 ? (
-          <p className="text-xs text-ink-muted">
+          <p className="max-w-[68ch] text-xs text-ink-muted">
             SHA-256 tham chiếu <code className="break-all text-ink">{summary.features_sha256}</code>
           </p>
         ) : null}
         {summary.file_hashes.some((item) => item.is_history && item.latest_generated_at) ? (
-          <p className="text-xs text-ink-muted">Với các tệp lịch sử có thời điểm tạo, chỉ đối chiếu lần tạo gần nhất.</p>
+          <p className="max-w-[68ch] text-xs text-ink-muted">Với các tệp lịch sử có thời điểm tạo, chỉ đối chiếu lần tạo gần nhất.</p>
         ) : null}
         {summary.file_hashes.length === 0 ? (
-          <p className="text-sm text-ink-muted">Chưa có tệp đầu ra để đối chiếu.</p>
+          <p className="max-w-[68ch] text-sm text-ink-muted">Chưa có tệp đầu ra để đối chiếu.</p>
         ) : (
           <div
             className="overflow-x-auto focus-visible:outline-2 focus-visible:outline-offset-2"

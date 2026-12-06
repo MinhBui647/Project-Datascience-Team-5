@@ -4,6 +4,7 @@ import { useEffect, useRef } from "react";
 import * as echarts from "echarts";
 import type { ECharts, EChartsOption } from "echarts";
 import { cn } from "@/lib/cn";
+import { useDashboardStore } from "@/stores/useDashboardStore";
 import {
   CHART_FONT_SANS,
   ensureLabChartTheme,
@@ -50,6 +51,7 @@ export function EChartBase({
   onEvents,
   ariaLabel,
 }: EChartBaseProps) {
+  const theme = useDashboardStore((s) => s.theme);
   const containerRef = useRef<HTMLDivElement | null>(null);
   const chartRef = useRef<ECharts | null>(null);
   const eventsRef = useRef(onEvents);
@@ -103,11 +105,17 @@ export function EChartBase({
       return;
     }
     const styles = getComputedStyle(containerRef.current!);
+    const defaultTextColor = theme === "dark" ? "#B6C2CF" : "#334155";
     const resolved = resolveChartFonts(
       {
         ...option,
         ...(window.matchMedia("(prefers-reduced-motion: reduce)").matches ? { animation: false } : {}),
-        textStyle: { fontFamily: CHART_FONT_SANS, ...option.textStyle },
+        textStyle: {
+          color: defaultTextColor,
+          fontSize: 12,
+          fontFamily: CHART_FONT_SANS,
+          ...(option.textStyle ?? {}),
+        },
       },
       styles,
     ) as EChartsOption;
@@ -121,7 +129,7 @@ export function EChartBase({
     return () => {
       cancelled = true;
     };
-  }, [option, notMerge]);
+  }, [option, notMerge, theme]);
 
   const eventNamesKey = onEvents ? Object.keys(onEvents).sort().join("|") : "";
   useEffect(() => {

@@ -6,10 +6,14 @@ import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   escapeHtml,
-  getHeatmapLabelColor,
   getLabPalette,
   getLabTooltipStyle,
+  getReadableTextOnBg,
+  interpolateHex,
 } from "@/components/charts/chartTheme";
+
+const CM_STOPS_DARK = ["#131C28", "#2B2250", "#5B21B6", "#A78BFA"] as const;
+const CM_STOPS_LIGHT = ["#F1F5F9", "#DDD6FE", "#6D28D9", "#4C1D95"] as const;
 import { Badge } from "@/components/ui/Badge";
 import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
@@ -85,19 +89,19 @@ export function CalibrationConfusionPanel({
       legend: {
         top: 0,
         itemGap: 10,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
       // Fixed: grid.top = 50 + yAxis.nameLocation = "middle" prevents legend collision!
-      grid: { top: 50, left: 58, right: 20, bottom: 44 },
+      grid: { top: 52, left: 60, right: 20, bottom: 46 },
       xAxis: {
         type: "value",
         min: 0,
         max: 1,
         name: "Xác suất mô hình dự đoán",
         nameLocation: "middle",
-        nameGap: 26,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        nameGap: 28,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       yAxis: {
@@ -106,9 +110,9 @@ export function CalibrationConfusionPanel({
         max: 1,
         name: "Tần suất thực tế",
         nameLocation: "middle",
-        nameGap: 40,
-        nameTextStyle: { color: palette.textMuted, fontSize: 11 },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO },
+        nameGap: 42,
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series: [
@@ -149,10 +153,11 @@ export function CalibrationConfusionPanel({
       }
     }
 
+    const cmStops = theme === "dark" ? CM_STOPS_DARK : CM_STOPS_LIGHT;
     const data = raw.map(({ col, row, val }) => ({
       value: [col, row, val],
       label: {
-        color: getHeatmapLabelColor(val / maxV, theme),
+        color: getReadableTextOnBg(interpolateHex(cmStops, val / maxV), theme),
       },
     }));
 
@@ -166,14 +171,14 @@ export function CalibrationConfusionPanel({
           return `Thực tế <strong>${escapeHtml(confusionLabels[row] ?? "")}</strong> · Mô hình chọn <strong>${escapeHtml(confusionLabels[col] ?? "")}</strong>: <strong style="font-family:${CHART_FONT_MONO}">${val}</strong> trận`;
         },
       },
-      // Fixed: grid.left = 96 prevents clipping "Thực tế H/D/A"
-      grid: { top: 18, left: 96, right: 16, bottom: 44 },
+      // Fixed: grid.left = 104 prevents clipping "Thực tế H/D/A" at 12px
+      grid: { top: 18, left: 104, right: 16, bottom: 44 },
       xAxis: {
         type: "category",
         data: confusionLabels.map((l) => `Chọn ${l}`),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 12 },
       },
       yAxis: {
         type: "category",
@@ -181,17 +186,14 @@ export function CalibrationConfusionPanel({
         inverse: true,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        axisLabel: { color: palette.textSecondary, fontFamily: CHART_FONT_MONO, fontSize: 12 },
       },
       visualMap: {
         min: 0,
         max: maxV,
         show: false,
         inRange: {
-          color:
-            theme === "dark"
-              ? ["#131C28", "#2B2250", "#5B21B6", "#8B5CF6"]
-              : ["#F1F5F9", "#DDD6FE", "#A78BFA", "#6D28D9"],
+          color: [...cmStops],
         },
       },
       series: [
@@ -226,7 +228,7 @@ export function CalibrationConfusionPanel({
                   : "Xác suất mô hình có đáng tin?"}
               </span>
               <TermHelp term="calibration" />
-              <TermHelp term="ece" />
+              {isExpert ? <TermHelp term="ece" /> : null}
             </h3>
             <p className="dash-card-subtitle">
               Đường thực tế càng sát nét đứt chéo, con số % mà mô hình đưa ra càng trung thực
@@ -252,16 +254,16 @@ export function CalibrationConfusionPanel({
                 : "Kết quả đoán nhiều nhất vs Thực tế"}
             </h3>
             <p className="dash-card-subtitle">
-              Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản (H/D/A) nên không nên chỉ nhìn nhãn đoán cứng
+              Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản ({isExpert ? "H/D/A" : "Chủ thắng / Hòa / Khách thắng"}) nên không nên chỉ nhìn nhãn đoán cứng
             </p>
           </div>
         </div>
         <div className="dash-card-body space-y-4">
-          <EChartBase option={cmOption} height={215} ariaLabel="Ma trận nhầm lẫn H/D/A" />
+          <EChartBase option={cmOption} height={215} ariaLabel="Ma trận nhầm lẫn kết quả trận đấu" />
           <div className="overflow-x-auto border-t border-hairline pt-3">
             <table className="w-full text-xs">
               <thead>
-                <tr className="text-ink-muted text-[11px] border-b border-hairline">
+                <tr className="text-ink-muted text-xs border-b border-hairline">
                   <th className="py-1.5 text-left">Kết quả</th>
                   <th className="py-1.5 text-right">Số trận</th>
                   <th className="py-1.5 text-right">

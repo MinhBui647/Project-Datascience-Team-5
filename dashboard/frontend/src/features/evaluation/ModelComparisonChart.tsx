@@ -1,13 +1,15 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { EChartsOption } from "echarts";
+import type { EChartsOption, TooltipComponentOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
+import { formatMetricLabel } from "@/lib/formatters";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
 import { TermHelp } from "@/components/ui/TermHelp";
 import type { AudienceMode } from "@/stores/useDashboardStore";
@@ -58,20 +60,31 @@ export function ModelComparisonChart({
 
   const option = useMemo<EChartsOption>(() => {
     const isPct = metric === "accuracy";
+    const seriesLabel = isExpert
+      ? formatMetricLabel(metric, true)
+      : metric === "accuracy"
+        ? "Tỷ lệ đoán đúng"
+        : metric === "rps"
+          ? "Sai số xếp hạng xác suất"
+          : metric === "brier"
+            ? "Sai số bình phương xác suất"
+            : "Độ chính xác xác suất";
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
         trigger: "axis",
         axisPointer: { type: "shadow" },
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<TooltipComponentOption["position"]>,
       },
-      grid: { top: 20, left: 16, right: 64, bottom: 26, containLabel: true },
+      grid: { top: 20, left: 16, right: 68, bottom: 26, containLabel: true },
       xAxis: {
         type: "value",
         scale: true,
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
+          hideOverlap: true,
           formatter: (v: number) => (isPct ? `${(v * 100).toFixed(0)}%` : v.toFixed(2)),
         },
         splitLine: { lineStyle: { color: palette.hairline } },
@@ -80,17 +93,17 @@ export function ModelComparisonChart({
         type: "category",
         data: sorted.map((r) => {
           if (isMarketReference(r.model)) {
-            return isExpert ? r.model : "Tham chiếu thị trường (Bookmaker)";
+            return "Tỷ lệ tham chiếu thị trường";
           }
           return isExpert ? r.model : (MODEL_VI[r.model] ?? r.model);
         }),
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textSecondary, fontSize: 11.5 },
+        axisLabel: { color: palette.textSecondary, fontSize: 12 },
       },
       series: [
         {
-          name: metric,
+          name: seriesLabel,
           type: "bar",
           barMaxWidth: 22,
           data: sorted.map((r) => {
@@ -127,7 +140,7 @@ export function ModelComparisonChart({
             position: "right",
             distance: 8,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 11,
+            fontSize: 12,
             color: palette.textPrimary,
             formatter: (params: unknown) => {
               const p = params as { value?: number };
@@ -147,23 +160,23 @@ export function ModelComparisonChart({
           <h3 className="dash-card-title flex items-center gap-1.5">
             <span>
               {isExpert
-                ? `Hiệu năng M0–M7 & Bookmaker (${nTest.toLocaleString("vi-VN")} trận)`
+                ? `Hiệu năng M0–M7 & Tỷ lệ tham chiếu thị trường (${nTest.toLocaleString("vi-VN")} trận)`
                 : `So sánh mô hình (${nTest.toLocaleString("vi-VN")} trận)`}
             </span>
             <TermHelp term="log_loss" />
           </h3>
-          <p className="dash-card-subtitle">
+          <p className="dash-card-subtitle max-w-[68ch]">
             {metric === "accuracy"
               ? `Tỷ lệ đoán đúng kết quả cuối cùng (cao hơn tốt hơn)${
                   bookmakerRow
-                    ? ` · Mốc tham chiếu Bookmaker đạt ${(bookmakerRow.accuracy * 100).toFixed(1).replace(".", ",")}%`
+                    ? ` · Tỷ lệ tham chiếu thị trường đạt ${(bookmakerRow.accuracy * 100).toFixed(1).replace(".", ",")}%`
                     : ""
                 }`
               : `Đo sai số xác suất trên ${nTest.toLocaleString("vi-VN")} trận thực tế (thấp hơn = chính xác hơn)${
                   bookmakerRow
                     ? metric === "log_loss"
-                      ? ` · Mốc tham chiếu Bookmaker đạt LL ${bookmakerRow.log_loss.toFixed(4).replace(".", ",")} — thấp hơn các mô hình thuần bóng đá`
-                      : ` · Mốc tham chiếu Bookmaker đạt ${bookmakerRow[metric].toFixed(4).replace(".", ",")}`
+                      ? ` · Tỷ lệ tham chiếu thị trường đạt ${isExpert ? "LL " : ""}${bookmakerRow.log_loss.toFixed(4).replace(".", ",")} — thấp hơn các mô hình thuần bóng đá`
+                      : ` · Tỷ lệ tham chiếu thị trường đạt ${bookmakerRow[metric].toFixed(4).replace(".", ",")}`
                     : ""
                 }`}
           </p>
@@ -184,7 +197,7 @@ export function ModelComparisonChart({
               : [
                   { value: "log_loss", label: "Độ chuẩn xác (↓)" },
                   { value: "accuracy", label: "Tỷ lệ trúng (↑)" },
-                  { value: "rps", label: "RPS (↓)" },
+                  { value: "rps", label: "Sai số xếp hạng (↓)" },
                 ]
           }
         />

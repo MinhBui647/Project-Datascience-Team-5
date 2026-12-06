@@ -1,6 +1,8 @@
 "use client";
 
-import { ClipboardCheck } from "lucide-react";
+import { ClipboardCheck, Target } from "lucide-react";
+import { Badge } from "@/components/ui/Badge";
+import type { PredictionRow } from "@/types/forecast";
 import type { Tv6PrematchResponse } from "@/types/tv6";
 import { pct, signed, TeamDot, type Tv6Theme, teamColors } from "./tv6Shared";
 
@@ -73,11 +75,25 @@ function buildChecks(d: Tv6PrematchResponse): Check[] {
   return checks;
 }
 
-export function ActualPanel({ data, theme }: { data: Tv6PrematchResponse; theme: Tv6Theme }) {
+export function ActualPanel({
+  data,
+  theme,
+  prediction,
+  isLoadingPrediction = false,
+}: {
+  data: Tv6PrematchResponse;
+  theme: Tv6Theme;
+  prediction?: PredictionRow | null;
+  isLoadingPrediction?: boolean;
+}) {
   const a = data.actual;
   if (!a) return null;
   const c = teamColors(theme);
   const checks = buildChecks(data);
+  const pHomePct = prediction ? Math.round(prediction.p_home * 100) : null;
+  const pDrawPct = prediction ? Math.round(prediction.p_draw * 100) : null;
+  const pAwayPct = prediction ? Math.round(prediction.p_away * 100) : null;
+
   return (
     <section className="dash-card border-info-border" aria-label="Kiểm chứng sau trận">
       <div className="dash-card-header bg-info-bg/30">
@@ -86,12 +102,75 @@ export function ActualPanel({ data, theme }: { data: Tv6PrematchResponse; theme:
             <ClipboardCheck size={15} className="text-info-ink" />
             <h2 className="dash-card-title">Kiểm chứng sau trận</h2>
           </div>
-          <p className="dash-card-subtitle">
-            Các bảng bên dưới chỉ dùng dữ liệu trước ngày thi đấu, đúng như nhà phân tích nhìn thấy trước trận. Phần này đặt cạnh diễn biến thật.
+          <p className="dash-card-subtitle max-w-[68ch]">
+            Các bảng bên dưới chỉ dùng dữ liệu trước ngày thi đấu, đúng như nhà phân tích nhìn thấy trước trận. Phần này đặt cạnh dự báo của mô hình và diễn biến thật.
           </p>
         </div>
       </div>
-      <div className="dash-card-body grid grid-cols-1 gap-6 xl:grid-cols-2">
+
+      <div className="dash-card-body space-y-6">
+        {/* Dự báo mô hình trước trận vs Thực tế */}
+        {prediction ? (
+          <div className="rounded-xl border border-hairline bg-subtle/60 p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                <Target size={14} className="text-info-ink" />
+                <span>Dự báo mô hình trước trận vs Thực tế</span>
+              </div>
+              <Badge
+                tone={prediction.correct ? "positive" : prediction.upset ? "warning" : "negative"}
+                size="sm"
+              >
+                {prediction.correct
+                  ? "Dự đoán đúng kết quả"
+                  : prediction.upset
+                    ? "Kết quả bất ngờ (Big Upset)"
+                    : "Dự đoán lệch kết quả"}
+              </Badge>
+            </div>
+
+            <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+              <div className="rounded-lg border border-hairline bg-surface px-3.5 py-2.5">
+                <div className="text-xs text-ink-muted">
+                  Xác suất mô hình ({data.match.home_team} / Hòa / {data.match.away_team})
+                </div>
+                <div className="mt-1 font-mono text-base font-bold tabular-nums text-ink">
+                  {pHomePct}% / {pDrawPct}% / {pAwayPct}%
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-hairline bg-surface px-3.5 py-2.5">
+                <div className="text-xs text-ink-muted">Tỷ số mô hình dự đoán</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-xl font-bold tabular-nums text-info-ink">
+                    {prediction.pred_score_consistent}
+                  </span>
+                  <span className="text-xs text-ink-muted font-mono tabular-nums">
+                    (xG dự kiến {prediction.exp_home_goals.toFixed(2)}–{prediction.exp_away_goals.toFixed(2)})
+                  </span>
+                </div>
+              </div>
+
+              <div className="rounded-lg border border-hairline bg-surface px-3.5 py-2.5">
+                <div className="text-xs text-ink-muted">Tỷ số thực tế</div>
+                <div className="mt-1 flex items-baseline gap-2">
+                  <span className="font-mono text-xl font-bold tabular-nums text-ink">
+                    {a.score}
+                  </span>
+                  {a.halftime ? (
+                    <span className="text-xs text-ink-muted">(Hiệp 1: {a.halftime})</span>
+                  ) : null}
+                </div>
+              </div>
+            </div>
+          </div>
+        ) : isLoadingPrediction ? (
+          <div className="rounded-lg border border-hairline bg-subtle/40 px-3.5 py-2.5 text-xs text-ink-muted">
+            Đang tải đối chiếu dự báo mô hình trước trận...
+          </div>
+        ) : null}
+
+        <div className="grid grid-cols-1 gap-6 xl:grid-cols-2">
         <div className="space-y-2">
           <div className="flex items-baseline gap-3">
             <span className="font-mono text-3xl font-bold text-ink">{a.score}</span>
@@ -101,7 +180,7 @@ export function ActualPanel({ data, theme }: { data: Tv6PrematchResponse; theme:
           {a.stats.length ? (
             <table className="w-full text-xs">
               <thead>
-                <tr className="border-b border-hairline text-[11px] text-ink-muted">
+                <tr className="border-b border-hairline text-xs text-ink-muted">
                   <th className="py-1.5 text-left font-medium">Thống kê trận</th>
                   <th className="py-1.5 text-right font-medium">
                     <span className="inline-flex items-center gap-1.5"><TeamDot color={c.home} />{data.match.home_team}</span>
@@ -140,9 +219,10 @@ export function ActualPanel({ data, theme }: { data: Tv6PrematchResponse; theme:
           ) : (
             <p className="text-xs text-ink-muted">Không có tín hiệu trước trận nào đủ rõ để đối chiếu.</p>
           )}
-          <p className="text-[11px] text-ink-muted">
+          <p className="text-xs text-ink-muted">
             Một trận đơn lẻ không đủ đánh giá độ ổn định của tín hiệu trước trận. Hãy xem nhiều trận để thấy xu hướng.
           </p>
+        </div>
         </div>
       </div>
     </section>

@@ -24,6 +24,7 @@ export function SegmentedControl<T extends string>({
           type="button"
           aria-pressed={value === opt.value}
           onClick={() => onChange(opt.value)}
+          className="inline-flex min-h-[44px] md:min-h-[30px] items-center justify-center text-xs"
         >
           {opt.label}
         </button>

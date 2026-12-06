@@ -11,7 +11,7 @@ import { getClubVisual } from "@/lib/clubs";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { NetworkCommunity, NetworkEdge, NetworkNode } from "@/types/forecast";
 
-type GraphLayout = "force" | "circular" | "focus";
+export type GraphLayout = "force" | "circular" | "focus";
 
 interface NodeAnimState {
   x: number;
@@ -129,21 +129,23 @@ function computeNetworkTargets({
 
   const cx = width / 2;
   const cy = height / 2;
-  const padX = Math.min(82, Math.max(54, width * 0.11));
-  const padY = 48;
+  const OUTER_PAD = 24;
+  const padX = Math.max(OUTER_PAD + 24, Math.min(82, width * 0.11));
+  const padY = Math.max(OUTER_PAD + 24, 48);
 
   if (layout === "circular") {
     const sorted = [...activeNodes].sort(
       (a, b) => a.community - b.community || b.pagerank_alltime - a.pagerank_alltime,
     );
-    const radius = Math.max(84, Math.min(width - padX * 2, height - padY * 2) * 0.45);
+    const radius = Math.max(72, Math.min(width - padX * 2, height - padY * 2) * 0.45);
     sorted.forEach((n, idx) => {
       const ang = -Math.PI / 2 + (idx / Math.max(1, sorted.length)) * Math.PI * 2;
+      const r = clamp(8.5 + n.pagerank_alltime * 3.2, 9.5, 16.5);
       targets.set(n.club_id, {
-        x: cx + Math.cos(ang) * radius,
-        y: cy + Math.sin(ang) * radius,
+        x: clamp(cx + Math.cos(ang) * radius, OUTER_PAD + r, width - OUTER_PAD - r),
+        y: clamp(cy + Math.sin(ang) * radius, OUTER_PAD + r, height - OUTER_PAD - r),
         ang,
-        r: clamp(8.5 + n.pagerank_alltime * 3.2, 9.5, 16.5),
+        r,
       });
     });
     return targets;
@@ -152,7 +154,12 @@ function computeNetworkTargets({
   if (layout === "focus") {
     const centerNode = nodeById.get(focusCenterId) ?? activeNodes[0];
     if (!centerNode) return targets;
-    targets.set(centerNode.club_id, { x: cx, y: cy, ang: 0, r: 22 });
+    targets.set(centerNode.club_id, {
+      x: clamp(cx, OUTER_PAD + 22, width - OUTER_PAD - 22),
+      y: clamp(cy, OUTER_PAD + 22, height - OUTER_PAD - 22),
+      ang: 0,
+      r: 22,
+    });
 
     const rivals = [...(adj.get(centerNode.club_id) ?? [])]
       .sort((a, b) => b.meetings - a.meetings)
@@ -175,11 +182,12 @@ function computeNetworkTargets({
         (isInner ? 0 : Math.PI / ringTotal);
       const ry = isInner ? innerRy : outerRy;
       const rx = Math.min(width / 2 - padX, ry * aspectX);
+      const r = clamp(8.5 + item.node.pagerank_alltime * 3.1, 9.5, 16);
       targets.set(item.node.club_id, {
-        x: clamp(cx + Math.cos(ang) * rx, padX, width - padX),
-        y: clamp(cy + Math.sin(ang) * ry, padY, height - padY),
+        x: clamp(cx + Math.cos(ang) * rx, Math.max(padX, OUTER_PAD + r), width - Math.max(padX, OUTER_PAD + r)),
+        y: clamp(cy + Math.sin(ang) * ry, Math.max(padY, OUTER_PAD + r), height - Math.max(padY, OUTER_PAD + r)),
         ang,
-        r: clamp(8.5 + item.node.pagerank_alltime * 3.1, 9.5, 16),
+        r,
       });
     });
     return targets;
@@ -293,10 +301,12 @@ function computeNetworkTargets({
   }
 
   for (const [id, p] of pos.entries()) {
+    const finalX = clamp(p.x, OUTER_PAD + p.r, width - OUTER_PAD - p.r);
+    const finalY = clamp(p.y, OUTER_PAD + p.r, height - OUTER_PAD - p.r);
     targets.set(id, {
-      x: p.x,
-      y: p.y,
-      ang: Math.atan2(p.y - cy, p.x - cx),
+      x: finalX,
+      y: finalY,
+      ang: Math.atan2(finalY - cy, finalX - cx),
       r: p.r,
     });
   }
@@ -312,6 +322,10 @@ export function ClubNetworkGraph({
   totalSeasons,
   theme,
   audienceMode,
+  selectedClubId,
+  onSelectClubId,
+  layout: controlledLayout,
+  onChangeLayout,
   onInspectClubHistory,
 }: {
   nodes: NetworkNode[];
@@ -322,17 +336,46 @@ export function ClubNetworkGraph({
   totalSeasons?: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
+  selectedClubId?: string | null;
+  onSelectClubId?: (clubId: string) => void;
+  layout?: GraphLayout;
+  onChangeLayout?: (layout: GraphLayout) => void;
   onInspectClubHistory: (team: string) => void;
 }) {
   const palette = useMemo(() => getLabPalette(theme), [theme]);
   const isExpert = audienceMode === "expert";
-  const [layout, setLayout] = useState<GraphLayout>("force");
-  const [selectedNodeId, setSelectedNodeId] = useState<string>("ARS");
+  const [internalLayout, setInternalLayout] = useState<GraphLayout>("force");
+  const [internalSelectedNodeId, setInternalSelectedNodeId] = useState<string>("ARS");
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [hoverAnchor, setHoverAnchor] = useState<{
+    id: string;
+    x: number;
+    y: number;
+    r: number;
+  } | null>(null);
+  const [focusedNodeId, setFocusedNodeId] = useState<string | null>(null);
   const [stageSize, setStageSize] = useState<{ width: number; height: number }>({
     width: 680,
     height: 460,
   });
+
+  const layout = controlledLayout ?? internalLayout;
+  const setLayout = useCallback(
+    (next: GraphLayout) => {
+      setInternalLayout(next);
+      onChangeLayout?.(next);
+    },
+    [onChangeLayout],
+  );
+
+  const selectedNodeId = selectedClubId ?? internalSelectedNodeId;
+  const handleSelectNode = useCallback(
+    (clubId: string) => {
+      setInternalSelectedNodeId(clubId);
+      onSelectClubId?.(clubId);
+    },
+    [onSelectClubId],
+  );
 
   const stageRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
@@ -419,9 +462,25 @@ export function ClubNetworkGraph({
     [nodeById, effectiveSelectedId, nodes],
   );
 
+  const activeTooltipId = hoveredNodeId ?? focusedNodeId;
+
   const infoNode = useMemo(
-    () => (hoveredNodeId ? nodeById.get(hoveredNodeId) : undefined) ?? selectedNode,
-    [hoveredNodeId, nodeById, selectedNode],
+    () => (activeTooltipId ? nodeById.get(activeTooltipId) : undefined) ?? selectedNode,
+    [activeTooltipId, nodeById, selectedNode],
+  );
+
+  const totalWinsByClub = useMemo(() => {
+    const wins = new Map<string, number>();
+    for (const e of edges) {
+      wins.set(e.source, (wins.get(e.source) ?? 0) + e.wins_source);
+      wins.set(e.target, (wins.get(e.target) ?? 0) + e.wins_target);
+    }
+    return wins;
+  }, [edges]);
+
+  const communityById = useMemo(
+    () => new Map(communities.map((c) => [c.id, c])),
+    [communities],
   );
 
   const drawCanvas = useCallback(() => {
@@ -448,7 +507,8 @@ export function ClubNetworkGraph({
     ctx.clearRect(0, 0, w, h);
 
     const posMap = animMapRef.current;
-    const focusId = hoveredNodeId ?? effectiveSelectedId;
+    const activeFocusId = hoveredNodeId ?? focusedNodeId;
+    const focusId = activeFocusId ?? effectiveSelectedId;
     const focusNeighbors = new Set((adj.get(focusId) ?? []).map((x) => x.id));
 
     // 1. Draw edges
@@ -489,9 +549,9 @@ export function ClubNetworkGraph({
       if (!p || p.alpha < 0.05) continue;
 
       const isSel = n.club_id === effectiveSelectedId;
-      const isHover = n.club_id === hoveredNodeId;
+      const isHover = n.club_id === activeFocusId;
       const isNbr = focusNeighbors.has(n.club_id);
-      const dimmed = hoveredNodeId !== null && !isHover && !isNbr;
+      const dimmed = activeFocusId !== null && !isHover && !isNbr;
 
       const visual = getClubVisual(n.team);
       const slug = n.logo_slug ?? visual.logoSlug;
@@ -552,13 +612,13 @@ export function ClubNetworkGraph({
     const labelBoxes: RectBox[] = [];
     const labelPriority = [...nodes].sort((a, b) => {
       const aScore =
-        a.club_id === hoveredNodeId
+        a.club_id === activeFocusId
           ? 100
           : a.club_id === effectiveSelectedId
             ? 50
             : a.pagerank_alltime;
       const bScore =
-        b.club_id === hoveredNodeId
+        b.club_id === activeFocusId
           ? 100
           : b.club_id === effectiveSelectedId
             ? 50
@@ -569,7 +629,7 @@ export function ClubNetworkGraph({
     for (const n of labelPriority) {
       const p = posMap.get(n.club_id);
       if (!p || p.alpha < 0.55) continue;
-      const isFocus = n.club_id === effectiveSelectedId || n.club_id === hoveredNodeId;
+      const isFocus = n.club_id === effectiveSelectedId || n.club_id === activeFocusId;
 
       const labelText =
         layout === "circular"
@@ -581,10 +641,10 @@ export function ClubNetworkGraph({
             : n.short_code;
 
       ctx.font = isFocus
-        ? '700 11.5px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
-        : '600 10.5px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
+        ? '700 12px "Inter", -apple-system, BlinkMacSystemFont, sans-serif'
+        : '600 12px "Inter", -apple-system, BlinkMacSystemFont, sans-serif';
       const tw = ctx.measureText(labelText).width;
-      const th = 13;
+      const th = 14;
 
       const candidates: Array<{ lx: number; ly: number; align: CanvasTextAlign }> = [];
 
@@ -685,6 +745,7 @@ export function ClubNetworkGraph({
     layout,
     effectiveSelectedId,
     hoveredNodeId,
+    focusedNodeId,
     palette,
     commColors,
     balanceColor,
@@ -876,19 +937,80 @@ export function ClubNetworkGraph({
       : activeEdges.length;
 
   const infoRivalsCount = infoNode ? (adj.get(infoNode.club_id)?.length ?? 0) : 0;
-  // Selected club's record against the hovered club (from the selected club's point of view)
+  // Selected club's record against the hovered/focused club (from the selected club's point of view)
   const hoverVsSelected = useMemo(() => {
-    if (!hoveredNodeId || hoveredNodeId === effectiveSelectedId) return null;
-    return adj.get(effectiveSelectedId)?.find((x) => x.id === hoveredNodeId) ?? false;
-  }, [hoveredNodeId, effectiveSelectedId, adj]);
+    if (!activeTooltipId || activeTooltipId === effectiveSelectedId) return null;
+    return adj.get(effectiveSelectedId)?.find((x) => x.id === activeTooltipId) ?? false;
+  }, [activeTooltipId, effectiveSelectedId, adj]);
 
-  // Edges are coloured from the point of view of the hovered club, else the selected one
-  const focusClubId = hoveredNodeId ?? effectiveSelectedId;
+  // Edges are coloured from the point of view of the hovered/focused club, else the selected one
+  const focusClubId = activeTooltipId ?? effectiveSelectedId;
   const focusBalance = useMemo(() => {
     const counts = { dominant: 0, even: 0, weak: 0 };
     for (const nb of adj.get(focusClubId) ?? []) counts[balanceOf(nb.pointsShare)] += 1;
     return counts;
   }, [adj, focusClubId]);
+
+  const orderedFocusNodes = useMemo(
+    () =>
+      [...activeNodes].sort(
+        (a, b) => b.pagerank_alltime - a.pagerank_alltime || a.team.localeCompare(b.team),
+      ),
+    [activeNodes],
+  );
+
+  const tooltipNode = useMemo(
+    () => (activeTooltipId ? nodeById.get(activeTooltipId) ?? null : null),
+    [activeTooltipId, nodeById],
+  );
+
+  const tooltipPosition = useMemo(() => {
+    if (!tooltipNode) return null;
+    const tgt =
+      hoverAnchor && hoverAnchor.id === tooltipNode.club_id
+        ? hoverAnchor
+        : targetPositions.get(tooltipNode.club_id);
+    if (!tgt) return null;
+
+    const tw = Math.min(256, Math.max(180, stageSize.width - 24));
+    const th = 148;
+    const gap = tgt.r + 16;
+    const margin = 12;
+
+    let left = tgt.x + gap;
+    if (left + tw > stageSize.width - margin) {
+      left = tgt.x - gap - tw;
+    }
+    let top = tgt.y - th / 2;
+
+    if (left < margin || left + tw > stageSize.width - margin) {
+      left = clamp(tgt.x - tw / 2, margin, Math.max(margin, stageSize.width - tw - margin));
+      const aboveTop = tgt.y - gap - th;
+      const belowTop = tgt.y + gap;
+      if (aboveTop >= margin) {
+        top = aboveTop;
+      } else if (belowTop + th <= stageSize.height - margin) {
+        top = belowTop;
+      } else {
+        top = clamp(aboveTop, margin, Math.max(margin, stageSize.height - th - margin));
+      }
+    } else {
+      top = clamp(top, margin, Math.max(margin, stageSize.height - th - margin));
+    }
+
+    return { left: Math.round(left), top: Math.round(top), width: tw };
+  }, [tooltipNode, hoverAnchor, targetPositions, stageSize.width, stageSize.height]);
+
+  const tooltipCommunity = tooltipNode ? communityById.get(tooltipNode.community) : undefined;
+  const tooltipWins = tooltipNode ? (totalWinsByClub.get(tooltipNode.club_id) ?? 0) : 0;
+  const tooltipActiveRivals = tooltipNode ? (adj.get(tooltipNode.club_id)?.length ?? 0) : 0;
+
+  const canvasAriaLabel = useMemo(() => {
+    const activeNode = tooltipNode ?? selectedNode;
+    if (!activeNode) return `Mạng lưới đối đầu ${nodes.length} CLB`;
+    const scoreLabel = isExpert ? "PageRank" : "Chỉ số vị thế mạng lưới";
+    return `Mạng lưới đối đầu ${nodes.length} CLB. Đang hiển thị ${activeNode.team}, ${scoreLabel} ${activeNode.pagerank_alltime.toFixed(2)}, ${activeNode.degree_opponents} đối thủ. Dùng phím mũi tên trái/phải để chuyển CLB, Enter để chọn.`;
+  }, [tooltipNode, selectedNode, nodes.length, isExpert]);
 
   return (
     <div className="dash-card">
@@ -913,8 +1035,8 @@ export function ClubNetworkGraph({
           <select
             aria-label="Chọn nhanh CLB trên bản đồ"
             value={effectiveSelectedId}
-            onChange={(e) => setSelectedNodeId(e.target.value)}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-ink outline-none cursor-pointer"
+            onChange={(e) => handleSelectNode(e.target.value)}
+            className="min-h-[44px] min-w-[44px] md:min-h-[30px] rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs text-ink outline-none cursor-pointer"
           >
             {sortedNodesForSelect.map((n) => (
               <option key={n.club_id} value={n.club_id}>
@@ -927,12 +1049,13 @@ export function ClubNetworkGraph({
             <span className="font-mono tabular-nums whitespace-nowrap">≥ {minMeetings} trận</span>
             <input
               type="range"
+              aria-label="Số trận gặp nhau tối thiểu"
               min={2}
               max={maxMeetingsBound}
               step={2}
               value={Math.min(minMeetings, maxMeetingsBound)}
               onChange={(e) => onChangeMinMeetings(Number(e.target.value))}
-              className="lab-range w-20"
+              className="lab-range w-24 sm:w-28"
             />
           </label>
 
@@ -969,7 +1092,7 @@ export function ClubNetworkGraph({
               </span>
             ))}
           </div>
-          <span className="font-mono text-[11px] tabular-nums">
+          <span className="font-mono text-xs tabular-nums">
             {activeNodes.length}/{nodes.length} CLB · {shownEdgesCount} cặp
             {hiddenCount > 0 && layout !== "focus"
               ? ` (đã ẩn ${hiddenCount} CLB < ${minMeetings} trận)`
@@ -988,7 +1111,7 @@ export function ClubNetworkGraph({
             />
             <span className="font-bold text-ink">{infoNode.team}</span>
             <span className="font-mono text-ink-muted">
-              · {isExpert ? "PR" : "Điểm đối đầu"} {infoNode.pagerank_alltime.toFixed(2)} ·{" "}
+              · {isExpert ? "PR" : "Chỉ số vị thế mạng lưới"} {infoNode.pagerank_alltime.toFixed(2)} ·{" "}
               {infoNode.seasons_in_league} mùa · {infoRivalsCount} đối thủ
               {hoverVsSelected !== null && selectedNode
                 ? hoverVsSelected
@@ -1027,23 +1150,129 @@ export function ClubNetworkGraph({
         >
           <canvas
             ref={canvasRef}
+            tabIndex={0}
             role="img"
-            aria-label="Mạng lưới đối đầu 46 CLB"
-            className="w-full h-full block"
+            aria-roledescription="Đồ thị mạng lưới đối đầu tương tác"
+            aria-label={canvasAriaLabel}
+            className="w-full h-full block rounded-xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-positive-mark"
             style={{ cursor: hoveredNodeId ? "pointer" : "default" }}
             onMouseMove={(e) => {
               const hit = hitTest(e.clientX, e.clientY);
               if (hit !== hoveredNodeId) setHoveredNodeId(hit);
+              if (hit) {
+                const animPos = animMapRef.current.get(hit);
+                if (animPos) {
+                  setHoverAnchor({ id: hit, x: animPos.x, y: animPos.y, r: animPos.r });
+                }
+              } else if (hoverAnchor !== null) {
+                setHoverAnchor(null);
+              }
             }}
             onMouseLeave={() => {
               if (hoveredNodeId !== null) setHoveredNodeId(null);
+              if (hoverAnchor !== null) setHoverAnchor(null);
             }}
             onClick={(e) => {
               const hit = hitTest(e.clientX, e.clientY);
-              if (hit) setSelectedNodeId(hit);
+              if (hit) {
+                handleSelectNode(hit);
+                setFocusedNodeId(hit);
+              }
+            }}
+            onFocus={() => {
+              setFocusedNodeId((prev) => prev ?? effectiveSelectedId);
+            }}
+            onBlur={() => {
+              setFocusedNodeId(null);
+            }}
+            onKeyDown={(e) => {
+              if (orderedFocusNodes.length === 0) return;
+              if (e.key === "ArrowRight" || e.key === "ArrowDown") {
+                e.preventDefault();
+                const currentId = focusedNodeId ?? effectiveSelectedId;
+                const idx = orderedFocusNodes.findIndex((n) => n.club_id === currentId);
+                const next = orderedFocusNodes[(idx + 1) % orderedFocusNodes.length];
+                if (next) setFocusedNodeId(next.club_id);
+              } else if (e.key === "ArrowLeft" || e.key === "ArrowUp") {
+                e.preventDefault();
+                const currentId = focusedNodeId ?? effectiveSelectedId;
+                const idx = orderedFocusNodes.findIndex((n) => n.club_id === currentId);
+                const prevIdx = idx <= 0 ? orderedFocusNodes.length - 1 : idx - 1;
+                const prev = orderedFocusNodes[prevIdx];
+                if (prev) setFocusedNodeId(prev.club_id);
+              } else if (e.key === "Enter" || e.key === " ") {
+                e.preventDefault();
+                const targetId = focusedNodeId ?? effectiveSelectedId;
+                if (targetId) handleSelectNode(targetId);
+              } else if (e.key === "Escape") {
+                setFocusedNodeId(null);
+                setHoveredNodeId(null);
+                setHoverAnchor(null);
+              }
             }}
           />
+
+          {tooltipNode && tooltipPosition ? (
+            <div
+              role="tooltip"
+              style={{
+                left: `${tooltipPosition.left}px`,
+                top: `${tooltipPosition.top}px`,
+                width: `${tooltipPosition.width}px`,
+              }}
+              className="pointer-events-none absolute z-30 rounded-xl border border-hairline-strong bg-elevated p-3 text-xs text-ink shadow-xl space-y-1.5"
+            >
+              <div className="flex items-center gap-2">
+                <ClubCrest
+                  teamName={tooltipNode.team}
+                  shortCode={tooltipNode.short_code}
+                  logoSlug={tooltipNode.logo_slug}
+                  size="xs"
+                />
+                <div className="min-w-0">
+                  <div className="font-bold text-ink truncate">{tooltipNode.team}</div>
+                  {tooltipCommunity ? (
+                    <div className="flex items-center gap-1.5 text-xs text-ink-muted">
+                      <span
+                        className="h-2 w-2 rounded-full shrink-0"
+                        style={{ backgroundColor: commColors[tooltipNode.community] ?? palette.neutral }}
+                      />
+                      <span className="truncate">{tooltipCommunity.label}</span>
+                    </div>
+                  ) : null}
+                </div>
+              </div>
+
+              <div className="grid grid-cols-2 gap-x-2 gap-y-1 border-t border-hairline pt-1.5 text-xs">
+                <span className="text-ink-muted">
+                  {isExpert ? "PageRank" : "Chỉ số vị thế"}
+                </span>
+                <span className="text-right font-mono font-semibold text-positive-ink tabular-nums">
+                  {tooltipNode.pagerank_alltime.toFixed(3)}
+                </span>
+                <span className="text-ink-muted">Thắng / Tổng trận</span>
+                <span className="text-right font-mono text-ink tabular-nums">
+                  {tooltipWins} / {tooltipNode.strength_matches}
+                </span>
+                <span className="text-ink-muted">Đối thủ (bậc)</span>
+                <span className="text-right font-mono text-ink tabular-nums">
+                  {tooltipNode.degree_opponents} ({tooltipActiveRivals} hiện)
+                </span>
+              </div>
+
+              {hoverVsSelected !== null && selectedNode ? (
+                <div className="border-t border-hairline pt-1.5 text-xs text-ink-secondary">
+                  {hoverVsSelected
+                    ? `Với ${selectedNode.short_code}: ${hoverVsSelected.wins}T – ${hoverVsSelected.draws}H – ${hoverVsSelected.losses}B (${hoverVsSelected.meetings} trận)`
+                    : `Chưa đủ ${minMeetings} trận gặp ${selectedNode.short_code}`}
+                </div>
+              ) : null}
+            </div>
+          ) : null}
         </div>
+        <p className="text-xs text-ink-muted">
+          Mẹo bàn phím: nhấn Tab vào khung đồ thị, dùng phím mũi tên ← / → để duyệt từng CLB và nhấn Enter để chọn.
+        </p>
 
         {selectedNode ? (
           <div className="rounded-xl border border-hairline bg-subtle/70 p-3.5 flex flex-wrap items-center justify-between gap-3">
@@ -1065,7 +1294,7 @@ export function ClubNetworkGraph({
 
             <div className="flex flex-wrap items-center gap-2 font-mono text-xs">
               <Badge tone="positive" size="sm">
-                {isExpert ? "PageRank" : "Điểm đối đầu"} {selectedNode.pagerank_alltime.toFixed(3)}
+                {isExpert ? "PageRank" : "Chỉ số vị thế mạng lưới"} {selectedNode.pagerank_alltime.toFixed(3)}
               </Badge>
               <Badge tone="info" size="sm">
                 {selectedNode.degree_opponents} đối thủ
@@ -1076,9 +1305,9 @@ export function ClubNetworkGraph({
               <button
                 type="button"
                 onClick={() => onInspectClubHistory(selectedNode.team)}
-                className="inline-flex items-center gap-1 rounded-md border border-positive-border bg-positive-bg px-2.5 py-1 text-[11px] font-sans font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
+                className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] items-center justify-center gap-1 rounded-md border border-positive-border bg-positive-bg px-3 py-1.5 text-xs font-sans font-semibold text-positive-ink hover:opacity-90 cursor-pointer"
               >
-                Xem lịch sử {totalSeasons ? `${totalSeasons} mùa` : "nhiều mùa"} <ArrowUpRight size={11} />
+                Xem lịch sử {totalSeasons ? `${totalSeasons} mùa` : "nhiều mùa"} <ArrowUpRight size={12} />
               </button>
             </div>
           </div>

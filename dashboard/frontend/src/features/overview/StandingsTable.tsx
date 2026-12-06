@@ -1,11 +1,12 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ArrowUpRight, Search, X } from "lucide-react";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { EmptyState } from "@/components/ui/EmptyState";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
-import type { AudienceMode } from "@/stores/useDashboardStore";
+import { useDashboardStore, type AudienceMode } from "@/stores/useDashboardStore";
 import type { StandingsRow } from "@/types/forecast";
 
 interface StandingsTableProps {
@@ -33,6 +34,7 @@ export function StandingsTable({
   audienceMode,
 }: StandingsTableProps) {
   const isExpert = audienceMode === "expert";
+  const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
   const [query, setQuery] = useState("");
   const [sortBy, setSortBy] = useState<"rank" | "elo" | "xg5">("rank");
 
@@ -60,28 +62,29 @@ export function StandingsTable({
         <div>
           <h3 className="dash-card-title">Bảng xếp hạng Ngoại Hạng Anh ({season})</h3>
           <p className="dash-card-subtitle">
-            Bấm một dòng để xem Hồ sơ CLB bên dưới, hoặc bấm &ldquo;Dự đoán&rdquo; để dự đoán ngay
+            Bấm một dòng để tô sáng CLB trên các biểu đồ bên dưới, hoặc bấm &ldquo;Dự đoán&rdquo; / mở tab &ldquo;Thực lực &amp; Phong cách CLB&rdquo;
           </p>
         </div>
 
         <div className="flex flex-wrap items-center gap-2">
           <div className="relative">
-            <Search size={13} className="absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
+            <Search size={13} className="pointer-events-none absolute left-2.5 top-1/2 -translate-y-1/2 text-ink-muted" />
             <input
               type="text"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Tìm CLB..."
-              className="rounded-lg border border-hairline bg-subtle pl-8 pr-7 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
+              aria-label="Tìm câu lạc bộ trong bảng xếp hạng"
+              className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline bg-subtle pl-8 pr-11 md:pr-8 py-1.5 text-xs text-ink outline-none focus:border-positive-mark"
             />
             {query ? (
               <button
                 type="button"
                 aria-label="Xóa từ khóa"
                 onClick={() => setQuery("")}
-                className="absolute right-2 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
+                className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] items-center justify-center absolute right-0 md:right-1 top-1/2 -translate-y-1/2 text-ink-muted hover:text-ink cursor-pointer"
               >
-                <X size={12} />
+                <X size={13} />
               </button>
             ) : null}
           </div>
@@ -108,7 +111,7 @@ export function StandingsTable({
         <div className="overflow-x-auto">
           <table className="w-full text-xs border-collapse">
             <thead>
-              <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+              <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-xs uppercase tracking-wider">
                 <th className="sticky left-0 z-10 bg-subtle py-2.5 pl-4 pr-2 text-left w-10">#</th>
                 <th className="sticky left-10 z-10 bg-subtle py-2.5 px-2 text-left min-w-[118px] sm:min-w-[140px]">
                   CLB
@@ -154,7 +157,7 @@ export function StandingsTable({
                   className="hidden md:table-cell py-2.5 px-2 text-right"
                   title="Số bàn thắng kỳ vọng trung bình 5 trận gần nhất"
                 >
-                  xG5
+                  {isExpert ? "xG5" : "Cơ hội xG"}
                 </th>
                 <th className="hidden md:table-cell py-2.5 px-2 text-right">
                   5 trận gần nhất
@@ -165,16 +168,27 @@ export function StandingsTable({
             <tbody>
               {filtered.map((r) => {
                 const active = r.team_name === selectedClub;
+                const gdLabel = r.gd > 0 ? `+${r.gd}` : `${r.gd}`;
                 return (
                   <tr
                     key={r.team_name}
+                    tabIndex={0}
+                    aria-label={`Hạng ${r.rank} ${r.team_name}: ${r.pts} điểm, ${r.played} trận, hiệu số ${gdLabel}${r.elo !== null ? `, sức mạnh ${r.elo.toFixed(0)}` : ""}. Nhấn Enter để tô sáng trên biểu đồ`}
+                    aria-selected={active}
                     onClick={() => onSelectClub(r.team_name)}
-                    className={`border-b border-hairline/60 cursor-pointer transition-colors ${
+                    onKeyDown={(e) => {
+                      if (e.target !== e.currentTarget) return;
+                      if (e.key === "Enter" || e.key === " ") {
+                        e.preventDefault();
+                        onSelectClub(r.team_name);
+                      }
+                    }}
+                    className={`border-b border-hairline/60 cursor-pointer transition-colors focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-positive-mark ${
                       active ? "bg-positive-bg/35" : "hover:bg-subtle/60"
                     }`}
                   >
                     <td
-                      className={`sticky left-0 z-10 py-2.5 pl-3 pr-2 font-mono font-semibold text-ink-secondary ${
+                      className={`sticky left-0 z-10 py-2.5 pl-3 pr-2 font-mono tabular-nums font-semibold text-ink-secondary ${
                         active ? "bg-subtle" : "bg-surface"
                       }`}
                     >
@@ -190,7 +204,15 @@ export function StandingsTable({
                         active ? "bg-subtle" : "bg-surface"
                       }`}
                     >
-                      <span className="inline-flex items-center gap-2 font-semibold text-ink whitespace-nowrap">
+                      <Link
+                        href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(r.team_name)}`}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          inspectClubHistory(r.team_name);
+                        }}
+                        aria-label={`Mở hồ sơ CLB ${r.team_name}`}
+                        className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-2 font-semibold text-ink hover:text-positive-ink hover:underline underline-offset-4 whitespace-nowrap"
+                      >
                         <ClubCrest
                           teamName={r.team_name}
                           shortCode={r.short_code}
@@ -198,23 +220,23 @@ export function StandingsTable({
                           size="xs"
                         />
                         <span>{r.team_name}</span>
-                      </span>
+                      </Link>
                     </td>
-                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono text-ink-secondary">{r.played}</td>
-                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono text-ink-secondary">{r.won}</td>
-                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono text-ink-secondary">{r.drawn}</td>
-                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono text-ink-secondary">{r.lost}</td>
-                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono text-ink-secondary">
-                      {r.gd > 0 ? `+${r.gd}` : r.gd}
+                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono tabular-nums text-ink-secondary">{r.played}</td>
+                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono tabular-nums text-ink-secondary">{r.won}</td>
+                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono tabular-nums text-ink-secondary">{r.drawn}</td>
+                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono tabular-nums text-ink-secondary">{r.lost}</td>
+                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono tabular-nums text-ink-secondary">
+                      {gdLabel}
                     </td>
-                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono font-bold text-ink">{r.pts}</td>
-                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono text-ink-secondary">
+                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono tabular-nums font-bold text-ink">{r.pts}</td>
+                    <td className="hidden lg:table-cell py-2.5 px-2 text-right font-mono tabular-nums text-ink-secondary">
                       {r.ppg.toFixed(2)}
                     </td>
-                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono text-positive-ink font-medium">
+                    <td className="py-2.5 px-1.5 sm:px-2 text-right font-mono tabular-nums text-positive-ink font-medium">
                       {r.elo !== null ? r.elo.toFixed(0) : "—"}
                     </td>
-                    <td className="hidden md:table-cell py-2.5 px-2 text-right font-mono text-info-ink">
+                    <td className="hidden md:table-cell py-2.5 px-2 text-right font-mono tabular-nums text-info-ink">
                       {r.xg5 !== null ? r.xg5.toFixed(2) : "—"}
                     </td>
                     <td className="hidden md:table-cell py-2.5 px-2 text-right whitespace-nowrap">
@@ -222,7 +244,7 @@ export function StandingsTable({
                         {r.form5.map((f, i) => (
                           <span
                             key={i}
-                            className={`inline-flex h-5 w-5 items-center justify-center rounded text-[10px] font-mono font-bold ${
+                            className={`inline-flex h-6 w-6 items-center justify-center rounded text-xs font-mono font-bold ${
                               f === "W"
                                 ? "bg-positive-bg text-positive-ink border border-positive-border"
                                 : f === "D"
@@ -242,9 +264,9 @@ export function StandingsTable({
                           e.stopPropagation();
                           onPredictClub(r.team_name, pickOpponent(r.team_name));
                         }}
-                        className="inline-flex items-center gap-1 rounded-md border border-hairline bg-subtle px-2 py-1 text-[11px] font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
+                        className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 rounded-md border border-hairline bg-subtle px-2.5 py-1 text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg cursor-pointer whitespace-nowrap"
                       >
-                        Dự đoán <ArrowUpRight size={11} />
+                        Dự đoán <ArrowUpRight size={12} />
                       </button>
                     </td>
                   </tr>

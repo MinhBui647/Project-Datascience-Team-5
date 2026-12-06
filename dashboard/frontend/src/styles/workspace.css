@@ -1,9 +1,17 @@
 @layer components {
   .lab-shell {
     min-height: 100vh;
+    overflow-x: clip;
     background: var(--bg-canvas);
     color: var(--text-primary);
     font-family: var(--font-sans);
+  }
+
+  .lab-shell-container {
+    width: 100%;
+    max-width: 1460px;
+    margin-inline: auto;
+    padding-inline: 32px;
   }
 
   .lab-header {
@@ -15,13 +23,14 @@
   }
 
   .lab-header-inner {
+    width: 100%;
     max-width: 1460px;
     min-height: 64px;
     margin-inline: auto;
-    padding: 0 32px;
+    padding-inline: 32px;
     display: flex;
     align-items: center;
-    gap: 24px;
+    gap: 20px;
   }
 
   .lab-brand {
@@ -76,6 +85,10 @@
     font-weight: 650;
   }
 
+  [data-theme="light"] .lab-nav-btn[aria-selected="true"] {
+    color: var(--ink-active-soft);
+  }
+
   .lab-nav-btn[aria-selected="true"]::after {
     content: "";
     position: absolute;
@@ -87,6 +100,7 @@
   }
 
   .lab-main {
+    width: 100%;
     max-width: 1460px;
     margin-inline: auto;
     padding: 24px 32px 64px;
@@ -135,7 +149,7 @@
     padding: 11px 20px;
     border-top: 1px solid var(--border-hairline);
     background: var(--bg-subtle);
-    font-size: 11.5px;
+    font-size: 12px;
     color: var(--text-muted);
   }
 
@@ -151,7 +165,7 @@
   }
 
   .market-segments button {
-    min-height: 28px;
+    min-height: 30px;
     padding: 4px 11px;
     font-size: 12px;
     color: var(--text-muted);
@@ -166,6 +180,12 @@
     color: var(--text-primary);
     font-weight: 600;
     border-color: var(--border-strong);
+  }
+
+  [data-theme="light"] .market-segments button[aria-pressed="true"] {
+    background: var(--bg-active-solid);
+    color: var(--ink-active-solid);
+    border-color: var(--border-active-solid);
   }
 
   .market-segments button:hover:not([aria-pressed="true"]) {
@@ -224,7 +244,6 @@
 
   @media (max-width: 1480px) {
     .lab-header-inner {
-      padding: 0 20px;
       gap: 14px;
     }
     .lab-nav {
@@ -239,7 +258,6 @@
 
   @media (max-width: 1280px) {
     .lab-header-inner {
-      padding: 0 16px;
       gap: 12px;
     }
     .lab-nav {
@@ -255,7 +273,8 @@
   @media (max-width: 1120px) {
     .lab-header-inner {
       flex-wrap: wrap;
-      padding: 10px 18px 12px;
+      padding-top: 10px;
+      padding-bottom: 12px;
       gap: 10px;
     }
     .lab-nav {
@@ -274,15 +293,16 @@
       font-size: 12px;
     }
     .lab-nav-btn[aria-selected="true"] {
-      background: var(--bg-positive);
-      border-color: var(--border-positive);
-      color: var(--ink-positive);
+      background: var(--bg-active-soft);
+      border-color: var(--border-active-soft);
+      color: var(--ink-active-soft);
     }
     .lab-nav-btn[aria-selected="true"]::after {
       display: none;
     }
     .lab-main {
-      padding: 18px 16px 48px;
+      padding-top: 18px;
+      padding-bottom: 48px;
     }
     .market-body {
       grid-template-columns: 1fr;
@@ -293,44 +313,90 @@
     }
   }
 
-  @media (max-width: 640px) {
+  @media (max-width: 1023px) {
+    .lab-shell-container,
+    .lab-header-inner,
+    .lab-main {
+      padding-inline: 24px;
+    }
+  }
+
+  @media (max-width: 767px) {
+    .lab-nav-btn,
+    .lab-audience-pill,
+    .lab-theme-toggle,
+    .lab-story-trigger,
+    .lab-refresh-btn,
+    .lab-season-wrap,
+    .lab-header-controls > button,
+    .lab-header-controls > label,
+    .market-segments button {
+      min-height: 44px;
+      min-width: 44px;
+      font-size: 12px;
+    }
+  }
+
+  @media (max-width: 639px) {
+    .lab-shell-container,
+    .lab-header-inner,
+    .lab-main {
+      padding-inline: 16px;
+    }
     .lab-header-inner {
       min-height: 0;
-      padding: 8px 12px;
-      gap: 6px 8px;
+      padding-top: 8px;
+      padding-bottom: 10px;
+      gap: 8px;
     }
     .lab-brand {
       gap: 7px;
       font-size: 13.5px;
     }
     .lab-brand-mark {
-      width: 26px;
-      height: 26px;
+      width: 28px;
+      height: 28px;
       border-radius: 7px;
     }
     .lab-header-controls {
-      gap: 5px;
+      flex-wrap: wrap;
+      gap: 6px;
     }
     .lab-header-controls > button,
     .lab-header-controls > label {
-      height: 28px;
-      padding-inline: 8px;
-      font-size: 11px;
+      min-height: 44px;
+      min-width: 44px;
+      padding-inline: 10px;
+      font-size: 12px;
     }
     .lab-nav {
-      gap: 4px;
-      flex-wrap: nowrap;
+      gap: 6px;
+      flex-wrap: wrap;
     }
     .lab-nav-btn {
-      padding: 5px 6px;
-      font-size: 11.5px;
-      gap: 4px;
-      min-width: 0;
+      min-height: 44px;
+      min-width: 44px;
+      padding: 8px 10px;
+      font-size: 12px;
+      gap: 5px;
     }
     .lab-main {
-      padding: 14px 12px 44px;
+      padding-top: 14px;
+      padding-bottom: 44px;
     }
   }
+
+    /* Sticky bar offset on desktop vs non-overlapping static on mobile/tablet */
+    .lab-sticky-subbar {
+      position: static;
+    }
+    @media (min-width: 1120px) {
+      .lab-sticky-subbar {
+        position: sticky;
+        top: var(--sticky-subbar-top, 65px);
+        z-index: 20;
+      }
+    }
 
   @media (prefers-reduced-motion: reduce) {
     .lab-fade-in,

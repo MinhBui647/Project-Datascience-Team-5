@@ -1,17 +1,19 @@
 "use client";
 
-import { useMemo, useState, useSyncExternalStore } from "react";
+import { useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { EChartsOption } from "echarts";
+import type { ECharts, EChartsOption, TooltipComponentOption } from "echarts";
 import { ArrowUpRight, BarChart3, Grid3x3 } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   CHART_FONT_SANS,
   escapeHtml,
-  getHeatmapLabelColor,
   getLabPalette,
   getLabTooltipStyle,
+  getReadableTextOnBg,
+  getSmartTooltipPosition,
+  interpolateHex,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
@@ -19,9 +21,13 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { forecastApi } from "@/lib/api";
 import { getClubVisual } from "@/lib/clubs";
+import { formatVerdictLabel } from "@/lib/formatters";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { SystemSeasonSimResponse } from "@/types/system";
 import { formatSimPct } from "./SeasonSimulationPanel";
+
+const HEATMAP_STOPS_DARK = ["#131C28", "#0F3B36", "#065F46", "#10B981", "#34D399"] as const;
+const HEATMAP_STOPS_LIGHT = ["#F1F5F9", "#A7F3D0", "#34D399", "#047857", "#065F46"] as const;
 
 export interface RankProbabilityHeatmapProps {
   data?: SystemSeasonSimResponse;
@@ -57,19 +63,9 @@ function getReadinessTone(verdict: string | null | undefined) {
 }
 
 function formatReadinessLabel(verdict: string | null | undefined, isExpert: boolean): string {
-  if (!verdict) return isExpert ? "Readiness: N/A" : "Dữ liệu đang kiểm tra";
+  if (!verdict) return isExpert ? "Readiness: N/A" : "Đang kiểm tra dữ liệu";
   if (isExpert) return `Readiness: ${verdict}`;
-  const v = verdict.toUpperCase();
-  if (v === "PASS_WITH_WARNINGS" || v.includes("WARN")) {
-    return "Dữ liệu đã kiểm tra · Có lưu ý";
-  }
-  if (v === "PASS" || v === "READY" || v === "OK") {
-    return "Dữ liệu đạt chuẩn";
-  }
-  if (v.includes("FAIL") || v.includes("BLOCK")) {
-    return "Dữ liệu chưa đạt chuẩn";
-  }
-  return verdict;
+  return formatVerdictLabel(verdict, false);
 }
 
 export function RankProbabilityHeatmap({
@@ -92,6 +88,8 @@ export function RankProbabilityHeatmap({
     getMobileMediaServerSnapshot,
   );
   const [showFullMatrix, setShowFullMatrix] = useState(false);
+  const [focusedRank, setFocusedRank] = useState<number>(1);
+  const chartInstanceRef = useRef<ECharts | null>(null);
 
   const selectedClub = propSelectedClub ?? storeClub;
   const onSelectClub = propOnSelectClub ?? storeSetClub;
@@ -158,6 +156,8 @@ export function RankProbabilityHeatmap({
       if (p > maxProb) maxProb = p;
     }
 
+    const stops = theme === "dark" ? HEATMAP_STOPS_DARK : HEATMAP_STOPS_LIGHT;
+
     const cells: Array<{
       value: [number, number, number];
       label: { color: string };
@@ -171,10 +171,11 @@ export function RankProbabilityHeatmap({
       for (let rank = 1; rank <= 20; rank++) {
         const prob = probMap.get(`${team}::${rank}`) ?? 0;
         const ratio = maxProb > 0 ? prob / maxProb : 0;
+        const cellHex = interpolateHex(stops, ratio);
         cells.push({
           value: [rank, yIdx, prob],
           label: {
-            color: getHeatmapLabelColor(ratio, theme),
+            color: getReadableTextOnBg(cellHex, theme),
           },
           ...(isSelected
             ? {
@@ -191,7 +192,7 @@ export function RankProbabilityHeatmap({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
-        position: "top",
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         formatter: (params: unknown) => {
           const p = params as { value?: [number, number, number] };
           if (!p.value) return "";
@@ -210,7 +211,7 @@ export function RankProbabilityHeatmap({
                   : "Giữa bảng";
           const formatted = formatSimPct(prob, played);
           const expertDetail = isExpert
-            ? `<div style="margin-top:2px;font-size:11px;color:${palette.textMuted}">Chi tiết: <span style="font-family:${CHART_FONT_MONO}">${(prob * 100).toFixed(2)}%</span></div>`
+            ? `<div style="margin-top:2px;font-size:12px;color:${palette.textMuted}">Chi tiết: <span style="font-family:${CHART_FONT_MONO}">${(prob * 100).toFixed(2)}%</span></div>`
             : "";
 
           return `
@@ -223,9 +224,9 @@ export function RankProbabilityHeatmap({
       },
       grid: {
         top: 46,
-        left: useShortLabels ? 58 : 138,
+        left: useShortLabels ? 62 : 148,
         right: 20,
-        bottom: 58,
+        bottom: 84,
       },
       xAxis: {
         type: "value",
@@ -234,19 +235,20 @@ export function RankProbabilityHeatmap({
         interval: 1,
         name: "Thứ hạng cuối mùa (1 → 20)",
         nameLocation: "middle",
-        nameGap: 26,
+        nameGap: 28,
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
+          hideOverlap: true,
           formatter: (v: number) =>
             Number.isInteger(v) && v >= 1 && v <= 20 ? String(v) : "",
         },
@@ -260,22 +262,22 @@ export function RankProbabilityHeatmap({
         axisTick: { show: false },
         axisLabel: {
           fontFamily: useShortLabels ? CHART_FONT_MONO : CHART_FONT_SANS,
-          fontSize: 11,
+          fontSize: 12,
           formatter: (val: string) => {
             const label = useShortLabels ? getClubVisual(val).clubId : val;
             return val === activeClub ? `{sel|${label}}` : `{norm|${label}}`;
           },
           rich: {
             sel: {
-              color: palette.emerald,
+              color: palette.emeraldText,
               fontWeight: 700,
-              fontSize: 11.5,
+              fontSize: 12,
               fontFamily: useShortLabels ? CHART_FONT_MONO : CHART_FONT_SANS,
             },
             norm: {
               color: palette.textSecondary,
               fontWeight: 500,
-              fontSize: 11,
+              fontSize: 12,
               fontFamily: useShortLabels ? CHART_FONT_MONO : CHART_FONT_SANS,
             },
           },
@@ -289,12 +291,12 @@ export function RankProbabilityHeatmap({
         orient: "horizontal",
         left: "center",
         bottom: 0,
-        itemWidth: 11,
+        itemWidth: 12,
         itemHeight: 130,
         text: ["Xác suất cao", "Thấp"],
         textStyle: {
           color: palette.textMuted,
-          fontSize: 10.5,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         formatter: (value: unknown) => {
@@ -302,10 +304,7 @@ export function RankProbabilityHeatmap({
           return formatSimPct(num);
         },
         inRange: {
-          color:
-            theme === "dark"
-              ? ["#131C28", "#113A3B", "#0E7464", "#10B981", "#34D399"]
-              : ["#F1F5F9", "#A7F3D0", "#34D399", "#059669", "#065F46"],
+          color: [...stops],
         },
       },
       series: [
@@ -316,7 +315,7 @@ export function RankProbabilityHeatmap({
           label: {
             show: true,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 9.5,
+            fontSize: 12,
             formatter: (params: unknown) => {
               const p = params as { value?: [number, number, number] };
               const prob = p.value?.[2] ?? 0;
@@ -346,9 +345,9 @@ export function RankProbabilityHeatmap({
                   show: true,
                   position: "end",
                   formatter: "Top 4",
-                  color: palette.emerald,
+                  color: palette.emeraldText,
                   fontFamily: CHART_FONT_SANS,
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: 700,
                   distance: 8,
                 },
@@ -366,7 +365,7 @@ export function RankProbabilityHeatmap({
                   formatter: "Xuống hạng",
                   color: palette.rose,
                   fontFamily: CHART_FONT_SANS,
-                  fontSize: 10.5,
+                  fontSize: 12,
                   fontWeight: 700,
                   distance: 8,
                 },
@@ -412,7 +411,7 @@ export function RankProbabilityHeatmap({
           show: prob >= 0.03,
           position: "top" as const,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 9,
+          fontSize: 12,
           color: palette.textSecondary,
           formatter: () => formatSimPct(prob, played),
         },
@@ -422,6 +421,7 @@ export function RankProbabilityHeatmap({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -446,25 +446,26 @@ export function RankProbabilityHeatmap({
           `;
         },
       },
-      grid: { top: 28, left: 36, right: 12, bottom: 42 },
+      grid: { top: 28, left: 42, right: 12, bottom: 52 },
       xAxis: {
         type: "category",
         data: RANKS,
         name: "Hạng cuối mùa (1 → 20)",
         nameLocation: "middle",
-        nameGap: 24,
+        nameGap: 28,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 10.5,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
         axisTick: { show: false },
         axisLabel: {
-          interval: 0,
+          interval: 1,
+          hideOverlap: true,
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 9.5,
+          fontSize: 12,
         },
       },
       yAxis: {
@@ -474,7 +475,7 @@ export function RankProbabilityHeatmap({
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
           formatter: (v: number) => `${v}%`,
         },
         splitLine: {
@@ -525,9 +526,13 @@ export function RankProbabilityHeatmap({
       <div className="dash-card">
         <EmptyState
           title="Chưa có ma trận xác suất thứ hạng 20×20"
-          description="Kiểm tra file season_rank_probs.csv hoặc trạng thái dữ liệu tại tab Readiness."
+          description={
+            isExpert
+              ? "Kiểm tra file season_rank_probs.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+              : "Chưa có dữ liệu ma trận xác suất. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
           onReset={() => setActiveTab("readiness")}
-          resetLabel="Mở tab Readiness"
+          resetLabel="Mở tab Chất lượng dữ liệu"
         />
       </div>
     );
@@ -544,21 +549,21 @@ export function RankProbabilityHeatmap({
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
-                className="inline-flex items-center gap-1 cursor-pointer group"
+                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
               >
                 <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
                   {formatReadinessLabel(data.readiness_verdict, isExpert)}
-                  <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
             ) : null}
           </div>
-          <p className="dash-card-subtitle mt-0.5">
+          <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
             Phân phối xác suất kết thúc ở từng vị trí từ hạng 1 đến 20 (sắp theo điểm kỳ vọng). Đường đứt nét ngăn vùng Top 4 &amp; Xuống hạng.
           </p>
         </div>
 
-        <div className="flex flex-wrap items-center gap-2 text-[11px] text-ink-muted">
+        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
           <Badge tone="positive" size="sm">
             Top 4 (1–4)
           </Badge>
@@ -576,7 +581,7 @@ export function RankProbabilityHeatmap({
                 aria-label="Chọn CLB xem phân phối 20 hạng"
                 value={activeClub}
                 onChange={(e) => onSelectClub(e.target.value)}
-                className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
+                className="min-h-[44px] rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
               >
                 {teamsOrdered.map((team) => (
                   <option key={team} value={team}>
@@ -585,7 +590,7 @@ export function RankProbabilityHeatmap({
                 ))}
               </select>
             ) : (
-              <span className="text-[11px] text-ink-muted">
+              <span className="text-xs text-ink-muted">
                 Vuốt ngang để xem đủ 20 hạng (dùng mã CLB 3 chữ)
               </span>
             )}
@@ -593,16 +598,16 @@ export function RankProbabilityHeatmap({
             <button
               type="button"
               onClick={() => setShowFullMatrix((prev) => !prev)}
-              className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
+              className="inline-flex min-h-[44px] items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-3 py-1.5 text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer"
             >
               {showFullMatrix ? (
                 <>
-                  <BarChart3 size={13} />
+                  <BarChart3 size={14} />
                   Biểu đồ cột {getClubVisual(activeClub).clubId}
                 </>
               ) : (
                 <>
-                  <Grid3x3 size={13} />
+                  <Grid3x3 size={14} />
                   Xem ma trận đầy đủ 20×20
                 </>
               )}
@@ -612,15 +617,15 @@ export function RankProbabilityHeatmap({
           {!showFullMatrix && mobileBarOption ? (
             <EChartBase
               option={mobileBarOption}
-              height={310}
+              height={320}
               ariaLabel={`Biểu đồ phân phối xác suất 20 thứ hạng cuối mùa của ${activeClub}`}
             />
           ) : (
             <div className="overflow-x-auto pb-1">
-              <div className="min-w-[660px]">
+              <div className="min-w-[680px]">
                 <EChartBase
                   option={option}
-                  height={560}
+                  height={620}
                   onEvents={chartEvents}
                   ariaLabel="Heatmap xác suất thứ hạng cuối mùa 20 câu lạc bộ Ngoại Hạng Anh"
                 />
@@ -629,13 +634,58 @@ export function RankProbabilityHeatmap({
           )}
         </div>
       ) : (
-        <div className="p-4 sm:p-5">
+        <div
+          role="region"
+          tabIndex={0}
+          aria-label={`Bản đồ nhiệt xác suất thứ hạng 20 × 20. Đang chọn ${activeClub}, hạng #${focusedRank}. Dùng phím mũi tên để duyệt CLB và thứ hạng.`}
+          onKeyDown={(e) => {
+            if (!teamsOrdered.length) return;
+            const curTeamIdx = Math.max(0, teamsOrdered.indexOf(activeClub));
+            let nextTeamIdx = curTeamIdx;
+            let nextRank = focusedRank;
+            if (e.key === "ArrowDown") {
+              nextTeamIdx = Math.min(teamsOrdered.length - 1, curTeamIdx + 1);
+            } else if (e.key === "ArrowUp") {
+              nextTeamIdx = Math.max(0, curTeamIdx - 1);
+            } else if (e.key === "ArrowRight") {
+              nextRank = Math.min(20, focusedRank + 1);
+            } else if (e.key === "ArrowLeft") {
+              nextRank = Math.max(1, focusedRank - 1);
+            } else {
+              return;
+            }
+            e.preventDefault();
+            const nextTeam = teamsOrdered[nextTeamIdx]!;
+            if (nextTeam !== activeClub) onSelectClub(nextTeam);
+            setFocusedRank(nextRank);
+            const dataIdx = nextTeamIdx * 20 + (nextRank - 1);
+            chartInstanceRef.current?.dispatchAction({
+              type: "showTip",
+              seriesIndex: 0,
+              dataIndex: dataIdx,
+            });
+          }}
+          onBlur={() => {
+            chartInstanceRef.current?.dispatchAction({ type: "hideTip" });
+          }}
+          className="p-4 sm:p-5 rounded-b-xl focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-positive-mark"
+        >
           <EChartBase
             option={option}
-            height={560}
+            height={620}
+            onReady={(inst) => {
+              chartInstanceRef.current = inst;
+            }}
             onEvents={chartEvents}
             ariaLabel="Heatmap xác suất thứ hạng cuối mùa 20 câu lạc bộ Ngoại Hạng Anh"
           />
+          <p className="sr-only" aria-live="polite">
+            {activeClub} — Hạng #{focusedRank}:{" "}
+            {formatSimPct(
+              probMap.get(`${activeClub}::${focusedRank}`) ?? 0,
+              playedMap.get(activeClub) ?? 0,
+            )}
+          </p>
         </div>
       )}
     </div>

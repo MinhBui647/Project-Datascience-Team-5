@@ -53,8 +53,8 @@ const TERMS: Record<TermKey, { title: string; body: string }> = {
     body: "Expected Calibration Error đo chênh lệch trung bình có trọng số giữa xác suất mô hình dự báo và tỷ lệ thắng thực tế qua các nhóm xác suất. Giá trị ECE càng gần 0% thì xác suất dự báo càng khớp với thực tế.",
   },
   resilience: {
-    title: "Giữ lợi thế & Ngược dòng",
-    body: "Gồm hai chỉ số phong độ theo diễn biến trận đấu: Giữ lợi thế (lead_hold_pct) đo tỷ lệ trận đội giữ được chiến thắng khi đã dẫn trước, và Ngược dòng (comeback_pct) đo tỷ lệ trận đội giành điểm khi bị dẫn trước.",
+    title: "Tỷ lệ giữ lợi thế & Ngược dòng",
+    body: "Gồm hai chỉ số phong độ theo diễn biến trận đấu: Tỷ lệ giữ lợi thế đo tỷ lệ trận đội giữ được chiến thắng khi đã dẫn trước, và Tỷ lệ ngược dòng đo tỷ lệ trận đội giành điểm khi bị dẫn trước.",
   },
 };
 
@@ -91,16 +91,18 @@ export function TermHelp({ term }: { term: TermKey }) {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer transition-colors"
+        className="group inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 items-center justify-center rounded-full cursor-pointer transition-colors"
       >
-        <HelpCircle size={13} />
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted group-hover:text-ink group-hover:bg-subtle transition-colors">
+          <HelpCircle size={15} />
+        </span>
       </button>
 
       {open ? (
         <div
           role="dialog"
           aria-label={info.title}
-          className="absolute left-0 top-6 z-50 w-72 rounded-xl border border-hairline-strong bg-elevated p-3 text-left text-xs shadow-lg"
+          className="absolute left-0 top-11 md:top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-hairline-strong bg-elevated p-3 text-left text-xs shadow-lg"
         >
           <div className="font-semibold text-ink">{info.title}</div>
           <p className="mt-1 text-ink-secondary leading-relaxed">{info.body}</p>

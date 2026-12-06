@@ -8,10 +8,12 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { Badge } from "@/components/ui/Badge";
 import { TermHelp } from "@/components/ui/TermHelp";
+import { formatDateVi } from "@/lib/formatters";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { FeatureComparisonItem, H2HSummary } from "@/types/forecast";
 
@@ -94,6 +96,9 @@ export function MatchupFeatureRadar({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "axis",
         formatter: (params: unknown) => {
           const arr = Array.isArray(params) ? params : [params];
@@ -105,19 +110,19 @@ export function MatchupFeatureRadar({
           return `<div>
             <div style="font-weight:700;margin-bottom:2px">${escapeHtml(pt.date)} (${escapeHtml(pt.season)})</div>
             <div>${escapeHtml(pt.home_team)} <b>${pt.home_goals}–${pt.away_goals}</b> ${escapeHtml(pt.away_team)}</div>
-            <div style="opacity:0.8;margin-top:2px">Hiệu số (${escapeHtml(homeShort)}): <b>${gdTxt}</b></div>
+            <div style="opacity:0.85;margin-top:2px">Hiệu số (${escapeHtml(homeShort)}): <b>${gdTxt}</b></div>
           </div>`;
         },
       },
-      grid: { top: 18, left: 34, right: 10, bottom: 26 },
+      grid: { top: 18, left: 36, right: 12, bottom: 28 },
       xAxis: {
         type: "category",
         data: h2hTimeline.map((p) => p.date.slice(0, 4)),
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
-          interval: Math.max(0, Math.floor(h2hTimeline.length / 6) - 1),
+          fontSize: 12,
+          interval: Math.max(0, Math.floor(h2hTimeline.length / 5) - 1),
         },
         axisTick: { show: false },
       },
@@ -127,7 +132,7 @@ export function MatchupFeatureRadar({
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -143,7 +148,7 @@ export function MatchupFeatureRadar({
                 p.gd_home > 0
                   ? palette.emerald
                   : p.gd_home < 0
-                    ? palette.sky
+                    ? palette.violet
                     : palette.amber,
               borderRadius: p.gd_home >= 0 ? [3, 3, 0, 0] : [0, 0, 3, 3],
             },
@@ -171,7 +176,7 @@ export function MatchupFeatureRadar({
       </div>
       <div className="dash-card-body space-y-5">
         {/* Home-Field Advantage Context Note */}
-        <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 px-3 py-1.5 text-[11.5px] text-ink-secondary flex flex-wrap items-center justify-between gap-1.5">
+        <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 px-3 py-1.5 text-xs text-ink-secondary flex flex-wrap items-center justify-between gap-1.5">
           <span>
             <strong className="text-positive-ink">Lợi thế sân nhà:</strong> {homeTeam} được cộng
             tham số lợi thế sân nhà mặc định (+65 Elo trong mô hình) bên cạnh 7 chỉ số dưới đây.
@@ -238,23 +243,88 @@ export function MatchupFeatureRadar({
                 Đối đầu lịch sử ({h2h.total_meetings} trận EPL)
               </span>
               {h2hCutoffNote ? (
-                <span className="font-mono text-[11px] text-ink-muted">
+                <span className="font-mono text-xs text-ink-muted">
                   · {h2hCutoffNote}
                 </span>
               ) : null}
             </div>
             <div className="flex flex-wrap items-center gap-1.5 text-xs font-mono">
-              <Badge tone="positive" size="sm">
-                <span className="sm:hidden">{homeShort}</span>
-                <span className="hidden sm:inline">{homeTeam}</span> thắng {h2h.home_team_wins}
-              </Badge>
-              <Badge tone="warning" size="sm">
-                Hòa {h2h.draws}
-              </Badge>
-              <Badge tone="info" size="sm">
-                <span className="sm:hidden">{awayShort}</span>
-                <span className="hidden sm:inline">{awayTeam}</span> thắng {h2h.away_team_wins}
-              </Badge>
+              <div className="group relative inline-flex">
+                <span
+                  tabIndex={0}
+                  aria-label={`${homeTeam} thắng ${h2h.home_team_wins} trong ${h2h.total_meetings} trận đối đầu EPL`}
+                  className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center justify-center rounded-[5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                >
+                  <Badge tone="positive" size="sm">
+                    <span className="sm:hidden">{homeShort}</span>
+                    <span className="hidden sm:inline">{homeTeam}</span> thắng {h2h.home_team_wins}
+                  </Badge>
+                </span>
+                <div
+                  role="tooltip"
+                  className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-0 bottom-full mb-4 z-40 w-60 rounded-lg border border-hairline-strong bg-elevated p-2.5 text-xs font-sans text-ink shadow-lg"
+                >
+                  <div className="font-semibold text-positive-ink">{homeTeam} thắng đối đầu</div>
+                  <p className="mt-1 text-ink-secondary">
+                    Thắng {h2h.home_team_wins}/{h2h.total_meetings} trận EPL (
+                    {h2h.total_meetings > 0
+                      ? ((h2h.home_team_wins / h2h.total_meetings) * 100).toFixed(1)
+                      : "0.0"}
+                    %).
+                  </p>
+                </div>
+              </div>
+
+              <div className="group relative inline-flex">
+                <span
+                  tabIndex={0}
+                  aria-label={`Hòa ${h2h.draws} trong ${h2h.total_meetings} trận đối đầu EPL`}
+                  className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center justify-center rounded-[5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-amber-400"
+                >
+                  <Badge tone="warning" size="sm">
+                    Hòa {h2h.draws}
+                  </Badge>
+                </span>
+                <div
+                  role="tooltip"
+                  className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute left-0 bottom-full mb-4 z-40 w-56 rounded-lg border border-hairline-strong bg-elevated p-2.5 text-xs font-sans text-ink shadow-lg"
+                >
+                  <div className="font-semibold text-warning-ink">Tỷ lệ chia điểm H2H</div>
+                  <p className="mt-1 text-ink-secondary">
+                    Hòa {h2h.draws}/{h2h.total_meetings} trận EPL (
+                    {h2h.total_meetings > 0
+                      ? ((h2h.draws / h2h.total_meetings) * 100).toFixed(1)
+                      : "0.0"}
+                    %).
+                  </p>
+                </div>
+              </div>
+
+              <div className="group relative inline-flex">
+                <span
+                  tabIndex={0}
+                  aria-label={`${awayTeam} thắng ${h2h.away_team_wins} trong ${h2h.total_meetings} trận đối đầu EPL`}
+                  className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center justify-center rounded-[5px] focus-visible:outline focus-visible:outline-2 focus-visible:outline-violet-400"
+                >
+                  <Badge tone="info" size="sm">
+                    <span className="sm:hidden">{awayShort}</span>
+                    <span className="hidden sm:inline">{awayTeam}</span> thắng {h2h.away_team_wins}
+                  </Badge>
+                </span>
+                <div
+                  role="tooltip"
+                  className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus-within:visible group-focus-within:opacity-100 transition-opacity absolute right-0 sm:left-0 bottom-full mb-4 z-40 w-60 rounded-lg border border-hairline-strong bg-elevated p-2.5 text-xs font-sans text-ink shadow-lg"
+                >
+                  <div className="font-semibold text-info-ink">{awayTeam} thắng đối đầu</div>
+                  <p className="mt-1 text-ink-secondary">
+                    Thắng {h2h.away_team_wins}/{h2h.total_meetings} trận EPL (
+                    {h2h.total_meetings > 0
+                      ? ((h2h.away_team_wins / h2h.total_meetings) * 100).toFixed(1)
+                      : "0.0"}
+                    %).
+                  </p>
+                </div>
+              </div>
               {h2h.points_share_home !== null && h2h.points_share_home !== undefined ? (
                 <Badge tone="neutral" size="sm">
                   Điểm {homeShort}: {(h2h.points_share_home * 100).toFixed(1)}%
@@ -272,7 +342,7 @@ export function MatchupFeatureRadar({
 
           {h2hTimeline.length > 0 && h2hTimelineOption ? (
             <div className="rounded-lg border border-hairline bg-subtle/40 px-2.5 pt-2 pb-1">
-              <div className="text-[11px] text-ink-muted mb-1 flex items-center justify-between">
+              <div className="text-xs text-ink-muted mb-1 flex items-center justify-between">
                 <span>Diễn biến hiệu số đối đầu ({h2hTimeline.length} trận · góc nhìn {homeShort})</span>
               </div>
               <EChartBase
@@ -285,43 +355,72 @@ export function MatchupFeatureRadar({
 
           {h2h.recent_matches.length > 0 ? (
             <div className="space-y-1.5">
-              {h2h.recent_matches.map((m, idx) => (
-                <div
-                  key={`${m.date}-${idx}`}
-                  className="flex flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-lg border border-hairline bg-subtle/70 px-3 py-2 text-xs"
-                >
-                  <div className="flex items-center justify-between sm:justify-start gap-2 sm:w-24 shrink-0">
-                    <span className="font-mono text-[11px] text-ink-muted">{m.date}</span>
-                    <span className="sm:hidden font-mono text-[10.5px] text-ink-muted">
+              {h2h.recent_matches.map((m, idx) => {
+                const winnerText =
+                  m.home_goals > m.away_goals
+                    ? `${m.home_team} thắng sân nhà (+${m.home_goals - m.away_goals})`
+                    : m.away_goals > m.home_goals
+                      ? `${m.away_team} thắng sân khách (+${m.away_goals - m.home_goals})`
+                      : "Hai đội hòa chia điểm";
+                const totalGoals = m.home_goals + m.away_goals;
+                return (
+                  <div
+                    key={`${m.date}-${idx}`}
+                    tabIndex={0}
+                    aria-label={`${formatDateVi(m.date)} (${m.season}): ${m.home_team} ${m.home_goals}–${m.away_goals} ${m.away_team}. ${winnerText}.`}
+                    className="group relative flex min-h-[44px] md:min-h-[28px] flex-col sm:flex-row sm:items-center justify-between gap-1.5 rounded-lg border border-hairline bg-subtle/70 px-3 py-2 text-xs hover:border-hairline-strong focus-visible:outline focus-visible:outline-2 focus-visible:outline-emerald-400"
+                  >
+                    <div className="flex items-center justify-between sm:justify-start gap-2 sm:w-24 shrink-0">
+                      <span className="font-mono text-xs text-ink-muted">{m.date}</span>
+                      <span className="sm:hidden font-mono text-xs text-ink-muted">
+                        {m.season}
+                      </span>
+                    </div>
+
+                    <div className="flex items-center gap-2 flex-1 justify-center min-w-0">
+                      <span className="inline-flex items-center justify-end gap-1.5 flex-1 min-w-0">
+                        <span className="truncate text-right font-medium text-ink">
+                          {m.home_team}
+                        </span>
+                        <ClubCrest teamName={m.home_team} size="xs" />
+                      </span>
+
+                      <span className="inline-flex items-center shrink-0 rounded bg-surface px-2 py-0.5 font-mono font-bold text-ink border border-hairline">
+                        {m.home_goals} – {m.away_goals}
+                      </span>
+
+                      <span className="inline-flex items-center justify-start gap-1.5 flex-1 min-w-0">
+                        <ClubCrest teamName={m.away_team} size="xs" />
+                        <span className="truncate text-left font-medium text-ink">
+                          {m.away_team}
+                        </span>
+                      </span>
+                    </div>
+
+                    <span className="hidden sm:inline font-mono text-xs text-ink-muted shrink-0 w-16 text-right">
                       {m.season}
                     </span>
+
+                    <div
+                      role="tooltip"
+                      className="pointer-events-none invisible opacity-0 group-hover:visible group-hover:opacity-100 group-focus:visible group-focus:opacity-100 transition-opacity absolute left-3 bottom-full mb-4 z-40 w-72 max-w-[calc(100%-1.5rem)] rounded-lg border border-hairline-strong bg-elevated p-2.5 text-xs text-ink shadow-lg"
+                    >
+                      <div className="font-semibold text-ink">
+                        {formatDateVi(m.date)} · Mùa {m.season}
+                      </div>
+                      <div className="mt-1 text-ink-secondary">
+                        Sân: <strong className="text-ink">{m.home_team}</strong> · Tỷ số{" "}
+                        <span className="font-mono font-bold text-ink">
+                          {m.home_goals}–{m.away_goals}
+                        </span>
+                      </div>
+                      <div className="mt-0.5 text-ink-muted">
+                        {winnerText} · Tổng {totalGoals} bàn
+                      </div>
+                    </div>
                   </div>
-
-                  <div className="flex items-center gap-2 flex-1 justify-center min-w-0">
-                    <span className="inline-flex items-center justify-end gap-1.5 flex-1 min-w-0">
-                      <span className="truncate text-right font-medium text-ink">
-                        {m.home_team}
-                      </span>
-                      <ClubCrest teamName={m.home_team} size="xs" />
-                    </span>
-
-                    <span className="inline-flex items-center shrink-0 rounded bg-surface px-2 py-0.5 font-mono font-bold text-ink border border-hairline">
-                      {m.home_goals} – {m.away_goals}
-                    </span>
-
-                    <span className="inline-flex items-center justify-start gap-1.5 flex-1 min-w-0">
-                      <ClubCrest teamName={m.away_team} size="xs" />
-                      <span className="truncate text-left font-medium text-ink">
-                        {m.away_team}
-                      </span>
-                    </span>
-                  </div>
-
-                  <span className="hidden sm:inline font-mono text-[11px] text-ink-muted shrink-0 w-16 text-right">
-                    {m.season}
-                  </span>
-                </div>
-              ))}
+                );
+              })}
             </div>
           ) : (
             <p className="text-xs text-ink-muted">

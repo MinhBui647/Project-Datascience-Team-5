@@ -3,7 +3,12 @@
 import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import type { NetworkNode, SeasonStoryRow } from "@/types/forecast";
 
@@ -33,6 +38,13 @@ export function DataCoveragePanel({
     () => ({
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as (
+          point: [number, number],
+          params: unknown,
+          dom: unknown,
+          rect: unknown,
+          size: { contentSize: [number, number]; viewSize: [number, number] },
+        ) => [number, number],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -48,19 +60,19 @@ export function DataCoveragePanel({
           return `<div style="font-weight:700">${r.season}</div><div>${r.matches} trận · ${note}</div>`;
         },
       },
-      grid: { top: 12, left: 40, right: 8, bottom: 40 },
+      grid: { top: 24, left: 48, right: 24, bottom: 48 },
       xAxis: {
         type: "category",
         data: seasons.map((r) => r.season.slice(2)),
         axisTick: { show: false },
         axisLine: { lineStyle: { color: palette.hairline } },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10, rotate: 60 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12, rotate: 60 },
       },
       yAxis: {
         type: "value",
         max: 400,
         splitNumber: 4,
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series: [
@@ -108,7 +120,7 @@ export function DataCoveragePanel({
         </div>
         <div className="dash-card-body space-y-3">
           <EChartBase option={matchesOption} height={220} ariaLabel="Số trận mỗi mùa" />
-          <div className="flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-ink-muted">
+          <div className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-ink-muted">
             <span className="inline-flex items-center gap-1.5">
               <span className="h-2.5 w-2.5 rounded-sm" style={{ background: palette.sky }} />
               Đủ 38 vòng
@@ -122,7 +134,7 @@ export function DataCoveragePanel({
               Mùa đang diễn ra
             </span>
           </div>
-          <p className="text-xs text-ink-secondary leading-relaxed">
+          <p className="text-xs text-ink-secondary leading-relaxed max-w-[68ch]">
             {partial.length > 0
               ? `${partial.map((r) => r.season).join(" và ")} chỉ có ${partial[0]?.matches} trận do dữ liệu nguồn bị thiếu, nên không được đưa vào các phép so sánh theo mùa đủ trận. `
               : ""}
@@ -166,7 +178,7 @@ export function DataCoveragePanel({
                 {tenure.everPresent.map((n) => (
                   <span
                     key={n.club_id}
-                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle/60 px-2 py-1 text-[11px] text-ink-secondary"
+                    className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle/60 px-2 py-1 text-xs text-ink-secondary"
                   >
                     <ClubCrest teamName={n.team} size="xs" />
                     {n.team}
@@ -175,7 +187,7 @@ export function DataCoveragePanel({
               </div>
             </div>
           ) : null}
-          <p className="text-xs text-ink-secondary leading-relaxed">
+          <p className="text-xs text-ink-secondary leading-relaxed max-w-[68ch]">
             Nhiều CLB chỉ tham dự trong thời gian ngắn: {shortStay}/{nodes.length} CLB có dưới 10 mùa ở Ngoại hạng Anh
             {tenure.oneSeason.length > 0
               ? `, trong đó ${tenure.oneSeason.map((n) => n.team).join(", ")} chỉ tham dự một mùa`

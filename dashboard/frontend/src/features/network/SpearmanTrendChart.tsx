@@ -3,7 +3,12 @@
 import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type { SeasonStoryRow } from "@/types/forecast";
 
@@ -37,6 +42,13 @@ export function SpearmanTrendChart({
     () => ({
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as (
+          point: [number, number],
+          params: unknown,
+          dom: unknown,
+          rect: unknown,
+          size: { contentSize: [number, number]; viewSize: [number, number] },
+        ) => [number, number],
         trigger: "axis",
         formatter: (params: unknown) => {
           const p = (params as Array<{ dataIndex: number }>)[0];
@@ -44,23 +56,23 @@ export function SpearmanTrendChart({
           if (!r) return "";
           const note =
             r.status === "in_progress" ? " · mùa đang diễn ra" : r.status === "partial_source" ? " · nguồn thiếu trận" : "";
-          return `<div style="font-weight:700">${r.season}</div><div>${isExpert ? "Spearman" : "Độ khớp"}: <b>${(r.spearman ?? 0).toFixed(3)}</b>${note}</div>`;
+          return `<div style="font-weight:700">${r.season}</div><div>${isExpert ? "Spearman" : "Mức tương đồng thứ hạng"}: <b>${(r.spearman ?? 0).toFixed(3)}</b>${note}</div>`;
         },
       },
-      grid: { top: 16, left: 44, right: 16, bottom: 40 },
+      grid: { top: 24, left: 48, right: 24, bottom: 48 },
       xAxis: {
         type: "category",
         data: rows.map((r) => r.season.slice(2)),
         axisTick: { show: false },
         axisLine: { lineStyle: { color: palette.hairline } },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10, rotate: 60 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12, rotate: 60 },
       },
       yAxis: {
         type: "value",
         min: 0.7,
         max: 1,
         splitNumber: 3,
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series: [
@@ -81,8 +93,8 @@ export function SpearmanTrendChart({
             lineStyle: { color: palette.textMuted, type: "dashed" },
             label: {
               formatter: `TB ${spearmanMean.toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`,
-              color: palette.textMuted,
-              fontSize: 10,
+              color: palette.textSecondary,
+              fontSize: 12,
               position: "insideEndTop",
             },
             data: [{ yAxis: spearmanMean }],
@@ -99,13 +111,15 @@ export function SpearmanTrendChart({
         <div>
           <h3 className="dash-card-title">Mức độ khớp giữa mạng lưới và bảng xếp hạng qua từng mùa</h3>
           <p className="dash-card-subtitle">
-            {isExpert ? "Spearman giữa hạng PageRank mùa và hạng điểm" : "Độ khớp thứ hạng, thang 0–1, 1 là trùng khớp"}
+            {isExpert
+              ? "Spearman giữa hạng PageRank mùa và hạng điểm"
+              : "Mức tương đồng thứ hạng (thang 0–1, 1 là trùng khớp hoàn toàn)"}
           </p>
         </div>
       </div>
       <div className="dash-card-body space-y-3">
         <EChartBase option={option} height={220} ariaLabel="Độ khớp thứ hạng qua các mùa" />
-        <p className="text-xs text-ink-secondary leading-relaxed">
+        <p className="text-xs text-ink-secondary leading-relaxed max-w-[68ch]">
           Tất cả mùa đủ trận có độ khớp cao
           {worst && best
             ? ` (${worst.season}: ${(worst.spearman ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })} – ${best.season}: ${(best.spearman ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })})`

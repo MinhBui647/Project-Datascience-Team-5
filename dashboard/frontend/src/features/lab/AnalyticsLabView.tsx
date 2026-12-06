@@ -95,7 +95,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
                     ? `Bộ kiểm định chuẩn Pipeline (${nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "Tập Test"})`
                     : `Độ chính xác trên tập kiểm thử lịch sử (${nTest ? `${nTest.toLocaleString("vi-VN")} trận` : "Tập Test"})`}
                 </h2>
-                <p className="text-xs text-ink-muted">
+                <p className="max-w-[68ch] text-xs text-ink-muted">
                   {isExpert
                     ? "1 nguồn KPI hiệu năng, biểu đồ Calibration và danh sách trận kiểm định chính thức của hệ thống."
                     : "1 bộ KPI hiệu năng, biểu đồ hiệu chỉnh và từng trận kiểm thử lịch sử của mô hình."}
@@ -143,7 +143,7 @@ export function AnalyticsLabView({ meta }: { meta?: MetaResponse }) {
             <EdaDataQualityView season={edaSeason} />
             <EdaFeatureGroups season={edaSeason} />
             <div className="border-t border-hairline pt-4">
-              <button type="button" aria-expanded={showPipeline} onClick={() => setShowPipeline((show) => !show)} className="text-xs font-medium text-ink-secondary hover:text-ink">
+              <button type="button" aria-expanded={showPipeline} onClick={() => setShowPipeline((show) => !show)} className="inline-flex min-h-[44px] md:min-h-[28px] items-center text-xs font-medium text-ink-secondary hover:text-ink cursor-pointer">
                 {showPipeline ? "Thu gọn" : "Xem"} quy trình xử lý & kiểm tra tự động
               </button>
               {showPipeline ? <div className="mt-4"><DataQualityView meta={meta} /></div> : null}

@@ -28,6 +28,24 @@ interface SeasonRaceChartProps {
   audienceMode: AudienceMode;
 }
 
+function getReadableSeriesTextColor(
+  seriesColor: string,
+  theme: "dark" | "light",
+  palette: ReturnType<typeof getLabPalette>,
+): string {
+  if (theme === "light") {
+    if (seriesColor === "#10B981") return palette.emeraldText;
+    if (seriesColor === "#8B5CF6") return palette.violetText;
+    if (seriesColor === "#F59E0B") return "#B45309";
+    if (seriesColor === "#38BDF8") return "#0369A1";
+    if (seriesColor === "#F43F5E") return "#BE123C";
+    return palette.textSecondary;
+  }
+  if (seriesColor === "#8B5CF6") return palette.violetText;
+  if (seriesColor === "#10B981") return palette.emeraldText;
+  return seriesColor;
+}
+
 export function SeasonRaceChart({
   season,
   standings,
@@ -157,9 +175,9 @@ export function SeasonRaceChart({
         endLabel: {
           show: isFocused,
           formatter: () => club.short_code,
-          color,
+          color: getReadableSeriesTextColor(color, theme, palette),
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
           fontWeight: 700,
         },
       };
@@ -170,21 +188,26 @@ export function SeasonRaceChart({
         ...getLabTooltipStyle(theme),
         trigger: "axis",
       },
-      grid: { top: 18, left: 48, right: 48, bottom: 28 },
+      grid: { top: 18, left: 16, right: 52, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
         data: xCats,
         boundaryGap: false,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        axisLabel: {
+          color: palette.textMuted,
+          fontFamily: CHART_FONT_MONO,
+          fontSize: 12,
+          hideOverlap: true,
+        },
       },
       yAxis: {
         type: "value",
         scale: metric === "elo",
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 11 },
+        axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
       series,
@@ -290,7 +313,7 @@ export function SeasonRaceChart({
         </div>
 
         <div className="market-roster">
-          <div className="flex items-center justify-between px-2 pb-2.5 mb-2 border-b border-hairline text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="flex items-center justify-between px-2 pb-2.5 mb-2 border-b border-hairline text-xs font-semibold uppercase tracking-wider text-ink-muted">
             <span>CLB đang vẽ</span>
             <span>V{activeRound}</span>
           </div>
@@ -317,7 +340,7 @@ export function SeasonRaceChart({
                   type="button"
                   aria-pressed={isSelected}
                   onClick={() => onSelectClub(club.team_name)}
-                  className={`w-full flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left cursor-pointer transition-colors ${
+                  className={`w-full min-h-[44px] md:min-h-[36px] flex items-center gap-2.5 px-2.5 py-2 rounded-lg text-left cursor-pointer transition-colors ${
                     isSelected
                       ? "bg-subtle ring-1 ring-hairline-strong"
                       : "hover:bg-subtle/70"
@@ -337,7 +360,7 @@ export function SeasonRaceChart({
                     <div className="text-xs font-semibold text-ink truncate">
                       {club.team_name}
                     </div>
-                    <div className="text-[10.5px] text-ink-muted">
+                    <div className="text-xs text-ink-muted">
                       #{pt?.round_rank ?? club.final_rank}
                     </div>
                   </div>
@@ -348,8 +371,8 @@ export function SeasonRaceChart({
               );
             })}
           </div>
-          <div className="mt-3 pt-2.5 border-t border-hairline px-2 text-[11px] text-ink-muted">
-            Bấm vào CLB để xem hồ sơ chi tiết và lịch sử nhiều mùa bên dưới.
+          <div className="mt-3 pt-2.5 border-t border-hairline px-2 text-xs text-ink-muted">
+            Bấm vào CLB để xem hồ sơ chi tiết hoặc chọn tab &ldquo;Thực lực &amp; Phong cách CLB&rdquo;.
           </div>
         </div>
       </div>

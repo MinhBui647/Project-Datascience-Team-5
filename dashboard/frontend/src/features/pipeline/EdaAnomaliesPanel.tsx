@@ -35,14 +35,14 @@ function CheckRow({ row, total, expert }: { row: EdaAnomaly; total: number; expe
   const unit = row.key === "duplicate" ? "dòng" : "trận";
   const tone = warning ? "warning" : information ? "info" : checked ? "positive" : "neutral";
   return <details className="group/check border-b border-hairline last:border-b-0">
-    <summary className="grid cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:px-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(8rem,0.45fr)_minmax(0,1fr)_auto] [&::-webkit-details-marker]:hidden">
+    <summary className="grid min-h-[44px] cursor-pointer list-none grid-cols-[minmax(0,1fr)_auto] items-start gap-x-4 gap-y-2 px-4 py-4 focus-visible:outline-2 focus-visible:outline-offset-[-2px] sm:px-5 lg:grid-cols-[minmax(0,1.25fr)_minmax(8rem,0.45fr)_minmax(0,1fr)_auto] [&::-webkit-details-marker]:hidden">
       <div className="flex min-w-0 items-start gap-2.5">
         <Icon size={16} className={`mt-0.5 shrink-0 ${warning ? "text-warning-ink" : information ? "text-info-ink" : checked ? "text-positive-ink" : "text-ink-muted"}`} aria-hidden="true" />
         <div><h4 className="text-sm font-medium leading-snug text-ink">{LABELS[row.key] ?? row.label}</h4><p className="mt-1.5 text-xs leading-relaxed text-ink-muted">{RULES[row.key] ?? row.rule ?? row.description}</p></div>
       </div>
       <div className="col-start-1 pl-[26px] lg:col-start-auto lg:pl-0">
         <Badge tone={tone}>{row.count ? `${number(row.count)} ${unit} ${warning ? "cần đối chiếu" : "có lưu ý"}` : checked ? "Không phát hiện" : "Chưa áp dụng"}</Badge>
-        <p className="mt-1.5 text-[11px] text-ink-muted">{number(checked)} / {number(total)} {unit} có thể kiểm tra</p>
+        <p className="mt-1.5 text-xs text-ink-muted">{number(checked)} / {number(total)} {unit} có thể kiểm tra</p>
       </div>
       <p className="col-start-1 pl-[26px] text-xs leading-relaxed text-ink-secondary lg:col-start-auto lg:pl-0">{row.count ? row.handling : checked ? row.impact : row.key === "possession_source" ? "Không có trận thuộc hai ghi chú lịch sử trong phạm vi đang chọn." : "Thiếu chỉ số cần thiết để áp dụng quy tắc; chưa thể đưa ra kết luận."}</p>
       <ChevronDown size={16} className="col-start-2 row-start-1 mt-0.5 shrink-0 text-ink-muted transition-transform group-open/check:rotate-180 motion-reduce:transition-none lg:col-start-auto lg:row-start-auto" aria-hidden="true" />
@@ -57,12 +57,12 @@ function CheckRow({ row, total, expert }: { row: EdaAnomaly; total: number; expe
         <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-xs"><h5 className="font-semibold text-ink">Số liệu cụ thể cần xem lại</h5><span className="font-mono tabular-nums text-ink-muted">Hiển thị {row.samples.length} / {number(row.count)} {unit}</span></div>
         <ol className="divide-y divide-hairline">
           {row.samples.map((sample, index) => <li key={`${sample.match_id}-${index}`} className="py-3">
-            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><p className="text-xs font-medium text-ink">{sample.home_team} — {sample.away_team}</p><time dateTime={sample.date} className="font-mono text-[11px] tabular-nums text-ink-muted">{dateLabel(sample.date)}</time></div>
+            <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"><p className="text-xs font-medium text-ink">{sample.home_team} — {sample.away_team}</p><time dateTime={sample.date} className="font-mono text-xs tabular-nums text-ink-muted">{dateLabel(sample.date)}</time></div>
             {sample.evidence?.length ? <ul className="mt-2 space-y-1 text-xs leading-relaxed text-ink-secondary">{sample.evidence.map((evidence, evidenceIndex) => <li key={`${evidenceIndex}-${evidence}`} className="border-l-2 border-warning-border pl-2.5">{evidence}</li>)}</ul> : <p className="mt-2 text-xs text-ink-muted">API chưa cung cấp số liệu đối chiếu cho dòng này.</p>}
-            {expert ? <p className="mt-1.5 break-all font-mono text-[10px] text-ink-muted">{sample.match_id}</p> : null}
+            {expert ? <p className="mt-1.5 break-all font-mono text-xs text-ink-muted">{sample.match_id}</p> : null}
           </li>)}
         </ol>
-        {row.samples.length < row.count ? <p className="mt-2 text-[11px] text-ink-muted">Đây là các ví dụ đầu tiên theo ngày trận đấu, chưa phải danh sách đầy đủ.</p> : null}
+        {row.samples.length < row.count ? <p className="mt-2 text-xs text-ink-muted">Đây là các ví dụ đầu tiên theo ngày trận đấu, chưa phải danh sách đầy đủ.</p> : null}
       </div> : <p className="text-xs leading-relaxed text-ink-muted">{checked ? `Không có dòng nào khớp điều kiện trên trong ${number(checked)} ${unit} có thể kiểm tra.` : "Không có dữ liệu phù hợp để chạy kiểm tra này trong phạm vi đang chọn."}</p>}
     </div>
   </details>;
@@ -84,8 +84,8 @@ export function EdaAnomaliesPanel({ data, isExpert, embedded = false }: { data: 
       <p>{warnings.length ? <><strong className="text-warning-ink">{warnings.length} quy tắc phát hiện số liệu cần đối chiếu.</strong> Mở dòng tương ứng để xem giá trị cụ thể và trận liên quan.</> : applicable.length ? <><strong className="text-ink">Chưa phát hiện mâu thuẫn theo các quy tắc đang áp dụng.</strong> Kết quả này chưa xác nhận toàn bộ dữ liệu là chính xác.</> : "Chưa có dữ liệu phù hợp để áp dụng các quy tắc trong phạm vi đang chọn."}</p>
       <p className="mt-1 text-ink-muted">{applicable.length} / {checks.length} quy tắc có dữ liệu để kiểm tra{notApplicable ? `; ${notApplicable} chưa áp dụng trong phạm vi này` : ""}.{findings.some((row) => row.key === "attendance") ? " Số khán giả được điền bổ sung được ghi riêng như một lưu ý về nguồn dữ liệu." : ""}</p>
     </div>
-    <div className="hidden grid-cols-[minmax(0,1.25fr)_minmax(8rem,0.45fr)_minmax(0,1fr)_auto] gap-4 border-b border-hairline bg-subtle px-5 py-2.5 text-[11px] font-semibold text-ink-secondary lg:grid"><span>Kiểm tra điều gì?</span><span>Kết quả / Số có thể kiểm tra</span><span>Ý nghĩa với phân tích</span><span className="w-4" /></div>
+    <div className="hidden grid-cols-[minmax(0,1.25fr)_minmax(8rem,0.45fr)_minmax(0,1fr)_auto] gap-4 border-b border-hairline bg-subtle px-5 py-2.5 text-xs font-semibold text-ink-secondary lg:grid"><span>Kiểm tra điều gì?</span><span>Kết quả / Số có thể kiểm tra</span><span>Ý nghĩa với phân tích</span><span className="w-4" /></div>
     {sorted.map((row) => <CheckRow key={`${data.season}-${row.key}`} row={row} total={data.n_matches} expert={isExpert} />)}
-    <p className="border-t border-hairline px-4 py-3 text-[11px] leading-relaxed text-ink-muted sm:px-5">Một trận có thể xuất hiện ở nhiều quy tắc, nên không cộng các dòng để tính tổng trận lỗi. Dữ liệu thiếu không được tính là đã vượt qua kiểm tra. Các cảnh báo giữa nguồn cần được đối chiếu trước khi kết luận số liệu sai.</p>
+    <p className="border-t border-hairline px-4 py-3 text-xs leading-relaxed text-ink-muted sm:px-5">Một trận có thể xuất hiện ở nhiều quy tắc, nên không cộng các dòng để tính tổng trận lỗi. Dữ liệu thiếu không được tính là đã vượt qua kiểm tra. Các cảnh báo giữa nguồn cần được đối chiếu trước khi kết luận số liệu sai.</p>
   </section>;
 }

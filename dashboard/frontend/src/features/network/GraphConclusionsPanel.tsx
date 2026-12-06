@@ -53,7 +53,9 @@ export function GraphConclusionsPanel({
       risers.length > 0 ? `; ${risers.map((n) => `${n.team} (${n.seasons_in_league} mùa)`).join(", ")} vào top ${TOP_N} dù ít mùa` : ""
     }.`,
     current && current.spearman !== null
-      ? `Mùa ${current.season} (${current.max_played} vòng): độ khớp Spearman mới ở mức ${fmt2(current.spearman)}, còn biến động.`
+      ? `Mùa ${current.season} (${current.max_played} vòng): ${
+          isExpert ? "độ khớp Spearman" : "mức tương đồng thứ hạng"
+        } mới ở mức ${fmt2(current.spearman)}, còn biến động.`
       : "",
   ].filter(Boolean);
 
@@ -75,10 +77,10 @@ export function GraphConclusionsPanel({
             Nhận xét và kết luận từ đồ thị
           </h3>
         </div>
-        <ol className="dash-card-body space-y-3 text-sm text-ink-secondary leading-relaxed">
+        <ol className="dash-card-body space-y-3 text-sm text-ink-secondary leading-relaxed max-w-[68ch]">
           {findings.map((t, i) => (
             <li key={t} className="flex gap-3">
-              <span className="mt-0.5 inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-positive-bg font-mono text-[11px] font-semibold text-positive-ink">
+              <span className="mt-0.5 inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-positive-bg font-mono text-xs font-semibold text-positive-ink">
                 {i + 1}
               </span>
               <span>{t}</span>
@@ -93,7 +95,7 @@ export function GraphConclusionsPanel({
             Lưu ý khi đọc kết quả
           </h3>
         </div>
-        <ul className="dash-card-body space-y-2.5 text-sm text-ink-secondary leading-relaxed list-disc pl-9 pr-4">
+        <ul className="dash-card-body space-y-2.5 text-sm text-ink-secondary leading-relaxed list-disc pl-9 pr-4 max-w-[68ch]">
           {limits.map((t) => (
             <li key={t}>{t}</li>
           ))}

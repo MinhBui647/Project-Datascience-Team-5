@@ -16,7 +16,7 @@ export function SeasonTimeline({
   audienceMode: AudienceMode;
 }) {
   const isExpert = audienceMode === "expert";
-  const networkLabel = isExpert ? "Đứng đầu PageRank" : "Đứng đầu mạng lưới";
+  const networkLabel = isExpert ? "Đứng đầu PageRank" : "Đứng đầu chỉ số vị thế mạng lưới";
 
   // Summaries use complete seasons only (38 rounds), the same basis as the rest of the page;
   // seasons with missing source matches and the season in progress are shown for reference.
@@ -44,8 +44,8 @@ export function SeasonTimeline({
       <div className="dash-card-body space-y-4">
         <div className="overflow-x-auto pb-1">
           <div
-            className="grid gap-1 min-w-max xl:min-w-0"
-            style={{ gridTemplateColumns: `repeat(${seasons.length}, minmax(42px, 1fr))` }}
+            className="grid gap-1.5 min-w-max xl:min-w-0"
+            style={{ gridTemplateColumns: `repeat(${seasons.length}, minmax(52px, 1fr))` }}
           >
             {seasons.map((s) => {
               const differ = s.leader_club_id !== s.pr_top_club_id;
@@ -57,7 +57,7 @@ export function SeasonTimeline({
                   onClick={() => onPickSeason(s.season, differ ? s.leader_club_id : s.pr_top_club_id)}
                   title={`${s.season}: ${s.status === "in_progress" ? "dẫn đầu" : "vô địch"} ${s.leader_team} · ${networkLabel.toLowerCase()} ${s.pr_top_team}${differ ? ` (đội vô địch xếp #${s.leader_pr_rank} mạng lưới)` : ""}`}
                   aria-pressed={active}
-                  className={`flex flex-col items-center gap-1.5 rounded-lg border px-1 py-2 cursor-pointer ${
+                  className={`min-h-[44px] min-w-[44px] flex flex-col items-center gap-1.5 rounded-lg border px-1 py-2 cursor-pointer ${
                     active
                       ? "border-info-border bg-info-bg"
                       : differ
@@ -65,12 +65,12 @@ export function SeasonTimeline({
                         : "border-hairline bg-subtle/60 hover:bg-subtle"
                   } ${s.status === "in_progress" ? "border-dashed" : ""}`}
                 >
-                  <span className="font-mono text-[10px] text-ink-muted">{s.season.slice(2)}</span>
+                  <span className="font-mono text-xs text-ink-muted">{s.season.slice(2)}</span>
                   <ClubCrest teamName={s.leader_team} size="sm" />
                   <ClubCrest teamName={s.pr_top_team} size="sm" />
                   {s.status !== "full" ? (
-                    <span className="text-[9px] text-ink-muted leading-none">
-                      {s.status === "in_progress" ? "đang diễn ra" : "thiếu trận"}
+                    <span className="text-xs text-ink-muted leading-tight whitespace-nowrap">
+                      {s.status === "in_progress" ? "đang đá" : "thiếu trận"}
                     </span>
                   ) : null}
                 </button>
@@ -92,23 +92,33 @@ export function SeasonTimeline({
               ))}
             </ul>
           </div>
-          <p className="text-ink-secondary leading-relaxed">
-            Trong {finished.length} mùa đủ trận, đội vô địch và đội đứng đầu mạng lưới trùng nhau ở{" "}
-            <strong className="text-ink">
-              {finished.length - disagreements.length}/{finished.length}
-            </strong>{" "}
-            mùa. Các mùa khác nhau:{" "}
-            {disagreements.map((s, i) => (
-              <span key={s.season}>
-                {i > 0 ? "; " : ""}
-                {s.season} ({s.leader_team} vô địch, {s.pr_top_team} đứng đầu mạng lưới)
-              </span>
-            ))}
-            . Các mùa nguồn thiếu trận và mùa đang diễn ra vẫn được hiển thị trên dòng thời gian để tham khảo, nhưng
-            không tính vào các con số trên. Dòng thời gian cũng cho thấy các giai đoạn dẫn đầu: Manchester United chiếm ưu thế trong giai đoạn 2000–2013,
-            Chelsea nổi bật vào giữa thập niên 2000, sau đó Manchester City và Liverpool luân phiên dẫn đầu từ cuối thập
-            niên 2010.
-          </p>
+          <ul className="space-y-2 text-ink-secondary leading-relaxed max-w-[68ch] list-disc pl-5">
+            <li>
+              Trong {finished.length} mùa đủ trận, đội vô địch và đội đứng đầu{" "}
+              {isExpert ? "PageRank" : "chỉ số vị thế mạng lưới"} trùng nhau ở{" "}
+              <strong className="text-ink">
+                {finished.length - disagreements.length}/{finished.length}
+              </strong>{" "}
+              mùa.
+            </li>
+            {disagreements.length > 0 ? (
+              <li>
+                Các mùa khác nhau:{" "}
+                {disagreements.map((s, i) => (
+                  <span key={s.season}>
+                    {i > 0 ? "; " : ""}
+                    {s.season} ({s.leader_team} vô địch, {s.pr_top_team} đứng đầu mạng lưới)
+                  </span>
+                ))}
+                .
+              </li>
+            ) : null}
+            <li>
+              Các chu kỳ nổi bật: Manchester United chiếm ưu thế giai đoạn 2000–2013, Chelsea giữa thập niên 2000, và
+              Manchester City / Liverpool luân phiên từ cuối thập niên 2010. (Mùa thiếu trận hoặc đang diễn ra chỉ hiển
+              thị tham khảo.)
+            </li>
+          </ul>
         </div>
       </div>
     </div>

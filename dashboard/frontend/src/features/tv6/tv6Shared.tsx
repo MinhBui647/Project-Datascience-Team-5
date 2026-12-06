@@ -10,10 +10,11 @@ import type { Tv6PanelStatus, Tv6Result } from "@/types/tv6";
 export type Tv6Theme = "dark" | "light";
 
 // Màu nhận diện 2 đội (đã kiểm tra tách biệt cho người mù màu ở cả nền tối và nền sáng).
+// Đội khách dùng nhất quán hệ Violet với S01.
 export function teamColors(theme: Tv6Theme) {
   return theme === "dark"
-    ? { home: "#0EA5E9", away: "#8B5CF6" }
-    : { home: "#0284C7", away: "#7C3AED" };
+    ? { home: "#0EA5E9", away: "#8B5CF6", homeText: "#38BDF8", awayText: "#A78BFA" }
+    : { home: "#0284C7", away: "#7C3AED", homeText: "#0369A1", awayText: "#6D28D9" };
 }
 
 export function resultColors(theme: Tv6Theme): Record<Tv6Result, string> {
@@ -88,7 +89,7 @@ export function Tv6Card({ index, title, question, status, icon, children, classN
       <div className="dash-card-header">
         <div className="min-w-0 space-y-1">
           <div className="flex flex-wrap items-center gap-2">
-            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-hairline bg-subtle px-1.5 font-mono text-[11px] font-bold text-ink-secondary">
+            <span className="inline-flex h-6 min-w-6 items-center justify-center rounded-md border border-hairline bg-subtle px-1.5 font-mono text-xs font-bold text-ink-secondary">
               {index}
             </span>
             {icon}
@@ -115,7 +116,7 @@ export function Tv6Card({ index, title, question, status, icon, children, classN
           </div>
         )}
         {status.source ? (
-          <div className="text-[11px] text-ink-muted">
+          <div className="text-xs text-ink-muted">
             Nguồn: <span className="font-mono">{status.source}</span> · chỉ dùng các trận đá trước ngày thi đấu
           </div>
         ) : null}
@@ -153,9 +154,9 @@ export function Stat({
 }) {
   return (
     <div className={cn("rounded-lg border border-hairline bg-subtle px-3 py-2", className)}>
-      <div className="text-[11px] font-medium text-ink-muted">{label}</div>
+      <div className="text-xs font-medium text-ink-muted">{label}</div>
       <div className="mt-0.5 font-mono text-lg font-bold text-ink tabular-nums">{value}</div>
-      {hint ? <div className="text-[11px] text-ink-muted">{hint}</div> : null}
+      {hint ? <div className="text-xs text-ink-muted">{hint}</div> : null}
     </div>
   );
 }

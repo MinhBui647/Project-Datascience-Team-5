@@ -44,7 +44,7 @@ export function KpiCard({
         {value}
       </div>
       {sublabel ? (
-        <div className="text-[11.5px] text-ink-muted leading-snug">{sublabel}</div>
+        <div className="text-xs text-ink-muted leading-snug">{sublabel}</div>
       ) : null}
     </div>
   );

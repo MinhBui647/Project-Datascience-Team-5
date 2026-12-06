@@ -1,8 +1,8 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useSyncExternalStore } from "react";
 import { useQuery } from "@tanstack/react-query";
-import type { EChartsOption } from "echarts";
+import type { CustomSeriesRenderItemReturn, EChartsOption, TooltipComponentOption } from "echarts";
 import { ArrowUpRight, Compass, History, Lock, SlidersHorizontal } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
@@ -11,6 +11,7 @@ import {
   escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
@@ -19,6 +20,7 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { forecastApi } from "@/lib/api";
 import { getClubVisual } from "@/lib/clubs";
+import { formatVerdictLabel } from "@/lib/formatters";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { StyleProfileRow, SystemClubIntelResponse } from "@/types/system";
 
@@ -32,6 +34,20 @@ export interface StyleProfilePanelProps {
 }
 
 const JITTER_LANES = [0, 0.55, -0.55, 1.05, -1.05] as const;
+
+function subscribeNarrowMedia(cb: () => void) {
+  const mq = window.matchMedia("(max-width: 639px)");
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+
+function getNarrowMediaSnapshot() {
+  return window.matchMedia("(max-width: 639px)").matches;
+}
+
+function getNarrowMediaServerSnapshot() {
+  return false;
+}
 
 function getConditionTone(condition: string | null | undefined, verdict: string | null | undefined) {
   const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
@@ -59,25 +75,14 @@ function formatStyleReadinessLabel(
   if (isExpert) {
     return `Readiness: ${condition ?? verdict ?? "Khóa Trục 2 theo Readiness"}`;
   }
-  const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
+  if (verdict) {
+    return formatVerdictLabel(verdict, false);
+  }
+  const txt = `${condition ?? ""}`.toLowerCase();
   if (txt.includes("fail") || txt.includes("block")) {
-    return "Dữ liệu chưa đạt chuẩn";
+    return "Chưa đạt chuẩn";
   }
-  if (
-    txt.includes("pass_with_warnings") ||
-    txt.includes("warn") ||
-    txt.includes("conditional") ||
-    txt.includes("cảnh báo") ||
-    txt.includes("khóa") ||
-    txt.includes("0.505") ||
-    Boolean(condition)
-  ) {
-    return "Dữ liệu đã kiểm tra · Có lưu ý";
-  }
-  if (txt.includes("pass") || txt.includes("ready") || txt.trim() === "ok") {
-    return "Dữ liệu đạt chuẩn";
-  }
-  return "Dữ liệu đã kiểm tra · Có lưu ý";
+  return "Đạt chuẩn · Có lưu ý nhỏ";
 }
 
 export function StyleProfilePanel({
@@ -94,10 +99,16 @@ export function StyleProfilePanel({
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
 
+  const isControlledClub = propSelectedClub !== undefined;
   const selectedClub = propSelectedClub ?? storeClub;
   const onSelectClub = propOnSelectClub ?? storeSetClub;
   const isExpert = audienceMode === "expert";
   const palette = getLabPalette(theme);
+  const isNarrow = useSyncExternalStore(
+    subscribeNarrowMedia,
+    getNarrowMediaSnapshot,
+    getNarrowMediaServerSnapshot,
+  );
 
   const query = useQuery({
     queryKey: ["system", "club-intel"],
@@ -163,9 +174,9 @@ export function StyleProfilePanel({
             distance: isSel ? 7 : 4,
             formatter: isSel ? row.team : code,
             fontFamily: isSel ? CHART_FONT_SANS : CHART_FONT_MONO,
-            fontSize: isSel ? 11.5 : 9.5,
+            fontSize: 12,
             fontWeight: isSel ? 700 : 500,
-            color: isSel ? palette.emerald : palette.textSecondary,
+            color: isSel ? palette.emeraldText : palette.textSecondary,
           },
         },
       };
@@ -176,6 +187,7 @@ export function StyleProfilePanel({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "item",
         formatter: (params: unknown) => {
           const p = params as { dataIndex?: number };
@@ -184,7 +196,7 @@ export function StyleProfilePanel({
           if (!item) return "";
           const { row } = item;
           const profileHtml = row.profile
-            ? `<div style="margin-top:4px;font-size:11px;color:${palette.textSecondary}">${escapeHtml(row.profile)}</div>`
+            ? `<div style="margin-top:4px;font-size:12px;color:${palette.textSecondary}">${escapeHtml(row.profile)}</div>`
             : "";
           const axisLabel = isExpert ? "Điểm Trục 1 (axis1)" : "Xu hướng lối chơi";
           return `
@@ -195,26 +207,31 @@ export function StyleProfilePanel({
           `;
         },
       },
-      grid: { top: 28, left: 28, right: 28, bottom: 44 },
+      grid: { top: 28, left: 28, right: 28, bottom: 48 },
       xAxis: {
         type: "value",
         min: -bound,
         max: bound,
-        name: isExpert
-          ? "Trục 1 (axis1) — Phổ lối chơi 1D: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)"
-          : "Xu hướng lối chơi: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)",
+        name: isNarrow
+          ? isExpert
+            ? "Trục 1: Trực diện (←) ↔ Kiểm soát (→)"
+            : "Trực diện (←) ↔ Kiểm soát (→)"
+          : isExpert
+            ? "Trục 1 (axis1) — Phổ lối chơi 1D: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)"
+            : "Xu hướng lối chơi: Trực diện / Phản công (←) ↔ Kiểm soát / Áp đặt (→)",
         nameLocation: "middle",
-        nameGap: 26,
+        nameGap: 28,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
           formatter: (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)),
         },
         splitLine: {
@@ -251,7 +268,7 @@ export function StyleProfilePanel({
         },
       ],
     };
-  }, [axis1Rows, activeRow?.team, theme, palette, isExpert]);
+  }, [axis1Rows, activeRow?.team, theme, palette, isExpert, isNarrow]);
 
   // Keep a lookup matching the exact point order used in spectrumOption
   const spectrumTeamOrder = useMemo(() => {
@@ -287,7 +304,7 @@ export function StyleProfilePanel({
       const abs = Math.abs(m.z_score);
       if (abs > maxAbs) maxAbs = abs;
     }
-    const xBound = Number((Math.ceil((maxAbs + 0.3) * 2) / 2).toFixed(1));
+    const xBound = Number((Math.ceil((maxAbs + (isNarrow ? 0.85 : 0.65)) * 2) / 2).toFixed(1));
 
     const barData = metrics.map((m) => {
       const isPos = m.z_score >= 0;
@@ -302,8 +319,8 @@ export function StyleProfilePanel({
           position: isPos ? ("right" as const) : ("left" as const),
           distance: 6,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
-          color: isPos ? palette.emerald : palette.violet,
+          fontSize: 12,
+          color: isPos ? palette.emeraldText : palette.violetText,
           formatter: () => `${isPos ? "+" : ""}${m.z_score.toFixed(2)}`,
         },
       };
@@ -312,6 +329,7 @@ export function StyleProfilePanel({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -322,11 +340,11 @@ export function StyleProfilePanel({
           const metric = metrics[idx];
           if (!metric) return "";
 
-          const zColor = metric.z_score >= 0 ? palette.emerald : palette.violet;
+          const zColor = metric.z_score >= 0 ? palette.emeraldText : palette.violetText;
           const sign = metric.z_score >= 0 ? "+" : "";
           const rankStr = metric.rank > 0 ? `#${metric.rank}/20` : "—";
           const expertNote = isExpert
-            ? `<div style="margin-top:2px;font-size:11px;color:${palette.textMuted}">Mã chỉ số: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(metric.key)}</span></div>`
+            ? `<div style="margin-top:2px;font-size:12px;color:${palette.textMuted}">Mã chỉ số: <span style="font-family:${CHART_FONT_MONO}">${escapeHtml(metric.key)}</span></div>`
             : "";
 
           const zLabel = isExpert
@@ -342,7 +360,9 @@ export function StyleProfilePanel({
           `;
         },
       },
-      grid: { top: 18, left: 164, right: 48, bottom: 40 },
+      grid: isNarrow
+        ? { top: 24, left: 24, right: 24, bottom: 48 }
+        : { top: 18, left: 176, right: 56, bottom: 44 },
       xAxis: {
         type: "value",
         min: -xBound,
@@ -351,16 +371,17 @@ export function StyleProfilePanel({
           ? "Z-score so với nhóm cùng tầm Elo"
           : "Mức chênh lệch so với đội ngang tầm",
         nameLocation: "middle",
-        nameGap: 24,
+        nameGap: 26,
         nameTextStyle: {
           color: palette.textMuted,
-          fontSize: 11,
+          fontSize: 12,
           fontFamily: CHART_FONT_SANS,
         },
         axisLabel: {
           color: palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
+          hideOverlap: true,
           formatter: (v: number) => (v > 0 ? `+${v.toFixed(1)}` : v.toFixed(1)),
         },
         splitLine: {
@@ -373,17 +394,21 @@ export function StyleProfilePanel({
         inverse: true,
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: {
-          color: palette.textSecondary,
-          fontFamily: CHART_FONT_SANS,
-          fontSize: 11,
-        },
+        axisLabel: isNarrow
+          ? { show: false }
+          : {
+              color: palette.textSecondary,
+              fontFamily: CHART_FONT_SANS,
+              fontSize: 12,
+              width: 164,
+              overflow: "truncate",
+            },
       },
       series: [
         {
           name: isExpert ? "Z-score lối chơi" : "Mức chênh lệch so với đội ngang tầm",
           type: "bar",
-          barWidth: 14,
+          barWidth: isNarrow ? 10 : 14,
           data: barData,
           markLine: {
             silent: true,
@@ -397,9 +422,41 @@ export function StyleProfilePanel({
             ],
           },
         },
+        ...(isNarrow
+          ? [
+              {
+                name: "Nhãn chỉ số",
+                type: "custom" as const,
+                silent: true,
+                tooltip: { show: false },
+                z: 4,
+                renderItem: (params: unknown, api: { coord: (val: [number, number]) => number[] }) => {
+                  const p = params as { dataIndex?: number };
+                  const idx = p.dataIndex ?? 0;
+                  const metric = metrics[idx];
+                  if (!metric) return null;
+                  const yCenter = api.coord([0, idx])[1] ?? 0;
+                  const leftX = api.coord([-xBound, idx])[0] ?? 24;
+                  return {
+                    type: "text",
+                    style: {
+                      text: metric.label,
+                      x: leftX,
+                      y: yCenter - 10,
+                      fill: palette.textSecondary,
+                      font: `500 12px ${CHART_FONT_SANS}`,
+                      align: "left",
+                      verticalAlign: "bottom",
+                    },
+                  } satisfies CustomSeriesRenderItemReturn;
+                },
+                data: metrics.map((_, idx) => idx),
+              },
+            ]
+          : []),
       ],
     };
-  }, [activeRow, theme, isExpert, palette]);
+  }, [activeRow, theme, isExpert, palette, isNarrow]);
 
   if (isLoading) {
     return <LoadingSkeleton variant="overview" />;
@@ -419,10 +476,14 @@ export function StyleProfilePanel({
     return (
       <div className="dash-card">
         <EmptyState
-          title="Chưa có dữ liệu phong cách thi đấu (Mô-đun 2)"
-          description="Kiểm tra file style_profiles.csv hoặc trạng thái dữ liệu tại tab Readiness."
+          title={isExpert ? "Chưa có dữ liệu phong cách thi đấu (Mô-đun 2)" : "Chưa có dữ liệu phong cách thi đấu"}
+          description={
+            isExpert
+              ? "Kiểm tra file style_profiles.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+              : "Chưa ghi nhận dữ liệu phong cách thi đấu. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
           onReset={() => setActiveTab("readiness")}
-          resetLabel="Mở tab Readiness"
+          resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
     );
@@ -449,11 +510,11 @@ export function StyleProfilePanel({
               <button
                 type="button"
                 onClick={() => setActiveTab("readiness")}
-                className="inline-flex items-center gap-1 cursor-pointer group"
+                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 title={
                   data.style_condition
-                    ? `${data.style_condition} — Mở tab Readiness để xem chi tiết`
-                    : "Nhảy tới tab Readiness để xem kiểm định ổn định PCA"
+                    ? `${data.style_condition} — Mở tab Chất lượng dữ liệu để xem chi tiết`
+                    : "Nhảy tới tab Chất lượng dữ liệu để xem kiểm định ổn định"
                 }
               >
                 <Badge
@@ -461,34 +522,36 @@ export function StyleProfilePanel({
                   size="sm"
                 >
                   {conditionBadgeLabel}
-                  <ArrowUpRight size={11} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
                 </Badge>
               </button>
             </div>
-            <p className="dash-card-subtitle mt-0.5">
+            <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
               {isExpert
                 ? "Vị trí 20 CLB trên trục đặc trưng duy nhất đạt chuẩn ổn định (axis1). Bấm vào điểm bất kỳ để đổi CLB phân tích."
                 : "Vị trí 20 CLB trên chiều phân tích xu hướng lối chơi đã đạt độ ổn định tin cậy. Bấm vào điểm bất kỳ để đổi CLB."}
             </p>
           </div>
 
-          <select
-            aria-label="Chọn câu lạc bộ xem phong cách"
-            value={activeRow.team}
-            onChange={(e) => onSelectClub(e.target.value)}
-            className="rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
-          >
-            {styleRows.map((r) => (
-              <option key={r.team} value={r.team}>
-                {r.team}
-              </option>
-            ))}
-          </select>
+          {!isControlledClub ? (
+            <select
+              aria-label="Chọn câu lạc bộ xem phong cách"
+              value={activeRow.team}
+              onChange={(e) => onSelectClub(e.target.value)}
+              className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline bg-subtle px-2.5 py-1.5 text-xs font-medium text-ink outline-none focus:border-positive-mark cursor-pointer"
+            >
+              {styleRows.map((r) => (
+                <option key={r.team} value={r.team}>
+                  {r.team}
+                </option>
+              ))}
+            </select>
+          ) : null}
         </div>
 
         <div className="p-4 sm:p-5 space-y-4">
           <div className="rounded-xl border border-warning-border bg-warning-bg/55 px-4 py-3 text-xs text-warning-ink flex flex-wrap items-center justify-between gap-3">
-            <div className="flex items-start gap-2.5">
+            <div className="flex items-start gap-2.5 max-w-[68ch]">
               <Lock size={15} className="shrink-0 mt-0.5" />
               {isExpert ? (
                 <div>
@@ -514,9 +577,9 @@ export function StyleProfilePanel({
             <button
               type="button"
               onClick={() => setActiveTab("readiness")}
-              className="rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-[11px] font-semibold text-ink hover:bg-subtle cursor-pointer shrink-0"
+              className="inline-flex min-h-[44px] md:min-h-[28px] items-center rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer shrink-0"
             >
-              {isExpert ? "Xem kiểm định tại Tab Readiness →" : "Xem tình trạng dữ liệu →"}
+              {isExpert ? "Xem kiểm định tại Tab Readiness →" : "Xem chất lượng dữ liệu →"}
             </button>
           </div>
 
@@ -558,7 +621,7 @@ export function StyleProfilePanel({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 text-[11px]">
+            <div className="flex items-center gap-2 text-xs">
               <Badge tone="positive" size="sm">
                 {isExpert ? "z ≥ 0" : "Cao hơn mức chung"}
               </Badge>
@@ -572,7 +635,7 @@ export function StyleProfilePanel({
             {zScoreOption ? (
               <EChartBase
                 option={zScoreOption}
-                height={420}
+                height={isNarrow ? 640 : 420}
                 ariaLabel={`Biểu đồ 13 chỉ số phong cách thi đấu của ${activeRow.team}`}
               />
             ) : (
@@ -602,16 +665,16 @@ export function StyleProfilePanel({
 
             <div className="p-5 space-y-4">
               <div className="rounded-xl border border-hairline bg-subtle/60 p-3.5">
-                <div className="text-[11px] uppercase tracking-wider text-ink-muted font-semibold">
+                <div className="text-xs uppercase tracking-wider text-ink-muted font-semibold">
                   Chân dung lối chơi
                 </div>
-                <p className="text-xs text-ink mt-1.5 leading-relaxed">
+                <p className="text-xs text-ink mt-1.5 leading-relaxed max-w-[68ch]">
                   {activeRow.profile || "Chưa có mô tả phong cách cho CLB này."}
                 </p>
               </div>
 
               <div className="space-y-2.5">
-                <div className="flex items-center justify-between text-[11px] text-ink-muted">
+                <div className="flex items-center justify-between text-xs text-ink-muted">
                   <span className="inline-flex items-center gap-1.5 font-semibold uppercase tracking-wider">
                     <History size={13} /> Mẫu hình tương đồng nhất
                   </span>
@@ -623,7 +686,7 @@ export function StyleProfilePanel({
                 </div>
 
                 <div className="rounded-xl border border-positive-border bg-positive-bg/45 px-3.5 py-2.5">
-                  <div className="text-[10.5px] text-positive-ink font-semibold uppercase">
+                  <div className="text-xs text-positive-ink font-semibold uppercase">
                     Tương đồng #1
                   </div>
                   <div className="text-sm font-bold text-ink mt-0.5">
@@ -632,7 +695,7 @@ export function StyleProfilePanel({
                 </div>
 
                 <div className="rounded-xl border border-hairline bg-subtle/60 px-3.5 py-2.5">
-                  <div className="text-[10.5px] text-ink-muted font-semibold uppercase">
+                  <div className="text-xs text-ink-muted font-semibold uppercase">
                     Tương đồng #2
                   </div>
                   <div className="text-sm font-semibold text-ink mt-0.5">

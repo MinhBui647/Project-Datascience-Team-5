@@ -22,7 +22,7 @@ export function ErrorBanner({
         <button
           type="button"
           onClick={onRetry}
-          className="rounded-lg border border-negative-border bg-surface px-3 py-1.5 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
+          className="inline-flex min-h-[44px] md:min-h-8 items-center justify-center rounded-lg border border-negative-border bg-surface px-3.5 py-1.5 text-xs font-medium text-ink hover:bg-subtle cursor-pointer"
         >
           Thử lại
         </button>

@@ -89,10 +89,10 @@ export function ClubComparisonPanel({
         if (!Array.isArray(points)) return "";
         return `<strong>${escapeHtml(points[0]?.axisValue)}</strong><br/>` + points.map(p => `${escapeHtml(p.seriesName)}: ${p.data?.value == null ? "—" : escapeHtml(p.data.value.toFixed(metric === "possession" ? 1 : 2)) + (metric === "possession" ? "%" : "")} · n=${escapeHtml(p.data?.n ?? 0)}`).join("<br/>");
       } },
-      legend: { top: 0, type: "scroll", textStyle: { color: palette.textSecondary, fontSize: 11 } },
-      grid: { top: 45, left: 48, right: 18, bottom: 50 },
-      xAxis: { type: "category", data: seasons, axisLabel: { rotate: 35, interval: Math.max(0, Math.ceil(seasons.length / 10) - 1), color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 } },
-      yAxis: { type: "value", min: 0, max: metric === "possession" ? 100 : undefined, name: metric === "possession" ? "Kiểm soát bóng (%)" : isExpert ? "xG / trận ghép cặp" : "Bàn kỳ vọng / trận", nameTextStyle: { color: palette.textMuted, fontSize: 10 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 10 }, splitLine: { lineStyle: { color: palette.hairline } } },
+      legend: { top: 0, type: "scroll", textStyle: { color: palette.textSecondary, fontSize: 12 } },
+      grid: { top: 45, left: 16, right: 18, bottom: 20, containLabel: true },
+      xAxis: { type: "category", data: seasons, axisLabel: { rotate: 35, hideOverlap: true, interval: Math.max(0, Math.ceil(seasons.length / 10) - 1), color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 } },
+      yAxis: { type: "value", min: 0, max: metric === "possession" ? 100 : undefined, name: metric === "possession" ? "Kiểm soát bóng (%)" : isExpert ? "xG / trận ghép cặp" : "Bàn kỳ vọng / trận", nameTextStyle: { color: palette.textMuted, fontSize: 12, align: "left" }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 }, splitLine: { lineStyle: { color: palette.hairline } } },
       series: edaSeries.map((s, i) => ({ name: s.team, type: "line", connectNulls: false, symbolSize: 6, itemStyle: { color: SERIES_PALETTE[i % SERIES_PALETTE.length] }, lineStyle: { width: 2.4 }, data: seasons.map(season => {
         const rows = s.rows.filter(r => r.season === season && (metric === "possession" ? r.possession : r.xg) !== null);
         const n = rows.reduce((sum, r) => sum + (metric === "possession" ? r.n_valid : r.n_paired), 0);
@@ -121,15 +121,16 @@ export function ClubComparisonPanel({
       legend: {
         top: 0,
         itemGap: 14,
-        textStyle: { color: palette.textSecondary, fontSize: 11.5 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 44, left: 48, right: 16, bottom: 38 },
+      grid: { top: 44, left: 16, right: 16, bottom: 16, containLabel: true },
       xAxis: {
         type: "time",
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
+          hideOverlap: true,
         },
         splitLine: { show: false },
       },
@@ -143,12 +144,12 @@ export function ClubComparisonPanel({
             ? "Điểm TB 5 trận"
             : isExpert
               ? "Điểm Elo"
-              : "Sức mạnh (Elo)",
-        nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
+              : "Chỉ số sức mạnh",
+        nameTextStyle: { color: palette.textMuted, fontSize: 12, align: "left" },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 11,
+          fontSize: 12,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -215,7 +216,7 @@ export function ClubComparisonPanel({
           onChange={setMetric}
           options={[
             { value: "form5", label: "Phong độ 5 trận" },
-            { value: "elo", label: isExpert ? "Elo theo thời gian" : "Sức mạnh Elo" },
+            { value: "elo", label: isExpert ? "Elo theo thời gian" : "Chỉ số sức mạnh" },
             { value: "possession", label: "Kiểm soát bóng" },
             { value: "xg", label: isExpert ? "xG theo mùa" : "Bàn kỳ vọng" },
           ]}
@@ -244,22 +245,22 @@ export function ClubComparisonPanel({
                     type="button"
                     aria-label={`Bỏ ${team}`}
                     onClick={() => handleRemoveTeam(team)}
-                    className="text-ink-muted hover:text-ink cursor-pointer"
+                    className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-[28px] -my-2 -mr-1.5 items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
                   >
-                    <X size={12} />
+                    <X size={13} />
                   </button>
                 ) : null}
               </span>
             ))}
 
             {selectedTeams.length < 4 && availableToAdd.length > 0 ? (
-              <label className="inline-flex items-center gap-1 rounded-lg border border-dashed border-border-strong bg-surface px-2 py-1 text-xs text-ink-secondary">
+              <label className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1 rounded-lg border border-dashed border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-secondary">
                 <Plus size={12} className="text-ink-muted" />
                 <select
                   aria-label="Thêm CLB để so sánh"
                   value=""
                   onChange={(e) => handleAddTeam(e.target.value)}
-                  className="bg-transparent text-xs text-ink focus:outline-none cursor-pointer"
+                  className="min-h-[44px] md:min-h-[28px] bg-transparent text-xs text-ink focus:outline-none cursor-pointer"
                 >
                   <option value="">Thêm đội ({selectedTeams.length}/4)</option>
                   {availableToAdd.map((name) => (
@@ -274,7 +275,7 @@ export function ClubComparisonPanel({
 
           {/* Season range selectors */}
           {ascSeasons.length > 0 ? (
-            <div className="flex items-center gap-2 text-xs">
+            <div className="flex flex-wrap items-center gap-2 text-xs">
               <span className="text-ink-muted">Giai đoạn:</span>
               <select
                 aria-label="Từ mùa"
@@ -284,7 +285,7 @@ export function ClubComparisonPanel({
                   setSeasonFrom(next);
                   if (next > effectiveTo) setSeasonTo(next);
                 }}
-                className="rounded-lg border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink"
+                className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline bg-surface px-2.5 py-1 font-mono text-xs text-ink cursor-pointer"
               >
                 {ascSeasons.map((s) => (
                   <option key={s} value={s}>
@@ -301,7 +302,7 @@ export function ClubComparisonPanel({
                   setSeasonTo(next);
                   if (next < effectiveFrom) setSeasonFrom(next);
                 }}
-                className="rounded-lg border border-hairline bg-surface px-2 py-1 font-mono text-xs text-ink"
+                className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline bg-surface px-2.5 py-1 font-mono text-xs text-ink cursor-pointer"
               >
                 {ascSeasons.map((s) => (
                   <option key={s} value={s}>
@@ -316,8 +317,8 @@ export function ClubComparisonPanel({
         {isEdaMetric ? <div className="flex flex-wrap items-center justify-between gap-2"><p className="text-xs text-ink-muted">Trung bình theo mùa · khoảng trống là chưa có số liệu.</p><SegmentedControl<EdaVenue> ariaLabel="Sân dùng chung khi so sánh EDA" value={venue} onChange={setVenue} options={[{ value: "all", label: "Cả hai sân" }, { value: "home", label: "Sân nhà" }, { value: "away", label: "Sân khách" }]} /></div> : null}
 
         {isEdaMetric ? <>
-          {edaQueries.some(q => q.isError) ? <ErrorBanner message="Chưa tải được toàn bộ dữ liệu EDA để so sánh." onRetry={() => edaQueries.forEach(q => void q.refetch())} /> : edaQueries.some(q => q.isLoading) ? <LoadingSkeleton rows={2} /> : edaSeries.some(s => s.rows.some(r => (metric === "possession" ? r.possession : r.xg) !== null)) ? <EChartBase option={edaOption} height={300} ariaLabel={`So sánh ${metric === "possession" ? "kiểm soát bóng" : "xG"} giữa các CLB theo cùng khoảng mùa và sân`} /> : <EmptyState title="Chưa có số liệu trong khoảng mùa và sân này" description="Chọn giai đoạn gần đây hơn hoặc cả hai sân." />}
-          <p className="text-xs text-ink-muted">{metric === "xg" ? "xG được tính trên các trận đủ cả kiểm soát bóng và xG; số trận của từng đội hiện khi rê chuột. " : "Mỗi trung bình được gia quyền theo số trận có dữ liệu hợp lệ. "}Các mùa chưa đủ trận vẫn được giữ trong khoảng đã chọn.</p>
+          {edaQueries.some(q => q.isError) ? <ErrorBanner message="Chưa tải được toàn bộ dữ liệu để so sánh." onRetry={() => edaQueries.forEach(q => void q.refetch())} /> : edaQueries.some(q => q.isLoading) ? <LoadingSkeleton rows={2} /> : edaSeries.some(s => s.rows.some(r => (metric === "possession" ? r.possession : r.xg) !== null)) ? <EChartBase option={edaOption} height={300} ariaLabel={`So sánh ${metric === "possession" ? "kiểm soát bóng" : "bàn kỳ vọng"} giữa các CLB theo cùng khoảng mùa và sân`} /> : <EmptyState title="Chưa có số liệu trong khoảng mùa và sân này" description="Chọn giai đoạn gần đây hơn hoặc cả hai sân." />}
+          <p className="text-xs text-ink-muted max-w-[68ch]">{metric === "xg" ? `${isExpert ? "xG" : "Bàn kỳ vọng"} được tính trên các trận đủ cả kiểm soát bóng và bàn kỳ vọng; số trận của từng đội hiện khi rê chuột. ` : "Mỗi trung bình được gia quyền theo số trận có dữ liệu hợp lệ. "}Các mùa chưa đủ trận vẫn được giữ trong khoảng đã chọn.</p>
         </> : compareQuery.isError ? (
           <ErrorBanner
             message={(compareQuery.error as Error).message}

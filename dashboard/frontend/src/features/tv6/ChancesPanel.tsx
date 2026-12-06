@@ -4,7 +4,13 @@ import { useMemo } from "react";
 import type { EChartsOption } from "echarts";
 import { Crosshair } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
-import { CHART_FONT_MONO, escapeHtml, getLabPalette, getLabTooltipStyle } from "@/components/charts/chartTheme";
+import {
+  CHART_FONT_MONO,
+  escapeHtml,
+  getLabPalette,
+  getLabTooltipStyle,
+  getSmartTooltipPosition,
+} from "@/components/charts/chartTheme";
 import type { Tv6ChanceMetric, Tv6ChancesPanel } from "@/types/tv6";
 import { num, pct, TeamDot, Tv6Card, type Tv6Theme, teamColors } from "./tv6Shared";
 
@@ -41,6 +47,9 @@ function Butterfly({ metrics, side, theme }: { metrics: Tv6ChanceMetric[]; side:
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as unknown as NonNullable<
+          Exclude<EChartsOption["tooltip"], unknown[] | undefined>
+        >["position"],
         trigger: "axis",
         axisPointer: { type: "shadow" },
         formatter: (params: unknown) => {
@@ -69,7 +78,7 @@ function Butterfly({ metrics, side, theme }: { metrics: Tv6ChanceMetric[]; side:
         position: "left",
         axisLine: { show: false },
         axisTick: { show: false },
-        axisLabel: { color: palette.textSecondary, fontSize: 11 },
+        axisLabel: { color: palette.textSecondary, fontSize: 12 },
       },
       series: [
         {
@@ -87,7 +96,7 @@ function Butterfly({ metrics, side, theme }: { metrics: Tv6ChanceMetric[]; side:
             },
             color: palette.textSecondary,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10,
+            fontSize: 12,
           },
           markLine: { ...ref, data: [{ xAxis: -100 }, { xAxis: 100 }] },
         },
@@ -106,7 +115,7 @@ function Butterfly({ metrics, side, theme }: { metrics: Tv6ChanceMetric[]; side:
             },
             color: palette.textSecondary,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10,
+            fontSize: 12,
           },
         },
       ],
@@ -147,7 +156,7 @@ export function ChancesPanel({ data, theme, home, away }: { data: Tv6ChancesPane
               <span className="text-ink-muted">vs</span>
               <TeamDot color={s.defColor} /> {s.defender} phòng ngự
             </div>
-            <div className="flex justify-between text-[11px] text-ink-muted">
+            <div className="flex justify-between text-xs text-ink-muted">
               <span>◀ {s.attacker} tạo ra</span>
               <span>{s.defender} để đối thủ tạo ▶</span>
             </div>

@@ -4,6 +4,8 @@ import { useEffect, useId, useState } from "react";
 import { ChevronDown } from "lucide-react";
 import { Badge, type BadgeTone } from "@/components/ui/Badge";
 import { EmptyState } from "@/components/ui/EmptyState";
+import { sanitizeAudienceText } from "@/lib/formatters";
+import { useDashboardStore } from "@/stores/useDashboardStore";
 import type { ReadinessIssueItem, ReadinessIssuesResponse, ReadinessModuleItem } from "@/types/readiness";
 import { formatModuleName } from "./ModuleStatusGrid";
 
@@ -24,26 +26,26 @@ type IssueSelection = { code: string } | null;
 type Filters = { severity: string; owner: string; module: string };
 
 const DEFAULT_FILTERS: Filters = { severity: "", owner: "", module: "" };
-const SELECT_CLASS = "min-h-9 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
+const SELECT_CLASS = "min-h-[44px] md:min-h-9 rounded-lg border border-hairline-strong bg-canvas px-2.5 text-xs text-ink focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink";
 const ALL_MODULES = "all";
 
 function issueId(prefix: string, code: string): string {
   return `${prefix}-${encodeURIComponent(code.trim().toUpperCase())}`;
 }
 
-function IssueDetails({ issue }: { issue: ReadinessIssueItem }) {
+function IssueDetails({ issue, isExpert }: { issue: ReadinessIssueItem; isExpert: boolean }) {
   const entries = [
-    ["Chi tiết", issue.detail],
-    ["Cách xử lý", issue.action],
+    ["Chi tiết", sanitizeAudienceText(issue.detail, isExpert)],
+    ["Cách xử lý", sanitizeAudienceText(issue.action, isExpert)],
     ["Phụ trách", issue.owner],
     ["Cần báo cho", issue.notify.join(", ")],
-    ["Bằng chứng", issue.evidence],
-    ["Hoàn tất khi", issue.done_when],
-    ["Mã vấn đề", issue.code],
+    ["Bằng chứng", sanitizeAudienceText(issue.evidence, isExpert)],
+    ["Hoàn tất khi", sanitizeAudienceText(issue.done_when, isExpert)],
+    ...(isExpert ? [["Mã vấn đề", issue.code]] : []),
   ].filter(([, value]) => value);
 
   return entries.length > 0 ? (
-    <dl className="grid gap-x-4 gap-y-1 px-4 pb-4 text-xs leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5">
+    <dl className="grid max-w-[68ch] gap-x-4 gap-y-1 px-4 pb-4 text-xs leading-relaxed sm:grid-cols-[7rem_minmax(0,1fr)] sm:px-5">
       {entries.map(([label, value]) => (
         <div className="contents" key={label}>
           <dt className="font-medium text-ink">{label}</dt>
@@ -52,7 +54,7 @@ function IssueDetails({ issue }: { issue: ReadinessIssueItem }) {
       ))}
     </dl>
   ) : (
-    <p className="px-4 pb-4 text-xs text-ink-muted sm:px-5">Báo cáo chưa có chi tiết cho mục này.</p>
+    <p className="max-w-[68ch] px-4 pb-4 text-xs text-ink-muted sm:px-5">Báo cáo chưa có chi tiết cho mục này.</p>
   );
 }
 
@@ -65,6 +67,7 @@ export function IssuesBoardTable({
   modules?: ReadinessModuleItem[];
   issueSelection?: IssueSelection;
 }) {
+  const isExpert = useDashboardStore((s) => s.audienceMode === "expert");
   const listId = useId();
   const [filterState, setFilterState] = useState({ selection: issueSelection, values: DEFAULT_FILTERS });
   // Following a link opens the selected issue even when the previous filters excluded it.
@@ -145,7 +148,7 @@ export function IssuesBoardTable({
               <button
                 type="button"
                 onClick={resetFilters}
-                className="min-h-9 cursor-pointer rounded-md px-2 text-xs font-semibold text-ink-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
+                className="min-h-[44px] md:min-h-9 cursor-pointer rounded-md px-2.5 text-xs font-semibold text-ink-secondary hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink"
               >
                 Đặt lại bộ lọc
               </button>
@@ -169,7 +172,7 @@ export function IssuesBoardTable({
                 return (
                   <li key={code}>
                     <details id={issueId(listId, code)} className="group scroll-mt-32">
-                      <summary className="flex cursor-pointer list-none items-start gap-2.5 px-4 py-3 hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:px-5 [&::-webkit-details-marker]:hidden">
+                      <summary className="flex min-h-[44px] cursor-pointer list-none items-start gap-2.5 px-4 py-3 hover:bg-subtle focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-ink sm:px-5 [&::-webkit-details-marker]:hidden">
                         <span className="block min-w-0 flex-1">
                           <span className="flex flex-wrap items-center gap-x-2 gap-y-1">
                             <span className="min-w-0 text-sm font-semibold text-ink [overflow-wrap:anywhere]">
@@ -187,7 +190,7 @@ export function IssuesBoardTable({
                         </span>
                         <ChevronDown aria-hidden="true" size={16} className="mt-0.5 shrink-0 text-ink-muted group-open:rotate-180" />
                       </summary>
-                      <IssueDetails issue={item} />
+                      <IssueDetails issue={item} isExpert={isExpert} />
                     </details>
                   </li>
                 );

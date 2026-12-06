@@ -60,8 +60,8 @@ export function NotableSeasonsPanel({
       </div>
       <div className="dash-card-body space-y-4">
         {fullSeasons > 0 ? (
-          <p className="text-xs text-ink-secondary leading-relaxed">
-            Vô địch đứng đầu mạng lưới ở{" "}
+          <p className="text-xs text-ink-secondary leading-relaxed max-w-[68ch]">
+            Vô địch đứng đầu {isExpert ? "PageRank" : "chỉ số vị thế mạng lưới"} ở{" "}
             <strong className="text-ink font-mono">
               {championsTop}/{fullSeasons}
             </strong>{" "}
@@ -75,9 +75,9 @@ export function NotableSeasonsPanel({
           if (items.length === 0) return null;
           return (
             <div key={g.kind} className="space-y-1.5">
-              <div>
+              <div className="max-w-[68ch]">
                 <div className="text-xs font-semibold text-ink">{g.title}</div>
-                <div className="text-[11px] text-ink-muted">{g.note}</div>
+                <div className="text-xs text-ink-muted">{g.note}</div>
               </div>
               <ul className="space-y-1">
                 {items.map((r) => {
@@ -88,7 +88,7 @@ export function NotableSeasonsPanel({
                         type="button"
                         onClick={() => onPick(r.season, r.club_id)}
                         aria-pressed={active}
-                        className={`w-full flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs cursor-pointer ${
+                        className={`w-full min-h-[44px] min-w-[44px] md:min-h-[32px] flex items-center gap-2 rounded-lg border px-2.5 py-1.5 text-left text-xs cursor-pointer ${
                           active
                             ? "border-info-border bg-info-bg text-ink"
                             : "border-hairline bg-subtle/60 text-ink-secondary hover:text-ink"
@@ -109,7 +109,7 @@ export function NotableSeasonsPanel({
           );
         })}
 
-        <p className="text-[11px] text-ink-muted leading-relaxed">
+        <p className="text-xs text-ink-muted leading-relaxed max-w-[68ch]">
           Gợi ý đối chiếu thêm lịch thi đấu và tỷ số, chưa phải kết luận nguyên nhân.
         </p>
       </div>

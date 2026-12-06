@@ -99,7 +99,7 @@ function PlayerStartRow({
           {isExpert &&
           player.start_rate5 !== null &&
           Number.isFinite(player.start_rate5) ? (
-            <span className="text-[10.5px] font-mono text-ink-muted tabular-nums">
+            <span className="text-xs font-mono text-ink-muted tabular-nums">
               5G: {Math.round(player.start_rate5 * 100)}%
             </span>
           ) : null}
@@ -143,7 +143,7 @@ function FormationMiniBars({
 
   return (
     <div className="space-y-1.5">
-      <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+      <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
         OVR theo {displayed.length} sơ đồ khả dụng
       </div>
       <div className="space-y-1.5">
@@ -292,7 +292,7 @@ function TacticsBlock({
 
         <div className="flex flex-wrap items-center gap-3">
           <div className="rounded-md border border-hairline bg-surface px-3 py-1.5">
-            <div className="text-[10px] uppercase text-ink-muted">Quen dùng</div>
+            <div className="text-xs uppercase text-ink-muted">Quen dùng</div>
             <div className="font-mono text-sm font-semibold text-ink-secondary">
               {tactics.usual_formation || "—"}
             </div>
@@ -313,7 +313,7 @@ function TacticsBlock({
                 : "border-positive-border bg-positive-bg/40",
             )}
           >
-            <div className="text-[10px] uppercase text-ink-muted">
+            <div className="text-xs uppercase text-ink-muted">
               Khuyến nghị
             </div>
             <div className="font-mono text-sm font-bold text-ink">
@@ -322,7 +322,7 @@ function TacticsBlock({
           </div>
 
           {tactics.formation_changed && tactics.change_reason ? (
-            <span className="text-[11px] text-ink-muted">
+            <span className="text-xs text-ink-muted">
               Lý do:{" "}
               <strong className="text-ink-secondary">
                 {formatChangeReason(tactics.change_reason)}
@@ -335,19 +335,19 @@ function TacticsBlock({
       {/* 3 mức OVR */}
       <div className="grid grid-cols-3 gap-2">
         <div className="rounded-lg border border-hairline bg-surface/60 p-2.5 text-center">
-          <div className="text-[10.5px] text-ink-muted">OVR đủ lực lượng</div>
+          <div className="text-xs text-ink-muted">OVR đủ lực lượng</div>
           <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-ink">
             {formatOvr(tactics.team_ovr_full_squad)}
           </div>
         </div>
         <div className="rounded-lg border border-hairline bg-surface/60 p-2.5 text-center">
-          <div className="text-[10.5px] text-ink-muted">OVR sơ đồ quen</div>
+          <div className="text-xs text-ink-muted">OVR sơ đồ quen</div>
           <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-ink-secondary">
             {formatOvr(tactics.team_ovr_usual_now)}
           </div>
         </div>
         <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 p-2.5 text-center">
-          <div className="text-[10.5px] text-positive-ink">OVR khuyến nghị</div>
+          <div className="text-xs text-positive-ink">OVR khuyến nghị</div>
           <div className="mt-0.5 font-mono text-base font-bold tabular-nums text-positive-ink">
             {formatOvr(tactics.team_ovr_recommended)}
           </div>
@@ -363,7 +363,7 @@ function TacticsBlock({
       {/* Ghép cặp replaced -> replacements */}
       {pairedSwaps.length > 0 ? (
         <div className="space-y-2">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
             Phương án thay thế nhân sự thiếu hụt
           </div>
           <div className="space-y-1.5">
@@ -388,7 +388,7 @@ function TacticsBlock({
       {/* Toàn văn explanations */}
       {tactics.explanations.length > 0 ? (
         <div className="space-y-1.5 border-t border-hairline pt-3">
-          <div className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
+          <div className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
             Giải thích chi tiết
           </div>
           <ul className="space-y-1.5 text-xs text-ink-secondary leading-relaxed">
@@ -469,7 +469,7 @@ function ClubPrepColumn({
                 {roleLabel}
               </Badge>
               {prep.date ? (
-                <span className="text-[11px] text-ink-muted tabular-nums">
+                <span className="text-xs text-ink-muted tabular-nums">
                   {prep.date}
                 </span>
               ) : null}
@@ -505,7 +505,7 @@ function ClubPrepColumn({
           <div className="space-y-3">
             {groupedXi.map((group) => (
               <div key={group.key} className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-ink-muted">
+                <div className="text-xs font-semibold text-ink-muted">
                   {group.label} · {group.players.length}
                 </div>
                 <div className="space-y-1.5">
@@ -522,7 +522,7 @@ function ClubPrepColumn({
 
             {otherXi.length > 0 ? (
               <div className="space-y-1.5">
-                <div className="text-[11px] font-semibold text-ink-muted">
+                <div className="text-xs font-semibold text-ink-muted">
                   Vị trí khác · {otherXi.length}
                 </div>
                 <div className="space-y-1.5">
@@ -564,11 +564,11 @@ function ClubPrepColumn({
                   <ShieldAlert size={12} className="text-negative-ink shrink-0" />
                   <span className="font-medium">{player.name}</span>
                   {player.position ? (
-                    <span className="font-mono text-[10px] text-ink-muted">
+                    <span className="font-mono text-xs text-ink-muted">
                       {player.position}
                     </span>
                   ) : null}
-                  <span className="text-[10.5px] text-negative-ink">
+                  <span className="text-xs text-negative-ink">
                     ({player.availability !== "ok" ? player.availability : player.status || "vắng mặt"})
                   </span>
                 </span>
@@ -596,7 +596,7 @@ function ClubPrepColumn({
         {/* Danh sách dự bị trong <details> */}
         {prep.bench.length > 0 ? (
           <details className="group rounded-lg border border-hairline bg-subtle/30 px-3.5 py-2.5">
-            <summary className="flex cursor-pointer list-none items-center justify-between text-xs font-semibold text-ink-secondary hover:text-ink">
+            <summary className="flex min-h-[44px] md:min-h-[28px] cursor-pointer list-none items-center justify-between text-xs font-semibold text-ink-secondary hover:text-ink">
               <span>Xem danh sách dự bị ({prep.bench.length} cầu thủ)</span>
               <ChevronDown
                 size={15}
@@ -610,7 +610,7 @@ function ClubPrepColumn({
                   className="flex items-center justify-between gap-2 text-xs py-1"
                 >
                   <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-[10.5px] text-ink-muted w-8 shrink-0">
+                    <span className="font-mono text-xs text-ink-muted w-9 shrink-0">
                       {player.position || "—"}
                     </span>
                     <span className="truncate text-ink">{player.name}</span>
@@ -620,7 +620,7 @@ function ClubPrepColumn({
                       </Badge>
                     ) : null}
                   </div>
-                  <span className="font-mono text-[11px] tabular-nums text-ink-muted shrink-0">
+                  <span className="font-mono text-xs tabular-nums text-ink-muted shrink-0">
                     {Math.round(player.p_start * 100)}%
                   </span>
                 </div>
@@ -709,7 +709,7 @@ export function LineupTacticsPanel({
           className="rounded-xl border border-warning-border bg-warning-bg/60 px-4 py-3 text-xs text-warning-ink flex items-start gap-2.5"
         >
           <Info size={15} className="mt-0.5 shrink-0" />
-          <p className="leading-relaxed">
+          <p className="leading-relaxed max-w-[68ch]">
             Đội hình &amp; khuyến nghị theo lịch sắp đá thật của từng đội
             {fixtureContextText} — mang tính tham khảo lực lượng hiện có.
           </p>
@@ -721,7 +721,7 @@ export function LineupTacticsPanel({
         open={isMatchedFixture}
         className="group rounded-xl border border-hairline bg-surface"
       >
-        <summary className="flex flex-wrap items-center justify-between gap-2 px-4 py-3.5 cursor-pointer list-none hover:bg-subtle/50 transition-colors rounded-xl">
+        <summary className="flex min-h-[44px] md:min-h-[32px] flex-wrap items-center justify-between gap-2 px-4 py-3.5 cursor-pointer list-none hover:bg-subtle/50 transition-colors rounded-xl">
           <div className="flex flex-wrap items-center gap-2">
             <Users size={15} className="text-positive-ink shrink-0" />
             <span className="text-sm font-semibold text-ink">

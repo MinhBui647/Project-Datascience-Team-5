@@ -40,7 +40,7 @@ export function RollingGoalsPanel({
         valueFormatter: (val) =>
           typeof val === "number" ? `${(val * 100).toFixed(1)}%` : String(val),
       },
-      grid: { top: 28, left: 48, right: 16, bottom: 32 },
+      grid: { top: 28, left: 52, right: 16, bottom: 34 },
       xAxis: {
         type: "category",
         data: rollingAccuracy.map((p) => p.date),
@@ -48,7 +48,7 @@ export function RollingGoalsPanel({
           interval: Math.max(0, Math.floor(rollingAccuracy.length / 6) - 1),
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
           formatter: (val: string) => val.slice(0, 7),
         },
       },
@@ -59,7 +59,7 @@ export function RollingGoalsPanel({
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
           formatter: (v: number) => `${Math.round(v * 100)}%`,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
@@ -85,7 +85,7 @@ export function RollingGoalsPanel({
               formatter: "Ngẫu nhiên (33.3%)",
               position: "insideEndTop",
               color: palette.textMuted,
-              fontSize: 10,
+              fontSize: 12,
             },
             data: [{ yAxis: 1 / 3 }],
           },
@@ -104,13 +104,13 @@ export function RollingGoalsPanel({
       legend: {
         top: 0,
         itemGap: 14,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 52, left: 48, right: 16, bottom: 28 },
+      grid: { top: 54, left: 52, right: 16, bottom: 28 },
       xAxis: {
         type: "category",
         data: ["Đội nhà", "Đội khách"],
-        axisLabel: { color: palette.textSecondary, fontSize: 11.5 },
+        axisLabel: { color: palette.textSecondary, fontSize: 12 },
       },
       yAxis: {
         type: "value",
@@ -119,11 +119,11 @@ export function RollingGoalsPanel({
           Number((Math.max(value.max, 0.5) * 1.25).toFixed(2)),
         name: "Bàn thắng TB / trận",
         nameGap: 14,
-        nameTextStyle: { color: palette.textMuted, fontSize: 10.5 },
+        nameTextStyle: { color: palette.textMuted, fontSize: 12 },
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10.5,
+          fontSize: 12,
         },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
@@ -137,7 +137,7 @@ export function RollingGoalsPanel({
             show: true,
             position: "top",
             fontFamily: CHART_FONT_MONO,
-            fontSize: 11,
+            fontSize: 12,
             color: palette.textPrimary,
             formatter: (p: unknown) => {
               const v = (p as { value?: number }).value;
@@ -155,7 +155,7 @@ export function RollingGoalsPanel({
             show: true,
             position: "top",
             fontFamily: CHART_FONT_MONO,
-            fontSize: 11,
+            fontSize: 12,
             color: palette.textPrimary,
             formatter: (p: unknown) => {
               const v = (p as { value?: number }).value;
@@ -188,10 +188,12 @@ export function RollingGoalsPanel({
                 Độ chính xác trượt 38 trận (Test)
               </h3>
               <p className="dash-card-subtitle">
-                Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%
+                {isExpert
+                  ? "Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"
+                  : "Theo dõi độ ổn định trên 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"}
               </p>
             </div>
-            <Badge tone="neutral">Window = 38</Badge>
+            <Badge tone="neutral">{isExpert ? "Window = 38" : "38 trận gần nhất"}</Badge>
           </div>
           <div className="dash-card-body">
             <EChartBase
@@ -211,7 +213,9 @@ export function RollingGoalsPanel({
                 Bàn thắng TB: Dự đoán vs Thực tế
               </h3>
               <p className="dash-card-subtitle">
-                Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế ({nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test"})
+                {isExpert
+                  ? `Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test"})`
+                  : `So sánh số bàn thắng trung bình dự kiến của mô hình với tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận` : "tập kiểm định"})`}
               </p>
             </div>
             <Badge tone={maxGoalAbsDiff <= 0.08 ? "positive" : "warning"}>

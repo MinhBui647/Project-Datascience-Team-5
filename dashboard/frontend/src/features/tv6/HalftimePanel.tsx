@@ -13,7 +13,7 @@ function Cell({ v, league, color, n }: { v: number | null; league: number | null
         style={{ backgroundColor: v !== null ? `color-mix(in srgb, ${color} ${Math.round(8 + v * 55)}%, transparent)` : undefined }}
       >
         <div className="font-mono text-sm font-bold tabular-nums text-ink">{n ? pct(v) : "—"}</div>
-        <div className="font-mono text-[10px] tabular-nums text-ink-muted">
+        <div className="font-mono text-xs tabular-nums text-ink-muted">
           giải {pct(league)}
           {diff !== null && n >= 3 && Math.abs(diff) >= 0.1 ? (
             <span className={diff > 0 ? "text-ink" : "text-ink-secondary"}> ({diff > 0 ? "+" : "−"}{pct(Math.abs(diff))})</span>
@@ -29,11 +29,11 @@ function TeamHalftime({ data, color, theme, leagueShare }: { data: Tv6TeamHalfti
   return (
     <div className="space-y-3">
       <TeamHeading team={data.team} color={color}>
-        <span className="text-[11px] text-ink-muted">{data.n} trận</span>
+        <span className="text-xs text-ink-muted">{data.n} trận</span>
       </TeamHeading>
       <table className="w-full text-xs">
         <thead>
-          <tr className="text-[11px] text-ink-muted">
+          <tr className="text-xs text-ink-muted">
             <th className="py-1 text-left font-medium">Sau hiệp 1</th>
             <th className="py-1 font-medium">Thắng</th>
             <th className="py-1 font-medium">Hòa</th>
@@ -44,7 +44,7 @@ function TeamHalftime({ data, color, theme, leagueShare }: { data: Tv6TeamHalfti
           {data.rows.map((r) => (
             <tr key={r.state}>
               <td className="py-1 pr-2 text-ink-secondary">
-                {r.label.replace(" sau hiệp 1", "")} <span className="font-mono text-[10.5px] text-ink-muted">({r.n})</span>
+                {r.label.replace(" sau hiệp 1", "")} <span className="font-mono text-xs text-ink-muted">({r.n})</span>
               </td>
               <Cell v={r.win} league={r.league_win} color={rc.W} n={r.n} />
               <Cell v={r.draw} league={r.league_draw} color={rc.D} n={r.n} />

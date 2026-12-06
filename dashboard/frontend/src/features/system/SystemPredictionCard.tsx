@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
+import Link from "next/link";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -32,6 +33,7 @@ import type {
 export interface SystemPredictionCardProps {
   homeTeam: string;
   awayTeam: string;
+  matrixTopScores?: TopScoreItem[];
   onSelectMatch?: (home: string, away: string, matchId?: string) => void;
 }
 
@@ -81,7 +83,7 @@ function resolveResultStatus(
   isUncertain = false,
 ): { label: string; tone: BadgeTone } {
   if (isUncertain) {
-    return { label: "Cân bằng · Dưới ngưỡng chắc", tone: "neutral" };
+    return { label: "Cân bằng · Chưa vượt trội", tone: "neutral" };
   }
   const code = predResult.trim().toUpperCase();
   if (code === "D") {
@@ -159,25 +161,27 @@ function ScoreHelpPopover() {
         type="button"
         aria-label="Giải thích tỷ số đơn lẻ dễ xảy ra nhất"
         aria-expanded={open}
-        title="Ô tỷ số riêng lẻ có xác suất cao nhất từ mô hình bàn thắng; tỷ số chính đồng bộ theo kết quả Thắng/Hòa/Thua."
+        title="Ô tỷ số riêng lẻ có xác suất cao nhất từ mô hình bàn thắng; tỷ số đại diện đồng bộ theo kết quả Thắng/Hòa/Thua."
         onClick={(e) => {
           e.stopPropagation();
           setOpen((v) => !v);
         }}
-        className="inline-flex h-5 w-5 items-center justify-center rounded-full text-ink-muted hover:text-ink hover:bg-subtle cursor-pointer transition-colors"
+        className="group inline-flex min-h-[44px] min-w-[44px] md:min-h-8 md:min-w-8 items-center justify-center rounded-full cursor-pointer transition-colors"
       >
-        <HelpCircle size={13} />
+        <span className="inline-flex h-7 w-7 items-center justify-center rounded-full text-ink-muted group-hover:text-ink group-hover:bg-subtle transition-colors">
+          <HelpCircle size={15} />
+        </span>
       </button>
 
       {open ? (
         <div
           role="dialog"
           aria-label="Giải thích tỷ số đơn lẻ"
-          className="absolute left-0 top-6 z-50 w-72 rounded-xl border border-hairline-strong bg-elevated p-3 text-left text-xs shadow-lg"
+          className="absolute left-0 top-11 md:top-9 z-50 w-72 max-w-[calc(100vw-2rem)] rounded-xl border border-hairline-strong bg-elevated p-3 text-left text-xs shadow-lg"
         >
           <div className="font-semibold text-ink">Đơn lẻ dễ xảy ra nhất</div>
           <p className="mt-1 text-ink-secondary leading-relaxed">
-            Là ô tỷ số riêng lẻ có xác suất cao nhất từ phân phối bàn thắng; tỷ số chính phía trên đồng bộ với cửa Thắng/Hòa/Thua có tổng xác suất cao nhất.
+            Là ô tỷ số riêng lẻ có xác suất cao nhất từ phân phối bàn thắng; tỷ số đại diện phía trên đồng bộ với nhóm kết quả Thắng/Hòa/Thua có tổng xác suất cao nhất.
           </p>
         </div>
       ) : null}
@@ -230,7 +234,7 @@ function FactorBar({
         <span className="text-xs font-semibold text-ink">{factor.label}</span>
         <div className="flex items-center gap-1.5">
           {factor.impact_pct !== null && Number.isFinite(factor.impact_pct) ? (
-            <span className="font-mono text-[11px] font-semibold tabular-nums text-ink-secondary">
+            <span className="font-mono text-xs font-semibold tabular-nums text-ink-secondary">
               {factor.impact_pct > 0 ? `+${factor.impact_pct}` : factor.impact_pct}%
             </span>
           ) : null}
@@ -259,9 +263,11 @@ function FactorBar({
 export function SystemPredictionCard({
   homeTeam,
   awayTeam,
+  matrixTopScores,
   onSelectMatch,
 }: SystemPredictionCardProps) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
+  const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
   const isExpert = audienceMode === "expert";
   const [upcomingOpen, setUpcomingOpen] = useState(false);
 
@@ -349,12 +355,17 @@ export function SystemPredictionCard({
   const hasQualityWarning =
     active !== null &&
     (active.data_quality_flag !== "ok" || active.model_variant === "fallback");
-  const likeliestMatch = active?.likeliest_score
-    ? active.top_scores.find((t) => t.score === active.likeliest_score)
+  const effectiveTopScores =
+    matrixTopScores && matrixTopScores.length > 0
+      ? matrixTopScores
+      : (active?.top_scores ?? []);
+  const primarySingleScore = effectiveTopScores[0]?.score ?? active?.likeliest_score ?? "";
+  const likeliestMatch = primarySingleScore
+    ? effectiveTopScores.find((t) => t.score === primarySingleScore)
     : undefined;
-  const otherTopScores = active
-    ? active.top_scores.filter((t) => t.score !== active.likeliest_score)
-    : [];
+  const otherTopScores = effectiveTopScores.filter(
+    (t) => t.score !== primarySingleScore,
+  );
 
   return (
     <section className="space-y-4">
@@ -366,7 +377,7 @@ export function SystemPredictionCard({
               type="button"
               onClick={() => setUpcomingOpen((v) => !v)}
               aria-expanded={upcomingOpen}
-              className="inline-flex items-center gap-2 text-xs font-semibold text-ink hover:text-positive-ink cursor-pointer transition-colors"
+              className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-2 text-xs font-semibold text-ink hover:text-positive-ink cursor-pointer transition-colors"
             >
               <Calendar size={14} className="text-positive-ink shrink-0" />
               <span>
@@ -383,7 +394,7 @@ export function SystemPredictionCard({
               />
             </button>
             {effectiveDataAsOf ? (
-              <span className="text-[11px] text-ink-muted tabular-nums">
+              <span className="text-xs text-ink-muted tabular-nums">
                 Dữ liệu tính đến: {formatDateVi(effectiveDataAsOf)}
               </span>
             ) : null}
@@ -410,7 +421,7 @@ export function SystemPredictionCard({
                       )
                     }
                     className={cn(
-                      "group shrink-0 rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
+                      "group min-h-[44px] md:min-h-[28px] shrink-0 rounded-lg border px-3 py-2 text-left transition-colors cursor-pointer",
                       selected
                         ? "border-positive-border bg-positive-bg/70 text-ink"
                         : "border-hairline bg-subtle/60 text-ink-secondary hover:border-hairline-strong hover:bg-elevated",
@@ -423,9 +434,9 @@ export function SystemPredictionCard({
                       <span className="text-ink">{match.away_team}</span>
                       <ClubCrest teamName={match.away_team} size="xs" />
                     </div>
-                    <div className="mt-1 flex items-center justify-between gap-2 text-[11px] text-ink-muted tabular-nums">
+                    <div className="mt-1 flex items-center justify-between gap-2 text-xs text-ink-muted tabular-nums">
                       <span className="inline-flex items-center gap-1">
-                        <Clock size={11} />
+                        <Clock size={12} />
                         {formatDateVi(match.date)}
                         {match.kickoff_time ? ` · ${match.kickoff_time}` : ""}
                       </span>
@@ -488,12 +499,16 @@ export function SystemPredictionCard({
                 <div className="flex items-center gap-2">
                   <ClubCrest teamName={active.home_team} size="md" />
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-ink-muted">
+                    <div className="text-xs uppercase tracking-wider text-positive-ink font-semibold">
                       Đội nhà
                     </div>
-                    <div className="text-sm font-bold text-ink">
+                    <Link
+                      href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(active.home_team)}`}
+                      onClick={() => inspectClubHistory(active.home_team)}
+                      className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-sm font-bold text-ink hover:text-positive-ink hover:underline"
+                    >
                       {active.home_team}
-                    </div>
+                    </Link>
                   </div>
                 </div>
                 <span className="text-xs font-mono uppercase text-ink-muted px-1">
@@ -502,12 +517,16 @@ export function SystemPredictionCard({
                 <div className="flex items-center gap-2">
                   <ClubCrest teamName={active.away_team} size="md" />
                   <div>
-                    <div className="text-[11px] uppercase tracking-wider text-ink-muted">
+                    <div className="text-xs uppercase tracking-wider text-info-ink font-semibold">
                       Đội khách
                     </div>
-                    <div className="text-sm font-bold text-ink">
+                    <Link
+                      href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(active.away_team)}`}
+                      onClick={() => inspectClubHistory(active.away_team)}
+                      className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-sm font-bold text-ink hover:text-info-ink hover:underline"
+                    >
                       {active.away_team}
-                    </div>
+                    </Link>
                   </div>
                 </div>
               </div>
@@ -546,8 +565,8 @@ export function SystemPredictionCard({
             {/* Hero Verdict */}
             <div className="rounded-xl border border-hairline bg-subtle/50 p-4 sm:p-5">
               <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
-                <span className="text-[11px] font-semibold uppercase tracking-wider text-ink-muted">
-                  {isExpert ? "Kết luận mô hình hệ thống (4a)" : "Nhận định chính từ hệ thống"}
+                <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
+                  {isExpert ? "Dự báo chính thức (4a · M3 tổng hợp)" : "Nhận định chính từ hệ thống"}
                 </span>
                 <div className="flex flex-wrap items-center gap-2">
                   {conclusionBadge ? (
@@ -559,9 +578,15 @@ export function SystemPredictionCard({
                   {resultStatus ? (
                     <Badge tone={resultStatus.tone}>{resultStatus.label}</Badge>
                   ) : null}
-                  <Badge tone="neutral">
-                    Độ tự tin: {Math.round(active.confidence * 100)}%
-                  </Badge>
+                  {(() => {
+                    const confPct = Math.round(active.confidence * 100);
+                    return (
+                      <Badge tone="neutral">
+                        Mức áp đảo kết quả cao nhất: {confPct}%
+                        {confPct < 55 ? " (Chưa rõ nét)" : ""}
+                      </Badge>
+                    );
+                  })()}
                 </div>
               </div>
 
@@ -570,13 +595,19 @@ export function SystemPredictionCard({
               </h3>
 
               {isUncertain ? (
-                <p className="mt-1.5 text-xs text-ink-secondary">
-                  {active.home_team} {pHomePct}% vs {active.away_team} {pAwayPct}% — chưa đạt ngưỡng chắc tay của hệ thống.
+                <p className="mt-1.5 text-xs text-ink-secondary max-w-[68ch]">
+                  {active.home_team} {pHomePct}% vs {active.away_team} {pAwayPct}% — chưa có kết quả vượt trội rõ rệt.
+                </p>
+              ) : null}
+
+              {isExpert ? (
+                <p className="mt-2 text-xs text-ink-muted max-w-[68ch] leading-relaxed">
+                  Hai mô hình khác nguồn dữ liệu tức thời: bản 4a · M3 tổng hợp là kết quả chốt chính thức theo lịch của hệ thống; mô hình suy luận tương tác tại chỗ tính trực tiếp theo tham số giả lập What-If hiện tại nên có thể chênh ±1–3%.
                 </p>
               ) : null}
 
               {!isScheduled ? (
-                <p className="mt-1.5 text-xs text-ink-muted flex items-center gap-1.5">
+                <p className="mt-1.5 text-xs text-ink-muted flex items-center gap-1.5 max-w-[68ch]">
                   <Info size={13} className="shrink-0" />
                   <span>
                     Cặp đấu ngoài lịch thi đấu gần nhất — Dự đoán dựa trên phong độ hiện tại
@@ -590,11 +621,11 @@ export function SystemPredictionCard({
             </div>
           </div>
 
-          {/* Thanh 3 xác suất H / D / A (làm tròn số nguyên %) */}
+          {/* Thanh 3 xác suất Thắng / Hòa / Thua (làm tròn số nguyên %) */}
           <div className="space-y-2.5">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <span className="text-xs font-semibold text-ink-secondary">
-                Phân bổ xác suất 3 cửa (H / D / A)
+                Xác suất 3 kết quả (Chủ thắng / Hòa / Khách thắng)
               </span>
               {active.pred_result.trim().toUpperCase() === "D" ? (
                 <Badge tone="warning" size="sm">
@@ -623,7 +654,7 @@ export function SystemPredictionCard({
 
             <div className="grid grid-cols-3 gap-2.5">
               <div className="rounded-lg border border-positive-border/60 bg-positive-bg/40 px-3 py-2">
-                <div className="text-[11px] text-ink-muted truncate">
+                <div className="text-xs text-ink-muted truncate">
                   {active.home_team} thắng (H)
                 </div>
                 <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-positive-ink">
@@ -632,7 +663,7 @@ export function SystemPredictionCard({
               </div>
 
               <div className="rounded-lg border border-warning-border/60 bg-warning-bg/40 px-3 py-2 text-center">
-                <div className="text-[11px] text-ink-muted flex items-center justify-center gap-1">
+                <div className="text-xs text-ink-muted flex items-center justify-center gap-1">
                   <span>Hòa (D)</span>
                   {active.pred_result.trim().toUpperCase() === "D" ? (
                     <span className="font-semibold text-warning-ink">· Dễ hòa</span>
@@ -644,7 +675,7 @@ export function SystemPredictionCard({
               </div>
 
               <div className="rounded-lg border border-info-border/60 bg-info-bg/40 px-3 py-2 text-right">
-                <div className="text-[11px] text-ink-muted truncate">
+                <div className="text-xs text-ink-muted truncate">
                   {active.away_team} thắng (A)
                 </div>
                 <div className="mt-0.5 font-mono text-lg font-bold tabular-nums text-info-ink">
@@ -657,12 +688,12 @@ export function SystemPredictionCard({
           {/* Tỷ số dự đoán (Phổ thông: 1 tỷ số chính + dải chip phụ; Chuyên sâu: 2 ô đối chiếu) */}
           {isExpert ? (
             <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-              {/* Tỷ số theo kết quả */}
+              {/* Tỷ số đại diện kết quả */}
               <div className="rounded-xl border border-hairline bg-subtle/40 p-4 flex flex-col justify-between">
                 <div>
-                  <div className="flex items-center justify-between gap-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      Tỷ số theo kết quả
+                      Tỷ số đại diện kết quả ({active.pred_home_goals} - {active.pred_away_goals})
                     </span>
                     {resultStatus ? (
                       <Badge tone={resultStatus.tone} size="sm">
@@ -679,12 +710,12 @@ export function SystemPredictionCard({
                     </span>
                   </div>
                 </div>
-                <p className="mt-2.5 text-[11px] text-ink-muted leading-relaxed">
-                  Tỷ số đại diện đồng bộ với kết luận kết quả 1X2 (bàn thắng kỳ vọng:{" "}
+                <p className="mt-2.5 text-xs text-ink-muted leading-relaxed max-w-[68ch]">
+                  Tỷ số này được chọn đại diện cho nhóm kết quả Thắng/Hòa/Thua có xác suất cao nhất; khác với “Tỷ số đơn lẻ hay gặp nhất” bên cạnh (ô tỷ số đơn lẻ có xác suất cao nhất trong ma trận 7×7). Bàn thắng kỳ vọng:{" "}
                   <span className="font-mono text-ink-secondary tabular-nums">
                     {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
                   </span>
-                  ).
+                  .
                 </p>
               </div>
 
@@ -693,10 +724,10 @@ export function SystemPredictionCard({
                 <div>
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      Ô đơn lẻ cao nhất
+                      Tỷ số đơn lẻ hay gặp nhất
                     </span>
                     <Badge tone="neutral" size="sm">
-                      <Target size={11} />
+                      <Target size={12} />
                       Poisson top-1
                     </Badge>
                   </div>
@@ -712,20 +743,20 @@ export function SystemPredictionCard({
 
                 {active.top_scores.length > 0 ? (
                   <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                    <span className="text-[11px] text-ink-muted mr-1">
+                    <span className="text-xs text-ink-muted mr-1">
                       Top tỷ số:
                     </span>
                     {active.top_scores.map((item: TopScoreItem, idx: number) => (
                       <span
                         key={`${item.score}-${idx}`}
                         className={cn(
-                          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-[11px] tabular-nums",
+                          "inline-flex items-center gap-1 rounded-md border px-2 py-0.5 font-mono text-xs tabular-nums",
                           idx === 0
                             ? "border-info-border bg-info-bg text-info-ink font-semibold"
                             : "border-hairline bg-surface text-ink-secondary",
                         )}
                       >
-                        {item.score} · {Math.round(item.probability_pct)}%
+                        {item.score} · {item.probability_pct.toFixed(1)}%
                       </span>
                     ))}
                   </div>
@@ -739,7 +770,7 @@ export function SystemPredictionCard({
                 <div className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                      Tỷ số dự đoán
+                      Tỷ số đại diện kết quả ({active.pred_home_goals} - {active.pred_away_goals})
                     </span>
                     {resultStatus ? (
                       <Badge tone={resultStatus.tone} size="sm">
@@ -755,38 +786,41 @@ export function SystemPredictionCard({
                       ({active.home_team} vs {active.away_team})
                     </span>
                   </div>
+                  <p className="text-xs text-ink-muted leading-relaxed max-w-[68ch]">
+                    Tỷ số này được chọn đại diện cho nhóm kết quả Thắng/Hòa/Thua có xác suất cao nhất; khác với “Tỷ số đơn lẻ hay gặp nhất” bên cạnh (ô tỷ số đơn lẻ có xác suất cao nhất trong ma trận 7×7).
+                  </p>
                 </div>
-                <p className="text-[11.5px] text-ink-muted leading-relaxed sm:max-w-xs sm:text-right">
-                  Đồng bộ với kết luận thắng/hòa/thua (bàn thắng kỳ vọng:{" "}
+                <p className="text-xs text-ink-muted leading-relaxed sm:max-w-xs sm:text-right shrink-0">
+                  Bàn thắng kỳ vọng:{" "}
                   <span className="font-mono text-ink-secondary tabular-nums">
                     {active.exp_home_goals.toFixed(2)} - {active.exp_away_goals.toFixed(2)}
                   </span>
-                  ).
+                  .
                 </p>
               </div>
 
               {/* 1 dải chip phụ nhỏ cho likeliest_score + top_scores */}
-              {active.likeliest_score || active.top_scores.length > 0 ? (
+              {primarySingleScore || effectiveTopScores.length > 0 ? (
                 <div className="flex flex-wrap items-center gap-1.5 rounded-lg border border-hairline bg-subtle/25 px-3 py-2">
-                  <span className="inline-flex items-center gap-1 text-[11px] font-medium text-ink-muted mr-1">
-                    <Target size={11} className="text-info-ink shrink-0" />
+                  <span className="inline-flex items-center gap-1 text-xs font-medium text-ink-muted mr-1">
+                    <Target size={12} className="text-info-ink shrink-0" />
                     <span>Đơn lẻ dễ xảy ra nhất</span>
                     <ScoreHelpPopover />
                   </span>
-                  {active.likeliest_score ? (
-                    <span className="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-bg px-2 py-0.5 font-mono text-[11px] font-semibold tabular-nums text-info-ink">
-                      {active.likeliest_score}
+                  {primarySingleScore ? (
+                    <span className="inline-flex items-center gap-1 rounded-md border border-info-border bg-info-bg px-2 py-0.5 font-mono text-xs font-semibold tabular-nums text-info-ink">
+                      {primarySingleScore}
                       {likeliestMatch
-                        ? ` · ${Math.round(likeliestMatch.probability_pct)}%`
+                        ? ` · ${likeliestMatch.probability_pct.toFixed(1)}%`
                         : ""}
                     </span>
                   ) : null}
                   {otherTopScores.map((item: TopScoreItem, idx: number) => (
                     <span
                       key={`${item.score}-${idx}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 font-mono text-[11px] tabular-nums text-ink-secondary"
+                      className="inline-flex items-center gap-1 rounded-md border border-hairline bg-surface px-2 py-0.5 font-mono text-xs tabular-nums text-ink-secondary"
                     >
-                      {item.score} · {Math.round(item.probability_pct)}%
+                      {item.score} · {item.probability_pct.toFixed(1)}%
                     </span>
                   ))}
                 </div>
@@ -798,26 +832,26 @@ export function SystemPredictionCard({
           {pairData ? (
             <div className="grid grid-cols-2 sm:grid-cols-4 gap-2.5 rounded-lg border border-hairline bg-subtle/30 p-3 text-xs">
               <div>
-                <div className="text-[11px] text-ink-muted">Elo hiện tại</div>
+                <div className="text-xs text-ink-muted">Elo hiện tại</div>
                 <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
                   {pairData.home_elo !== null ? Math.round(pairData.home_elo) : "—"} vs{" "}
                   {pairData.away_elo !== null ? Math.round(pairData.away_elo) : "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-ink-muted">Thứ hạng BXH</div>
+                <div className="text-xs text-ink-muted">Thứ hạng BXH</div>
                 <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
                   #{pairData.home_position ?? "—"} vs #{pairData.away_position ?? "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-ink-muted">Phong độ 5 trận</div>
+                <div className="text-xs text-ink-muted">Phong độ 5 trận</div>
                 <div className="mt-0.5 font-mono font-semibold text-ink">
                   {pairData.home_form ?? "—"} / {pairData.away_form ?? "—"}
                 </div>
               </div>
               <div>
-                <div className="text-[11px] text-ink-muted">Đối đầu gần nhất</div>
+                <div className="text-xs text-ink-muted">Đối đầu gần nhất</div>
                 <div className="mt-0.5 font-mono font-semibold tabular-nums text-ink">
                   {pairData.h2h_matches > 0
                     ? `${pairData.h2h_matches} trận (${pairData.h2h_home_points ?? 0}đ nhà)`
@@ -855,7 +889,7 @@ export function SystemPredictionCard({
             {/* Độ tin cậy lịch sử */}
             <div className="rounded-lg border border-hairline bg-subtle/50 px-4 py-3 text-xs text-ink-secondary flex items-start gap-2.5">
               <ShieldCheck size={15} className="mt-0.5 shrink-0 text-positive-ink" />
-              <div>
+              <div className="max-w-[68ch]">
                 <span className="font-semibold text-ink">Độ tin cậy lịch sử: </span>
                 {active.hist_n > 0 &&
                 active.hist_fav_win_rate !== null &&
@@ -865,7 +899,7 @@ export function SystemPredictionCard({
                     <strong className="font-mono tabular-nums text-ink">
                       {active.hist_n}
                     </strong>{" "}
-                    trận cùng mức tự tin: đội cửa trên thắng{" "}
+                    trận cùng mức tự tin: đội được đánh giá cao hơn thắng{" "}
                     <strong className="font-mono tabular-nums text-positive-ink">
                       {Math.round(active.hist_fav_win_rate * 100)}%
                     </strong>
@@ -882,7 +916,7 @@ export function SystemPredictionCard({
             </div>
 
             {isExpert && data.features_sha256 ? (
-              <div className="flex flex-wrap items-center gap-3 text-[11px] font-mono text-ink-muted">
+              <div className="flex flex-wrap items-center gap-3 text-xs font-mono text-ink-muted">
                 <span>variant={active.model_variant}</span>
                 <span>flag={active.data_quality_flag}</span>
                 <span>sha256={data.features_sha256.slice(0, 12)}</span>

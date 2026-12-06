@@ -50,7 +50,7 @@ function TeamAbsence({ data, color }: { data: Tv6TeamAbsence; color: string }) {
         <div className="overflow-x-auto">
           <table className="w-full text-xs">
             <thead>
-              <tr className="border-b border-hairline text-left text-[11px] text-ink-muted">
+              <tr className="border-b border-hairline text-left text-xs text-ink-muted">
                 <th className="py-1.5 pr-2 font-medium">Cầu thủ</th>
                 <th className="py-1.5 pr-2 font-medium">Lý do</th>
                 <th className="py-1.5 pr-2 font-medium">Phút thi đấu 5 trận gần nhất</th>
@@ -70,10 +70,10 @@ function TeamAbsence({ data, color }: { data: Tv6TeamAbsence; color: string }) {
                   <tr key={`${p.name}-${p.reason}`} className="border-b border-hairline/60 last:border-0">
                     <td className="py-1.5 pr-2">
                       <div className="flex items-center gap-1.5">
-                        <span className="w-8 shrink-0 font-mono text-[10.5px] text-ink-muted">{p.position ?? "—"}</span>
+                        <span className="w-9 shrink-0 font-mono text-xs text-ink-muted">{p.position ?? "—"}</span>
                         <span className="font-medium text-ink">{p.name}</span>
                         {p.ws_rating !== null ? (
-                          <span className="font-mono text-[10.5px] text-ink-muted" title="Điểm trung bình WhoScored trong mùa">
+                          <span className="font-mono text-xs text-ink-muted" title="Điểm trung bình WhoScored trong mùa">
                             {num(p.ws_rating, 2)}
                           </span>
                         ) : null}
@@ -141,7 +141,7 @@ export function AbsencePanel({ data, theme }: { data: Tv6AbsencePanel; theme: Tv
         {data.home ? <TeamAbsence data={data.home} color={c.home} /> : null}
         {data.away ? <TeamAbsence data={data.away} color={c.away} /> : null}
       </div>
-      <p className="text-[11px] text-ink-muted">
+      <p className="text-xs text-ink-muted">
         Cầu thủ có 0% phút gần đây đã vắng từ trước, nên việc họ tiếp tục vắng ít làm thay đổi đội hình. Cột “Cả mùa” là phút đã đá
         chia cho số phút tối đa của đội trong mùa.
       </p>

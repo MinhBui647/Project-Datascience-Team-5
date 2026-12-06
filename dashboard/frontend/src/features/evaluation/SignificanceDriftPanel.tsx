@@ -11,6 +11,7 @@ import {
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { formatMetricLabel, sanitizeAudienceText } from "@/lib/formatters";
 import type { AudienceMode } from "@/stores/useDashboardStore";
 import type {
   SeasonBoundary,
@@ -94,18 +95,18 @@ export function SignificanceDriftPanel({
           if (!pt) return "";
           return [
             `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(pt.date)} · Mùa ${escapeHtml(pt.season)}</div>`,
-            `<div style="font-size:11px;opacity:0.75;margin-bottom:4px">Trận thứ #${escapeHtml(pt.match_index)} (cửa sổ trượt 50 trận)</div>`,
-            `<div style="color:${palette.violet}">Rolling Log Loss: <b>${escapeHtml(pt.rolling_ll.toFixed(4))}</b></div>`,
-            `<div style="color:${palette.emerald}">Rolling Accuracy: <b>${escapeHtml(toPct(pt.rolling_acc).toFixed(1))}%</b></div>`,
+            `<div style="font-size:12px;opacity:0.8;margin-bottom:4px">Trận thứ #${escapeHtml(pt.match_index)} (cửa sổ trượt 50 trận)</div>`,
+            `<div style="color:${palette.violetText}">${isExpert ? "Rolling Log Loss" : "Sai số xác suất trượt"}: <b>${escapeHtml(pt.rolling_ll.toFixed(4))}</b></div>`,
+            `<div style="color:${palette.emeraldText}">${isExpert ? "Rolling Accuracy" : "Độ chính xác trượt"}: <b>${escapeHtml(toPct(pt.rolling_acc).toFixed(1))}%</b></div>`,
           ].join("");
         },
       },
       legend: {
         top: 0,
         itemGap: 14,
-        textStyle: { color: palette.textSecondary, fontSize: 11 },
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
       },
-      grid: { top: 48, left: 50, right: 52, bottom: 34 },
+      grid: { top: 48, left: 54, right: 56, bottom: 36 },
       xAxis: {
         type: "category",
         data: temporalDrift.map((p) => String(p.match_index)),
@@ -113,7 +114,7 @@ export function SignificanceDriftPanel({
           interval: Math.max(0, Math.floor(temporalDrift.length / 6) - 1),
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
-          fontSize: 10,
+          fontSize: 12,
           formatter: (val: string) => pointMap.get(val)?.date.slice(0, 7) ?? val,
         },
         axisLine: { lineStyle: { color: palette.hairline } },
@@ -121,26 +122,26 @@ export function SignificanceDriftPanel({
       yAxis: [
         {
           type: "value",
-          name: "Log Loss",
-          nameTextStyle: { color: palette.violet, fontSize: 10.5 },
+          name: isExpert ? "Log Loss" : "Sai số xác suất",
+          nameTextStyle: { color: palette.violetText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => v.toFixed(2),
           },
           splitLine: { lineStyle: { color: palette.hairline } },
         },
         {
           type: "value",
-          name: "Accuracy (%)",
-          nameTextStyle: { color: palette.emerald, fontSize: 10.5 },
+          name: isExpert ? "Accuracy (%)" : "Đoán đúng (%)",
+          nameTextStyle: { color: palette.emeraldText, fontSize: 12 },
           scale: true,
           axisLabel: {
             color: palette.textMuted,
             fontFamily: CHART_FONT_MONO,
-            fontSize: 10.5,
+            fontSize: 12,
             formatter: (v: number) => `${v.toFixed(0)}%`,
           },
           splitLine: { show: false },
@@ -148,7 +149,7 @@ export function SignificanceDriftPanel({
       ],
       series: [
         {
-          name: "Rolling Log Loss (50 trận)",
+          name: isExpert ? "Rolling Log Loss (50 trận)" : "Sai số xác suất trượt (50 trận)",
           type: "line",
           yAxisIndex: 0,
           showSymbol: false,
@@ -170,7 +171,7 @@ export function SignificanceDriftPanel({
                     position: "insideEndTop",
                     color: palette.textMuted,
                     fontFamily: CHART_FONT_MONO,
-                    fontSize: 9.5,
+                    fontSize: 12,
                   },
                   data: markLines,
                 }
@@ -206,18 +207,27 @@ export function SignificanceDriftPanel({
           </h3>
           <p className="dash-card-subtitle">
             {tab === "drift"
-              ? "Biến thiên Log Loss & Accuracy qua ranh giới từng mùa giải Test"
-              : "So sánh bắt cặp bootstrap (1.000+ lần lấy mẫu lại) giữa M3, M0 và các mùa"}
+              ? isExpert
+                ? "Biến thiên Log Loss & Accuracy qua ranh giới từng mùa giải Test"
+                : "Biến thiên độ chính xác & sai số xác suất qua ranh giới từng mùa kiểm định"
+              : isExpert
+                ? "So sánh bắt cặp bootstrap (1.000+ lần lấy mẫu lại) giữa M3, M0 và các mùa"
+                : "Kiểm định ghép cặp (Độ tin cậy 95%) qua 1.000+ lần lấy mẫu lại giữa M3 và mốc cơ sở"}
           </p>
         </div>
 
         <SegmentedControl
-          ariaLabel="Chế độ Concept Drift hoặc Bootstrap Tests"
+          ariaLabel="Chế độ biến động theo thời gian hoặc kiểm định ghép cặp"
           value={tab}
           onChange={setTab}
           options={[
-            { value: "drift", label: "Concept Drift" },
-            { value: "tests", label: `Bootstrap (${significanceTests.length})` },
+            { value: "drift", label: isExpert ? "Concept Drift" : "Biến động theo mùa" },
+            {
+              value: "tests",
+              label: isExpert
+                ? `Bootstrap (${significanceTests.length})`
+                : `Kiểm định ghép cặp (${significanceTests.length})`,
+            },
           ]}
         />
       </div>
@@ -232,22 +242,22 @@ export function SignificanceDriftPanel({
             />
           ) : (
             <div className="h-[295px] grid place-items-center text-xs text-ink-muted">
-              Chưa có dữ liệu Temporal Concept Drift.
+              {isExpert ? "Chưa có dữ liệu Temporal Concept Drift." : "Chưa có dữ liệu biến động theo mùa."}
             </div>
           )
         ) : significanceTests.length === 0 ? (
           <div className="h-[295px] grid place-items-center text-xs text-ink-muted">
-            Chưa có kết quả kiểm định Bootstrap.
+            {isExpert ? "Chưa có kết quả kiểm định Bootstrap." : "Chưa có kết quả kiểm định ghép cặp."}
           </div>
         ) : (
           <div className="overflow-x-auto">
             <table className="w-full text-xs border-collapse">
               <thead>
-                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-[11px] uppercase tracking-wider">
+                <tr className="border-b border-hairline bg-subtle/60 text-ink-muted text-xs uppercase tracking-wider">
                   <th className="py-2 px-2 text-left">Kiểm định</th>
-                  <th className="py-2 px-1.5 text-right">Base → New</th>
-                  <th className="py-2 px-1.5 text-right">Δ &amp; 95% CI</th>
-                  <th className="py-2 px-1.5 text-right">p-value</th>
+                  <th className="py-2 px-1.5 text-right">{isExpert ? "Base → New" : "Cơ sở → Mới"}</th>
+                  <th className="py-2 px-1.5 text-right">{isExpert ? "Δ & 95% CI" : "Chênh lệch & CI 95%"}</th>
+                  <th className="py-2 px-1.5 text-right">{isExpert ? "p-value" : "Độ tin cậy p"}</th>
                   <th className="py-2 px-2 text-right">Kết luận</th>
                 </tr>
               </thead>
@@ -259,34 +269,34 @@ export function SignificanceDriftPanel({
                   >
                     <td className="py-2.5 px-2">
                       <div className="font-semibold text-ink">
-                        {row.test_name}{" "}
-                        <span className="font-mono text-[10.5px] font-normal text-ink-muted">
-                          ({row.metric})
+                        {sanitizeAudienceText(row.test_name, isExpert)}{" "}
+                        <span className="font-mono text-xs font-normal text-ink-muted">
+                          ({formatMetricLabel(row.metric, isExpert)})
                         </span>
                       </div>
-                      <div className="text-[11px] text-ink-secondary">{row.comparison}</div>
+                      <div className="text-xs text-ink-secondary">{sanitizeAudienceText(row.comparison, isExpert)}</div>
                       {row.conclusion ? (
-                        <div className="text-[10.5px] text-ink-muted leading-snug mt-0.5">
-                          {row.conclusion}
+                        <div className="text-xs text-ink-muted leading-snug mt-0.5">
+                          {sanitizeAudienceText(row.conclusion, isExpert)}
                         </div>
                       ) : null}
                     </td>
-                    <td className="py-2.5 px-1.5 text-right font-mono text-ink-secondary whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-ink-secondary whitespace-nowrap">
                       {formatMetricValue(row.base_score, row.metric)} →{" "}
                       <strong className="text-ink">
                         {formatMetricValue(row.new_score, row.metric)}
                       </strong>
                     </td>
-                    <td className="py-2.5 px-1.5 text-right font-mono whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums whitespace-nowrap">
                       <div className="font-semibold text-ink">
                         {formatMetricDelta(row.delta, row.metric, row.base_score)}
                       </div>
-                      <div className="text-[10.5px] text-ink-muted">
+                      <div className="text-xs text-ink-muted">
                         [{formatMetricDelta(row.ci_low, row.metric, row.base_score)},{" "}
                         {formatMetricDelta(row.ci_high, row.metric, row.base_score)}]
                       </div>
                     </td>
-                    <td className="py-2.5 px-1.5 text-right font-mono text-ink whitespace-nowrap">
+                    <td className="py-2.5 px-1.5 text-right font-mono tabular-nums text-ink whitespace-nowrap">
                       {row.p_value < 0.001 ? "< 0.001" : row.p_value.toFixed(4)}
                     </td>
                     <td className="py-2.5 px-2 text-right whitespace-nowrap">
@@ -309,7 +319,7 @@ export function SignificanceDriftPanel({
             : "Chuỗi thời gian đánh giá liên tục"}
         </span>
         <Badge tone={sigCount > 0 ? "positive" : "neutral"} size="sm">
-          {sigCount}/{significanceTests.length} kiểm định có ý nghĩa (α = 0.05)
+          {sigCount}/{significanceTests.length} kiểm định có ý nghĩa {isExpert ? "(α = 0.05)" : "(độ tin cậy 95%)"}
         </Badge>
       </div>
     </div>

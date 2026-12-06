@@ -1,13 +1,13 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import { useDashboardStore } from "@/stores/useDashboardStore";
 import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import { RuledKpiStrip } from "@/components/ui/RuledKpiStrip";
-import { ClubNetworkGraph } from "./ClubNetworkGraph";
+import { ClubNetworkGraph, type GraphLayout } from "./ClubNetworkGraph";
 import { DataCoveragePanel } from "./DataCoveragePanel";
 import { EraCards } from "./EraCards";
 import { GraphConclusionsPanel } from "./GraphConclusionsPanel";
@@ -21,21 +21,39 @@ import { StoryChapter } from "./StoryChapter";
 import { TopPageRankChart } from "./TopPageRankChart";
 import type { MetaResponse } from "@/types/forecast";
 
+const VALID_LAYOUTS = new Set<GraphLayout>(["force", "circular", "focus"]);
+
 export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
+  const networkClub = useDashboardStore((s) => s.networkClub);
+  const setNetworkClub = useDashboardStore((s) => s.setNetworkClub);
+  const networkView = useDashboardStore((s) => s.networkView);
+  const setNetworkView = useDashboardStore((s) => s.setNetworkView);
+  const prSeason = useDashboardStore((s) => s.prSeason);
+  const setPrSeason = useDashboardStore((s) => s.setPrSeason);
   const isExpert = audienceMode === "expert";
 
-  const [season, setSeason] = useState("all");
-  const [highlightClubId, setHighlightClubId] = useState<string | null>(null);
   const [minMeetings, setMinMeetings] = useState(14);
+  const resolvedView: GraphLayout = VALID_LAYOUTS.has(networkView as GraphLayout)
+    ? (networkView as GraphLayout)
+    : "force";
 
   const query = useQuery({
-    queryKey: ["network-graph", season, minMeetings],
-    queryFn: () => forecastApi.getNetworkGraph(season, minMeetings),
+    queryKey: ["network-graph", prSeason, minMeetings],
+    queryFn: () => forecastApi.getNetworkGraph(prSeason, minMeetings),
     placeholderData: keepPreviousData,
   });
+
+  const resolvedClubId = useMemo(() => {
+    const nodes = query.data?.nodes;
+    if (!networkClub || !nodes) return null;
+    const hit = nodes.find(
+      (n) => n.club_id === networkClub || n.team.toLowerCase() === networkClub.toLowerCase(),
+    );
+    return hit?.club_id ?? null;
+  }, [networkClub, query.data?.nodes]);
 
   if (query.isLoading && !query.data) return <LoadingSkeleton variant="overview" />;
   if (query.isError && !query.data) {
@@ -57,12 +75,11 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
   const worstChampionRank = Math.max(1, ...championMisses.map((r) => r.rank_pagerank));
 
   const pickSeason = (s: string, clubId: string) => {
-    setSeason(s);
-    setHighlightClubId(clubId);
+    setPrSeason(s);
+    setNetworkClub(clubId);
   };
   const selectSeason = (s: string) => {
-    setSeason(s);
-    setHighlightClubId(null);
+    setPrSeason(s);
   };
 
   return (
@@ -141,6 +158,10 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
           totalSeasons={totalSeasons}
           theme={theme}
           audienceMode={audienceMode}
+          selectedClubId={resolvedClubId}
+          onSelectClubId={setNetworkClub}
+          layout={resolvedView}
+          onChangeLayout={setNetworkView}
           onInspectClubHistory={inspectClubHistory}
         />
         <TopPageRankChart nodes={data.nodes} theme={theme} audienceMode={audienceMode} />
@@ -174,7 +195,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
             onSelectSeason={selectSeason}
             rows={data.season_comparison}
             spearmanMean={summary.spearman_mean}
-            highlightClubId={highlightClubId}
+            highlightClubId={resolvedClubId}
             theme={theme}
             audienceMode={audienceMode}
           />
@@ -183,7 +204,7 @@ export function NetworkView({ meta }: { meta?: MetaResponse }) {
             fullSeasons={data.full_seasons}
             championsTop={data.champions_top_pagerank}
             selectedSeason={data.selected_season}
-            highlightClubId={highlightClubId}
+            highlightClubId={resolvedClubId}
             onPick={pickSeason}
             audienceMode={audienceMode}
           />

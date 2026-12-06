@@ -1,12 +1,14 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { Suspense, useCallback, useEffect, useRef, useState } from "react";
+import { useSearchParams } from "next/navigation";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import {
   useDashboardStore,
   type LabSubTab,
   type LabTab,
+  type OverviewSubTab,
 } from "@/stores/useDashboardStore";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { StoryStepper } from "@/components/layout/StoryStepper";
@@ -17,6 +19,11 @@ import { AnalyticsLabView } from "@/features/lab/AnalyticsLabView";
 
 const VALID_TABS = new Set<LabTab>(["predict", "overview", "readiness", "lab"]);
 const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network", "quality"]);
+const VALID_OVERVIEW_SUBS = new Set<OverviewSubTab>([
+  "race_sim",
+  "club_strength",
+  "eda_history",
+]);
 
 function isLabTab(val: string | null): val is LabTab {
   return val !== null && VALID_TABS.has(val as LabTab);
@@ -26,91 +33,189 @@ function isLabSubTab(val: string | null): val is LabSubTab {
   return val !== null && VALID_SUBS.has(val as LabSubTab);
 }
 
-export default function HomePage() {
+function isOverviewSubTab(val: string | null): val is OverviewSubTab {
+  return val !== null && VALID_OVERVIEW_SUBS.has(val as OverviewSubTab);
+}
+
+function HomePageContent() {
   const queryClient = useQueryClient();
+  const searchParams = useSearchParams();
+  const searchKey = searchParams.toString();
+
   const theme = useDashboardStore((s) => s.theme);
   const activeTab = useDashboardStore((s) => s.activeTab);
   const labSubTab = useDashboardStore((s) => s.labSubTab);
+  const overviewSub = useDashboardStore((s) => s.overviewSub);
   const season = useDashboardStore((s) => s.season);
+  const selectedClub = useDashboardStore((s) => s.selectedClub);
+  const networkClub = useDashboardStore((s) => s.networkClub);
+  const networkView = useDashboardStore((s) => s.networkView);
+  const prSeason = useDashboardStore((s) => s.prSeason);
   const homeTeam = useDashboardStore((s) => s.homeTeam);
   const awayTeam = useDashboardStore((s) => s.awayTeam);
   const inspectMatchId = useDashboardStore((s) => s.inspectMatchId);
 
-  const [urlReady, setUrlReady] = useState(false);
+  const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   const lastVersionRef = useRef<string | null>(null);
   const isPopStateRef = useRef(false);
-  const prevNavRef = useRef<{ tab: LabTab; sub: LabSubTab } | null>(null);
+  const isInitialHydrationRef = useRef(true);
+  const lastWrittenQueryRef = useRef<string | null>(null);
+  const urlHadSeasonRef = useRef(false);
+  const prevNavRef = useRef<{
+    tab: LabTab;
+    sub: LabSubTab;
+    overviewSub: OverviewSubTab;
+  } | null>(null);
+
+  const urlReady = hydratedKey !== null;
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  // Hydrate initial state from URL query params on mount & listen for Back/Forward
-  useEffect(() => {
-    const applySearch = (search: string, resetMissing: boolean) => {
-      const params = new URLSearchParams(search);
-      const tabParam = params.get("tab");
-      const subParam = params.get("sub");
-      const seasonParam = params.get("season");
-      const homeParam = params.get("home");
-      const awayParam = params.get("away");
-      const matchParam = params.get("match");
+  const applySearch = useCallback((search: string, resetMissing: boolean, isPopState: boolean) => {
+    const params = new URLSearchParams(search);
+    const tabParam = params.get("tab");
+    const subParam = params.get("sub");
+    const seasonParam = params.get("season");
+    const clubParam = params.get("club");
+    const viewParam = params.get("view");
+    const prSeasonParam = params.get("pr_season");
+    const homeParam = params.get("home");
+    const awayParam = params.get("away");
+    const matchParam = params.get("match");
 
-      const hasAny =
-        tabParam !== null ||
-        subParam !== null ||
-        seasonParam !== null ||
-        homeParam !== null ||
-        awayParam !== null ||
-        matchParam !== null;
+    const hasAny =
+      tabParam !== null ||
+      subParam !== null ||
+      seasonParam !== null ||
+      clubParam !== null ||
+      viewParam !== null ||
+      prSeasonParam !== null ||
+      homeParam !== null ||
+      awayParam !== null ||
+      matchParam !== null;
 
-      if (!hasAny && !resetMissing) return;
+    if (!hasAny && !resetMissing) return;
 
-      useDashboardStore.setState((prev) => ({
-        activeTab: isLabTab(tabParam)
-          ? tabParam
-          : resetMissing
-            ? "predict"
-            : prev.activeTab,
-        labSubTab: isLabSubTab(subParam)
-          ? subParam
+    useDashboardStore.setState((prev) => {
+      const nextTab = isLabTab(tabParam)
+        ? tabParam
+        : resetMissing
+          ? "predict"
+          : prev.activeTab;
+
+      const nextLabSub =
+        nextTab === "lab"
+          ? isLabSubTab(subParam)
+            ? subParam
+            : resetMissing
+              ? "performance"
+              : prev.labSubTab
           : resetMissing
             ? "performance"
-            : prev.labSubTab,
-        ...(seasonParam ? { season: seasonParam } : {}),
+            : prev.labSubTab;
+
+      const nextOverviewSub =
+        nextTab === "overview"
+          ? isOverviewSubTab(subParam)
+            ? subParam
+            : resetMissing
+              ? "race_sim"
+              : prev.overviewSub
+          : resetMissing
+            ? "race_sim"
+            : prev.overviewSub;
+
+      const isNetwork = nextTab === "lab" && nextLabSub === "network";
+
+      return {
+        activeTab: nextTab,
+        labSubTab: nextLabSub,
+        overviewSub: nextOverviewSub,
+        ...(seasonParam
+          ? { season: seasonParam }
+          : isPopState
+            ? { season: "2026/27" }
+            : {}),
+        ...(nextTab === "overview" && clubParam ? { selectedClub: clubParam } : {}),
+        ...(isNetwork
+          ? {
+              networkClub: clubParam || (resetMissing ? null : prev.networkClub),
+              networkView: viewParam || (resetMissing ? "force" : prev.networkView),
+              prSeason: prSeasonParam || (resetMissing ? "all" : prev.prSeason),
+            }
+          : {}),
         ...(homeParam ? { homeTeam: homeParam } : {}),
         ...(awayParam ? { awayTeam: awayParam } : {}),
         inspectMatchId: matchParam || null,
         returnContext: null,
-      }));
-    };
-
-    applySearch(window.location.search, false);
-    const snap = useDashboardStore.getState();
-    prevNavRef.current = { tab: snap.activeTab, sub: snap.labSubTab };
-    // Let URL-driven store updates settle before enabling dependent queries.
-    const readyTimer = window.setTimeout(() => setUrlReady(true), 0);
-
-    const handlePopState = () => {
-      isPopStateRef.current = true;
-      applySearch(window.location.search, true);
-    };
-
-    window.addEventListener("popstate", handlePopState);
-    return () => {
-      window.clearTimeout(readyTimer);
-      window.removeEventListener("popstate", handlePopState);
-    };
+      };
+    });
   }, []);
 
-  // Keep URL query params synchronized with store state
+  // Track browser Back/Forward popstate
   useEffect(() => {
-    if (!urlReady) return;
+    const handlePopState = () => {
+      isPopStateRef.current = true;
+      lastWrittenQueryRef.current = null;
+      applySearch(window.location.search, true, true);
+    };
+    window.addEventListener("popstate", handlePopState);
+    return () => window.removeEventListener("popstate", handlePopState);
+  }, [applySearch]);
+
+  // Hydrate state from URL query params on mount AND whenever Next.js <Link> updates searchParams
+  useEffect(() => {
+    if (!isInitialHydrationRef.current && lastWrittenQueryRef.current === searchKey) {
+      lastWrittenQueryRef.current = null;
+      setHydratedKey(searchKey);
+      return;
+    }
+
+    const isInitial = isInitialHydrationRef.current;
+    if (isInitial) {
+      isInitialHydrationRef.current = false;
+      urlHadSeasonRef.current = Boolean(new URLSearchParams(searchKey).get("season"));
+    }
+
+    lastWrittenQueryRef.current = null;
+    applySearch(searchKey, !isInitial, isPopStateRef.current);
+
+    const snap = useDashboardStore.getState();
+    prevNavRef.current = {
+      tab: snap.activeTab,
+      sub: snap.labSubTab,
+      overviewSub: snap.overviewSub,
+    };
+    setHydratedKey(searchKey);
+  }, [searchKey, applySearch]);
+
+  // Keep URL query params synchronized with store state (only after current searchKey has hydrated)
+  useEffect(() => {
+    if (hydratedKey === null || hydratedKey !== searchKey) return;
+
     const params = new URLSearchParams();
     params.set("tab", activeTab);
-    if (activeTab === "lab") {
+    if (activeTab === "overview") {
+      params.set("sub", overviewSub);
+      if (overviewSub === "club_strength" && selectedClub) {
+        params.set("club", selectedClub);
+      }
+    } else if (activeTab === "lab") {
       params.set("sub", labSubTab);
+      if (labSubTab === "network") {
+        if (networkClub) {
+          params.set("club", networkClub);
+        }
+        if (networkView) {
+          params.set("view", networkView);
+        }
+        if (prSeason) {
+          params.set("pr_season", prSeason);
+        }
+      }
     }
     if (season) {
       params.set("season", season);
@@ -121,20 +226,23 @@ export default function HomePage() {
       params.set("match", inspectMatchId);
     }
 
-    const nextUrl = `${window.location.pathname}?${params.toString()}${window.location.hash}`;
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}?${nextSearch}${window.location.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     const prevNav = prevNavRef.current;
     const navChanged =
       prevNav !== null &&
       (prevNav.tab !== activeTab ||
-        (activeTab === "lab" && prevNav.sub !== labSubTab));
+        (activeTab === "lab" && prevNav.sub !== labSubTab) ||
+        (activeTab === "overview" && prevNav.overviewSub !== overviewSub));
 
-    prevNavRef.current = { tab: activeTab, sub: labSubTab };
+    prevNavRef.current = { tab: activeTab, sub: labSubTab, overviewSub };
 
     if (isPopStateRef.current) {
       isPopStateRef.current = false;
       if (nextUrl !== currentUrl) {
+        lastWrittenQueryRef.current = nextSearch;
         window.history.replaceState(null, "", nextUrl);
       }
       return;
@@ -142,16 +250,23 @@ export default function HomePage() {
 
     if (nextUrl === currentUrl) return;
 
+    lastWrittenQueryRef.current = nextSearch;
     if (navChanged) {
       window.history.pushState(null, "", nextUrl);
     } else {
       window.history.replaceState(null, "", nextUrl);
     }
   }, [
-    urlReady,
+    hydratedKey,
+    searchKey,
     activeTab,
     labSubTab,
+    overviewSub,
     season,
+    selectedClub,
+    networkClub,
+    networkView,
+    prSeason,
     homeTeam,
     awayTeam,
     inspectMatchId,
@@ -196,9 +311,18 @@ export default function HomePage() {
     return () => window.clearTimeout(t);
   }, [liveNotice]);
 
+  const didSyncLatestSeasonRef = useRef(false);
+
   useEffect(() => {
-    if (!urlReady) return;
-    if (metaQuery.data && (!season || !metaQuery.data.seasons.includes(season))) {
+    if (!urlReady || !metaQuery.data) return;
+    if (!urlHadSeasonRef.current && !didSyncLatestSeasonRef.current) {
+      didSyncLatestSeasonRef.current = true;
+      if (season !== metaQuery.data.latest_season) {
+        useDashboardStore.setState({ season: metaQuery.data.latest_season });
+      }
+      return;
+    }
+    if (!season || !metaQuery.data.seasons.includes(season)) {
       // Preserve inspectMatchId when falling back missing/invalid season on deep links
       useDashboardStore.setState({ season: metaQuery.data.latest_season });
     }
@@ -271,5 +395,13 @@ export default function HomePage() {
         </div>
       </main>
     </div>
+  );
+}
+
+export default function HomePage() {
+  return (
+    <Suspense fallback={null}>
+      <HomePageContent />
+    </Suspense>
   );
 }

@@ -49,7 +49,7 @@ export function RuledKpiStrip({
             {item.value}
           </div>
           {item.sublabel ? (
-            <div className="text-[11.5px] text-ink-muted leading-snug">
+            <div className="text-xs text-ink-muted leading-snug">
               {item.sublabel}
             </div>
           ) : null}
