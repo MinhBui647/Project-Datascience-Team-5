@@ -52,9 +52,7 @@ scratch/
 *.log
 *.bak
 
-# Keep EDA deliverable archive while ignoring other zips
 *.zip
-!reports/EDA_matches_features.zip
 
 # Local-only Raw Storage regression tests
 /tests/

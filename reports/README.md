@@ -7,7 +7,7 @@ Bộ EDA hiện tại nằm trong **eda_matches_features/** và đọc hai ngu�
 
 [Mục lục](eda_matches_features/00_muc_luc.md) · [Mở báo cáo HTML](eda_matches_features/report.html) · [Báo cáo Markdown](eda_matches_features/report.md)
 
-[Danh mục đặc trưng](eda_matches_features/feature_candidates.csv) · [Giả thuyết mô hình](eda_matches_features/hypotheses.csv) · [Bộ bàn giao ZIP](EDA_matches_features.zip)
+[Danh mục đặc trưng](eda_matches_features/feature_candidates.csv) · [Giả thuyết mô hình](eda_matches_features/hypotheses.csv)
 
 Chạy lại từ gốc dự án:
 

@@ -228,7 +228,5 @@ Phần này tổng hợp các website, hệ sinh thái UI và repository mã ngu
   - Constantinou, A. C., & Fenton, N. E. (2012). *Solving the problem of inadequate scoring rules for assessing probabilistic football forecast models*. Journal of Quantitative Analysis in Sports, 8(1).
 - **Tài liệu nội bộ trong repo:**
   - Hướng dẫn chạy & API Dashboard: [`../dashboard/README.md`](../dashboard/README.md)
-  - Kế hoạch kiểm toán & chuẩn UX/UI chi tiết: [`../dashboard/UI_UX_AUDIT_AND_REDESIGN_PLAN.md`](../dashboard/UI_UX_AUDIT_AND_REDESIGN_PLAN.md)
-  - Báo cáo kiểm toán sản phẩm: [`PRODUCT_AUDIT_REPORT.md`](PRODUCT_AUDIT_REPORT.md)
   - Hướng dẫn bàn giao dữ liệu TV6 & TV8: [`HANDOVER_TV6_TV8.md`](HANDOVER_TV6_TV8.md)
   - Báo cáo tổng hợp cuối kỳ: [`FINAL_INTEGRATION_AND_REPORT.md`](FINAL_INTEGRATION_AND_REPORT.md)
