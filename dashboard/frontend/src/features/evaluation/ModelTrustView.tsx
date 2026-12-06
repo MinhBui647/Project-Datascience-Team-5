@@ -17,6 +17,7 @@ import { HypothesisForestChart } from "./HypothesisForestChart";
 import { ModelComparisonChart } from "./ModelComparisonChart";
 import { PostProcessingChart } from "./PostProcessingChart";
 import { RollingGoalsPanel } from "./RollingGoalsPanel";
+import { ScoreGoalsEvaluationPanel } from "./ScoreGoalsEvaluationPanel";
 import { SelectivePredictionChart } from "./SelectivePredictionChart";
 import { SignificanceDriftPanel } from "./SignificanceDriftPanel";
 import { SlicedPerformanceChart } from "./SlicedPerformanceChart";
@@ -341,6 +342,15 @@ export function ModelTrustView({ meta }: { meta?: MetaResponse }) {
               ) : null}
             </div>
           </div>
+
+          {/* Vùng 2b: Đánh giá sâu Bàn thắng & Tỷ số */}
+          {data.score_evaluation ? (
+            <ScoreGoalsEvaluationPanel
+              scoreEvaluation={data.score_evaluation}
+              theme={theme}
+              audienceMode={audienceMode}
+            />
+          ) : null}
 
           {/* Vùng 3: Chẩn đoán chuyên sâu */}
           <div id="deep-diagnostics" ref={deepRef} className="scroll-mt-20">

@@ -3,18 +3,23 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
+from scipy.stats import poisson
 
 from ..core.store import DataStore, clean_float, clean_int, get_club_meta
 from ..schemas.models import (
     ClassMetricRow,
     EvaluationSummaryResponse,
+    ExactScoreMethodRow,
     GoalAverageComparison,
+    GoalComponentMetricRow,
     HypothesisRow,
     PredictionRow,
     PredictionsPageResponse,
     ReliabilityBin,
     ReliabilitySeries,
     RollingAccuracyPoint,
+    ScoreDistributionCompareItem,
+    ScoreEvaluationSummary,
     SeasonBreakdownRow,
     TestMetricRow,
 )
@@ -62,6 +67,165 @@ def _prepare_test_df(store: DataStore) -> pd.DataFrame:
     )
     df["upset"] = (~df["correct"]) & (p_pred >= 0.50)
     return df
+
+
+def _build_score_evaluation(df: pd.DataFrame) -> ScoreEvaluationSummary | None:
+    """Compute dynamic scoreline & goal-distribution evaluation metrics from predictions_test."""
+    if df.empty:
+        return None
+
+    work = df.copy()
+    for col in ("true_hg", "true_ag", "exp_home_goals", "exp_away_goals"):
+        work[col] = pd.to_numeric(work[col], errors="coerce")
+
+    valid = work[
+        work["true_hg"].notna()
+        & work["true_ag"].notna()
+        & work["exp_home_goals"].notna()
+        & work["exp_away_goals"].notna()
+    ].copy()
+    n_valid = len(valid)
+    if n_valid == 0:
+        return None
+
+    th = valid["true_hg"].astype(float).to_numpy()
+    ta = valid["true_ag"].astype(float).to_numpy()
+    eh = valid["exp_home_goals"].astype(float).to_numpy()
+    ea = valid["exp_away_goals"].astype(float).to_numpy()
+    tdiff = th - ta
+    ediff = eh - ea
+    ttot = th + ta
+    etot = eh + ea
+
+    ddof = 1 if n_valid > 1 else 0
+    component_specs = (
+        ("home_goals", "Bàn thắng Đội nhà", th, eh),
+        ("away_goals", "Bàn thắng Đội khách", ta, ea),
+        ("goal_diff", "Hiệu số bàn thắng", tdiff, ediff),
+        ("total_goals", "Tổng số bàn thắng", ttot, etot),
+    )
+    goal_components: list[GoalComponentMetricRow] = []
+    var_by_key: dict[str, float] = {}
+    for key, label, y_true, y_pred in component_specs:
+        err = y_true - y_pred
+        std_val = float(np.std(y_true, ddof=ddof))
+        var_val = float(np.var(y_true, ddof=ddof))
+        var_by_key[key] = var_val
+        goal_components.append(
+            GoalComponentMetricRow(
+                key=key,
+                label=label,
+                actual_mean=round(float(np.mean(y_true)), 4),
+                pred_mean=round(float(np.mean(y_pred)), 4),
+                actual_std=round(std_val, 4),
+                actual_var=round(var_val, 4),
+                mae=round(float(np.mean(np.abs(err))), 4),
+                rmse=round(float(np.sqrt(np.mean(err ** 2))), 4),
+            )
+        )
+
+    h_var = var_by_key["home_goals"]
+    a_var = var_by_key["away_goals"]
+    away_vs_home_var_diff_pct = (
+        round(((a_var - h_var) / h_var) * 100.0, 2) if h_var > 0 else 0.0
+    )
+
+    true_score_str = (
+        valid["true_hg"].astype(int).astype(str)
+        + "-"
+        + valid["true_ag"].astype(int).astype(str)
+    )
+    likeliest_str = valid["likeliest_score"].astype(str).str.strip()
+
+    mode_counts = true_score_str.value_counts()
+    mode_score = str(mode_counts.index[0])
+    mode_actual_count = int(mode_counts.iloc[0])
+    mode_pred_count = int((likeliest_str == mode_score).sum())
+
+    likeliest_hits = int((likeliest_str == true_score_str).sum())
+
+    phg = pd.to_numeric(valid["pred_home_goals"], errors="coerce")
+    pag = pd.to_numeric(valid["pred_away_goals"], errors="coerce")
+    valid_pair_mask = phg.notna() & pag.notna()
+    n_pair = int(valid_pair_mask.sum())
+    if n_pair > 0:
+        consistent_pair_str = (
+            phg[valid_pair_mask].astype(int).astype(str)
+            + "-"
+            + pag[valid_pair_mask].astype(int).astype(str)
+        )
+        consistent_hits = int(
+            (consistent_pair_str == true_score_str.loc[valid_pair_mask]).sum()
+        )
+    else:
+        n_pair = n_valid
+        consistent_hits = 0
+
+    exact_score_methods = [
+        ExactScoreMethodRow(
+            key="naive_mode",
+            label=f"Mốc cơ sở (luôn đoán {mode_score})",
+            mechanism=f"Luôn chọn tỷ số phổ biến nhất ({mode_score})",
+            hits=mode_actual_count,
+            n=n_valid,
+            accuracy=round(mode_actual_count / n_valid, 4),
+        ),
+        ExactScoreMethodRow(
+            key="likeliest_score",
+            label="Tỷ số khả dĩ nhất (Poisson mode)",
+            mechanism="Chọn ô có xác suất cao nhất argmax P(i, j) trên ma trận 7×7",
+            hits=likeliest_hits,
+            n=n_valid,
+            accuracy=round(likeliest_hits / n_valid, 4),
+        ),
+        ExactScoreMethodRow(
+            key="consistent_pair",
+            label="Tỷ số khớp kết quả H/D/A",
+            mechanism="Chọn tỷ số cao nhất khớp nhãn kết quả chính (pred_home/away_goals)",
+            hits=consistent_hits,
+            n=n_pair,
+            accuracy=round(consistent_hits / max(n_pair, 1), 4),
+        ),
+    ]
+
+    p_scores = poisson.pmf(th.astype(int), np.clip(eh, 1e-6, None)) * poisson.pmf(
+        ta.astype(int), np.clip(ea, 1e-6, None)
+    )
+    poisson_log_likelihood = round(float(np.mean(np.log(np.clip(p_scores, 1e-15, 1.0)))), 4)
+
+    p_over_2_5 = 1.0 - poisson.cdf(2, np.clip(etot, 1e-6, None))
+    true_over_2_5 = (ttot > 2.5).astype(float)
+    brier_over_2_5 = round(float(np.mean((p_over_2_5 - true_over_2_5) ** 2)), 4)
+    actual_over_2_5_rate = round(float(true_over_2_5.mean()), 4)
+
+    pred_counts = likeliest_str.value_counts()
+    top_true = mode_counts.head(10)
+    top_score_distribution = [
+        ScoreDistributionCompareItem(
+            score=str(score_lbl),
+            actual_count=int(actual_cnt),
+            actual_pct=round((int(actual_cnt) / n_valid) * 100.0, 2),
+            pred_count=int(pred_counts.get(score_lbl, 0)),
+            pred_pct=round((int(pred_counts.get(score_lbl, 0)) / n_valid) * 100.0, 2),
+        )
+        for score_lbl, actual_cnt in top_true.items()
+    ]
+
+    return ScoreEvaluationSummary(
+        n_valid=n_valid,
+        mode_score=mode_score,
+        mode_actual_count=mode_actual_count,
+        mode_actual_pct=round((mode_actual_count / n_valid) * 100.0, 2),
+        mode_pred_count=mode_pred_count,
+        mode_pred_pct=round((mode_pred_count / n_valid) * 100.0, 2),
+        away_vs_home_var_diff_pct=away_vs_home_var_diff_pct,
+        poisson_log_likelihood=poisson_log_likelihood,
+        brier_over_2_5=brier_over_2_5,
+        actual_over_2_5_rate=actual_over_2_5_rate,
+        goal_components=goal_components,
+        exact_score_methods=exact_score_methods,
+        top_score_distribution=top_score_distribution,
+    )
 
 
 def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
@@ -310,6 +474,7 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         season_breakdown=season_breakdown,
         rolling_accuracy=rolling_accuracy,
         goal_averages=goal_averages,
+        score_evaluation=_build_score_evaluation(df),
     )
 
 

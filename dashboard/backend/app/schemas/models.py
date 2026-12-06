@@ -400,6 +400,50 @@ class GoalAverageComparison(BaseModel):
     pred_away_avg: float
 
 
+class GoalComponentMetricRow(BaseModel):
+    key: str
+    label: str
+    actual_mean: float
+    pred_mean: float
+    actual_std: float
+    actual_var: float
+    mae: float
+    rmse: float
+
+
+class ExactScoreMethodRow(BaseModel):
+    key: str
+    label: str
+    mechanism: str
+    hits: int
+    n: int
+    accuracy: float
+
+
+class ScoreDistributionCompareItem(BaseModel):
+    score: str
+    actual_count: int
+    actual_pct: float
+    pred_count: int
+    pred_pct: float
+
+
+class ScoreEvaluationSummary(BaseModel):
+    n_valid: int
+    mode_score: str
+    mode_actual_count: int
+    mode_actual_pct: float
+    mode_pred_count: int
+    mode_pred_pct: float
+    away_vs_home_var_diff_pct: float
+    poisson_log_likelihood: float
+    brier_over_2_5: float
+    actual_over_2_5_rate: float
+    goal_components: list[GoalComponentMetricRow]
+    exact_score_methods: list[ExactScoreMethodRow]
+    top_score_distribution: list[ScoreDistributionCompareItem]
+
+
 class EvaluationSummaryResponse(BaseModel):
     n_test: int
     final_model: str
@@ -420,6 +464,7 @@ class EvaluationSummaryResponse(BaseModel):
     season_breakdown: list[SeasonBreakdownRow]
     rolling_accuracy: list[RollingAccuracyPoint] = []
     goal_averages: GoalAverageComparison | None = None
+    score_evaluation: ScoreEvaluationSummary | None = None
 
 
 class PredictionRow(BaseModel):

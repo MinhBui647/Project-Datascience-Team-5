@@ -399,6 +399,50 @@ export interface GoalAverageComparison {
   pred_away_avg: number;
 }
 
+export interface GoalComponentMetricRow {
+  key: string;
+  label: string;
+  actual_mean: number;
+  pred_mean: number;
+  actual_std: number;
+  actual_var: number;
+  mae: number;
+  rmse: number;
+}
+
+export interface ExactScoreMethodRow {
+  key: string;
+  label: string;
+  mechanism: string;
+  hits: number;
+  n: number;
+  accuracy: number;
+}
+
+export interface ScoreDistributionCompareItem {
+  score: string;
+  actual_count: number;
+  actual_pct: number;
+  pred_count: number;
+  pred_pct: number;
+}
+
+export interface ScoreEvaluationSummary {
+  n_valid: number;
+  mode_score: string;
+  mode_actual_count: number;
+  mode_actual_pct: number;
+  mode_pred_count: number;
+  mode_pred_pct: number;
+  away_vs_home_var_diff_pct: number;
+  poisson_log_likelihood: number;
+  brier_over_2_5: number;
+  actual_over_2_5_rate: number;
+  goal_components: GoalComponentMetricRow[];
+  exact_score_methods: ExactScoreMethodRow[];
+  top_score_distribution: ScoreDistributionCompareItem[];
+}
+
 export interface EvaluationSummaryResponse {
   n_test: number;
   final_model: string;
@@ -419,6 +463,7 @@ export interface EvaluationSummaryResponse {
   season_breakdown: SeasonBreakdownRow[];
   rolling_accuracy?: RollingAccuracyPoint[];
   goal_averages?: GoalAverageComparison | null;
+  score_evaluation?: ScoreEvaluationSummary | null;
 }
 
 export interface PredictionRow {
