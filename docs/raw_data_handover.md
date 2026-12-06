@@ -4,14 +4,17 @@
 
 This is a **read-only, bounded access interface** for Team Member #2 (Cleaning). It does not clean, relabel, aggregate, or rewrite raw data. It does **not** automatically run the existing Cleaning pipeline. The team's already-cleaned data in the Hugging Face `clean` folder remains maintained by the Cleaning owner.
 
-## Verified source data (2026-12-03)
+## Verified source data (2026-12-04)
 
 - Database: `epl_raw_storage_v2` (PostgreSQL local; read-only replica on CockroachDB Cloud, see [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)).
-- Latest completed snapshot: `401`, HF revision `84d5e40f75f554580ed06710b1a500df3efc960a`. The snapshot ID grows with every ingest; get the newest with
+- Latest completed snapshot: `403`, HF revision `1301b139fb7ab61f0d5bfff9bf3caf39370ea591`. The snapshot ID grows with every ingest; get the newest with
   `SELECT max(snapshot_id) FROM raw.snapshot_runs WHERE status = 'completed';`
-- Full manifest: 621 files; Raw scope: 358 unique file observations.
-- Logical record references: 8,502,726 (includes reuse; **not** the number newly inserted by an update). Physical rows in `raw.raw_records`: 8,511,290.
-- Format breakdown (snapshot 401): 86 CSV, 9 CSV.GZ, 261 JSON, 2 TAR.GZ.
+- Full manifest: 1,131 files; Raw scope: 804 unique file observations.
+- Logical record references: 8,512,147 (includes reuse; **not** the number newly inserted by an update). Physical rows in `raw.raw_records`: 8,521,646.
+- Format breakdown (snapshot 403): 89 CSV, 9 CSV.GZ, 704 JSON, 2 TAR.GZ.
+- Sources added on 2026-12-04: `whoscored` (129 match files and 168 missing-player files) and `heatmap` (2 JSON files). Per-source counts: [CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md), section 2.1.
+- Not in Raw Storage: `clean/`, `who_scored_26_27/` (same matches as `matches/whoscored/`) and the `.svg` drawings under `heatmaps/`.
+- Source layout changed on 2026-12-04: WhoScored match JSON was replaced upstream by HTML (supported since 2026-12-05: one `html_document` record per page, `raw_data->>'html'`) and heatmap samples were dropped; read snapshot `403` for them. `missing_player` files now live under `missing_player/` in newer snapshots.
 - JSONB source column: `raw.raw_records.raw_data`.
 
 ## Prerequisites
@@ -25,13 +28,13 @@ To read from the shared cloud replica instead of a local PostgreSQL, follow [CLO
 Inspect up to five raw files, without reading record bodies:
 
 ```powershell
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 401 --limit 5
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 403 --limit 5
 ```
 
 Use the exact `relative_path` returned by that command to sample one or two records:
 
 ```powershell
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 401 --path 'COPY_RELATIVE_PATH_HERE' --limit 2
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 403 --path 'COPY_RELATIVE_PATH_HERE' --limit 2
 ```
 
 Results include `raw_data` (original JSONB), record/file IDs, record locator, optional archive member ID, league/season, temporal and metadata evidence. Timestamps are formatted in ISO 8601. `next_after_path` and `next_after_record_id` are continuation cursors, not record counts. Reuse them in the next command (`--after-path`, `--after-record-id`). A `null` continuation cursor means no more rows on that query.
@@ -46,7 +49,7 @@ with connect_readonly() as conn:
         verify_readonly(cur)
         cursor = 0
         while True:
-            page = records_page(cur, snapshot_id=401,
+            page = records_page(cur, snapshot_id=403,
                 relative_path='REPLACE_WITH_OBSERVED_PATH', limit=20,
                 after_record_id=cursor)
             for record in page['records']:
@@ -64,6 +67,7 @@ The sample `process_original_jsonb` is a placeholder owned by the Cleaning team,
 - File membership is resolved by `raw.file_observations`, then versioned raw JSONB records are read via `raw.raw_records.file_id`. This supports reused immutable file versions.
 - Strict PostgreSQL `transaction_read_only=on`; *only* parameterized SELECT statements; no raw export file is created by this CLI.
 - Keyset pagination: maximum 50 rows per query and maximum 8 MiB JSON response; reduce `--limit` for unusually large JSON documents.
+- **WhoScored match files cannot be read through the CLI:** one record prints above the 8 MiB budget even with `--limit 1`. Use `records_page()` from Python, or SQL that extracts only the needed fields ([CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md), section 3.6).
 - No guarantee that per-file `record_id` values are contiguous or start at 1; use the returned continuation cursor.
 - Large 8.5M reference count is metadata, not a full export. This is a bounded handover adapter and smoke-testable read interface.
 - A shared database or a provisioned read-only DB account is needed; a GitHub clone does not contain the database data. The shared read-only account lives on CockroachDB Cloud ([CLOUD_DEPLOYMENT.md](CLOUD_DEPLOYMENT.md)); it lasts only until the trial cluster is deleted (credit expires 2027-01-01).

@@ -27,6 +27,7 @@ FORMAT_SUFFIXES = (
     (".ndjson", "jsonl"),
     (".json", "json"),
     (".csv", "csv"),
+    (".html", "html"),
     (".parquet", "parquet"),
     (".xlsx", "xlsx"),
     (".zip", "zip"),
@@ -69,9 +70,19 @@ def source_from_path(path: str) -> str:
     parts = path.lower().split("/")
     if len(parts) > 1 and parts[0] == "raw_data":
         return parts[1]
+    if parts[0] == "missing_player" and len(parts) > 1:
+        return "whoscored"
     if parts[0] == "2026_2027_new":
+        # WhoScored fixture list (stageId/matchId match its match files).
+        if len(parts) == 2 and re.fullmatch(r"schedule_\d{4}\.json", parts[1]):
+            return "whoscored"
         if len(parts) > 2 and parts[1] == "matches" and parts[2] in ("fotmob", "understat"):
             return parts[2]
+        if len(parts) > 3 and parts[1] == "matches" and parts[2] in ("whoscored", "missing_player"):
+            return "whoscored"
+        # Touch heatmaps carry no provider name, so they keep their own source.
+        if len(parts) > 2 and parts[1] == "heatmaps":
+            return "heatmap"
         filename = parts[-1]
         if filename.startswith("fpl_"):
             return "fpl"

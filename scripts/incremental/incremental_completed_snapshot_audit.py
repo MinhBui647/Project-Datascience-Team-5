@@ -209,7 +209,7 @@ def audit_completed_snapshot(registered: RegisteredContext, *, root: Path = ROOT
 
                     require(
                         fmt == candidate_format(path)
-                        and fmt in ("json", "csv")
+                        and fmt in ("json", "csv", "html")
                         and source_code == spec.source_code
                         and sha == receipt.content_sha256
                         and nrecords == receipt.records,
@@ -258,6 +258,7 @@ def audit_completed_snapshot(registered: RegisteredContext, *, root: Path = ROOT
                 valid_kinds = (
                     ("csv_row",) if fmt.startswith("csv")
                     else ("tar_json",) if fmt == "tar.gz"
+                    else ("html_document",) if fmt == "html"
                     else ("json_item", "json_object", "json_scalar")
                 )
 

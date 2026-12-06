@@ -24,7 +24,7 @@ Crawler ──► Hugging Face ──► Ingest tự động (máy Team Member #
                      Cleaning / Integration / các thành viên khác
 ```
 
-- **Hugging Face vẫn là nơi bàn giao dữ liệu crawl.** Người phụ trách crawl không cần đổi gì.
+- **Hugging Face vẫn là nơi bàn giao dữ liệu crawl.** Dataset đang ở chế độ **private** (từ 03/12/2026): chỉ máy ingest cần token ([OPERATIONS.md](OPERATIONS.md#8-dataset-private-phạm-vi-raw-và-giới-hạn)). Thành viên đọc cloud **không cần** tài khoản hay token Hugging Face.
 - **Ingest vẫn ghi vào PostgreSQL local.** Cloud chỉ là bản sao để chia sẻ; archive file gốc (nguồn chuẩn để tái lập) vẫn nằm trên máy local.
 - Cloud luôn **chậm hơn local tối đa vài chục phút** (đến lần đồng bộ gần nhất), và chỉ cập nhật khi máy Team Member #3 bật.
 
@@ -44,7 +44,7 @@ Crawler ──► Hugging Face ──► Ingest tự động (máy Team Member #
 
 > Đây là tài khoản chỉ đọc cho dữ liệu bóng đá phục vụ bài tập lớn. Repo nhóm là public nên **mật khẩu này ai cũng đọc được**; cluster sẽ bị xóa sau buổi trình bày. Không dùng lại mật khẩu này ở bất kỳ nơi nào khác.
 
-**Dữ liệu hiện có (03/12/2026):** 8.511.290 bản ghi trong `raw.raw_records`, 38 snapshot đã hoàn tất, snapshot mới nhất là **401**. Dung lượng khoảng 6,1 GB.
+**Dữ liệu hiện có (04/12/2026):** snapshot mới nhất là **403** (HF revision `1301b139`), gồm **804 file** và **8.512.147 bản ghi** thuộc snapshot đó. Cả bảng `raw.raw_records` có 8.521.646 dòng vì còn giữ phiên bản cũ của các file đã đổi; 40 snapshot đã hoàn tất.
 
 Lấy snapshot hoàn tất mới nhất bất cứ lúc nào:
 
@@ -52,12 +52,35 @@ Lấy snapshot hoàn tất mới nhất bất cứ lúc nào:
 SELECT max(snapshot_id) FROM raw.snapshot_runs WHERE status = 'completed';
 ```
 
+### 2.1. Snapshot 403 có những gì
+
+| Nguồn (`source_code`) | File | Bản ghi | Ghi chú |
+|---|---:|---:|---|
+| `transfermarkt` | 9 | 7.497.120 | CSV.GZ |
+| `fbref` | 16 | 576.363 | |
+| `fpl_api` | 38 | 273.678 | |
+| `open_meteo` | 28 | 68.508 | |
+| `sofascore` | 144 | 66.826 | |
+| `understat` | 109 | 18.711 | |
+| `football_data_co_uk` | 27 | 10.001 | |
+| `fpl` | 2 | 381 | |
+| `whoscored` | 297 | 297 | Mới: 129 trận (`matches/whoscored/`) và 168 file cầu thủ vắng mặt (`matches/missing_player/`) |
+| `fotmob` | 130 | 130 | |
+| `football_data` | 1 | 129 | |
+| `heatmap` | 2 | 2 | Mới: tọa độ chạm bóng của một trận mẫu |
+| `weather` | 1 | 1 | |
+| **Tổng** | **804** | **8.512.147** | |
+
+Theo định dạng: 89 CSV, 9 CSV.GZ, 704 JSON, 2 TAR.GZ. **Với JSON, một file thường là một bản ghi** (cả đối tượng nằm trong `raw_data`), nên Cleaning phải tự tách bên trong.
+
+**Không có trong Raw Storage:** thư mục `clean/` (dữ liệu đã làm sạch), `who_scored_26_27/` (trùng trận với `matches/whoscored/`) và các ảnh `.svg` trong `heatmaps/`.
+
 ## 3. Hướng dẫn kết nối từng bước
 
 ### 3.1. Chuẩn bị môi trường Python (như hướng dẫn cũ)
 
 ```powershell
-git clone <repo của nhóm>
+git clone -b Raw_Storage https://github.com/MinhBui647/Project-Datascience-Team-5.git EPL_Raw_Storage
 cd EPL_Raw_Storage
 py -3.11 -m venv venv
 .\venv\Scripts\Activate.ps1
@@ -111,11 +134,11 @@ export PGSSLMODE=verify-full           # macOS / Linux
 ### 3.5. Kiểm tra truy xuất
 
 ```powershell
-# 5 file đầu của snapshot mới nhất (thay 401 bằng snapshot mới nhất ở mục 2)
-python -B -m scripts.access.raw_data_access --list-files --snapshot-id 401 --limit 5
+# 5 file đầu của snapshot mới nhất (thay 403 bằng snapshot mới nhất ở mục 2)
+python -B -m scripts.access.raw_data_access --list-files --snapshot-id 403 --limit 5
 
 # 2 bản ghi của một file lấy từ kết quả trên (gõ đường dẫn trực tiếp)
-python -B -m scripts.access.raw_data_access --records --snapshot-id 401 --path "2026_2027_new/football_data_raw_2627.csv" --limit 2
+python -B -m scripts.access.raw_data_access --records --snapshot-id 403 --path "2026_2027_new/football_data_raw_2627.csv" --limit 2
 ```
 
 Kết quả đúng có `"state": "VERIFIED_READONLY"`. Cách phân trang bằng con trỏ `next_after_path` / `next_after_record_id` giữ nguyên như [raw_data_handover.md](raw_data_handover.md).
@@ -133,11 +156,57 @@ conn = psycopg.connect(
 )
 with conn.cursor() as cur:
     cur.execute("SELECT record_id, raw_data FROM raw.raw_records WHERE file_id = %s "
-                "AND record_id > %s ORDER BY record_id LIMIT 100", (462, 0))
+                "AND record_id > %s ORDER BY record_id LIMIT 100", (472, 0))  # file_id lấy từ --list-files hoặc raw.raw_files
     rows = cur.fetchall()
 ```
 
-### 3.6. Quy tắc sử dụng
+### 3.6. Đọc dữ liệu WhoScored (bản ghi lớn)
+
+> **Thay đổi từ 04/12/2026:** nguồn đã thay JSON của từng trận bằng HTML (Raw nạp HTML từ 05/12/2026, mỗi trang là `raw_data->>'html'`) và chuyển `missing_player` ra `missing_player/` ở gốc. Snapshot sau #403 không còn liệt kê các trận JSON; **dùng `snapshot_id = 403`** như các ví dụ dưới.
+
+Mỗi trận là **một bản ghi JSON khoảng 3–5 MB**. Các khóa chính: `match_id`, `date`, `home_team`, `away_team`, `match_centre_data` (trong đó có `events`), `player_stats`, `situational`, `embedded`. File `missing_player` có `home_missing_players`, `away_missing_players`, `missing_players`.
+
+> **CLI `--records` không đọc được trận WhoScored**: kết quả in ra vượt giới hạn 8 MiB và bị chặn (`AccessBlocked`), kể cả với `--limit 1`. Hãy dùng SQL hoặc Python.
+
+Liệt kê file các trận:
+
+```sql
+SELECT f.file_id, o.relative_path
+FROM raw.file_observations o
+JOIN raw.raw_files f ON f.file_id = o.file_id
+JOIN raw.raw_sources s ON s.source_id = f.source_id
+WHERE o.snapshot_id = 403 AND s.source_code = 'whoscored'
+  AND o.relative_path LIKE '%/matches/whoscored/%'
+ORDER BY o.relative_path;
+```
+
+Tách sự kiện của **một** trận ngay trên server, chỉ tải các trường cần dùng:
+
+```sql
+SELECT e->>'minute' AS minute, e->>'second' AS second,
+       e->'type'->>'displayName' AS type, e->'outcomeType'->>'displayName' AS outcome,
+       e->>'playerId' AS player_id, e->>'x' AS x, e->>'y' AS y
+FROM raw.raw_records r,
+     jsonb_array_elements(r.raw_data->'match_centre_data'->'events') AS e
+WHERE r.file_id = 683          -- file_id lấy từ câu truy vấn trên
+LIMIT 20;
+```
+
+Lấy cả bản ghi bằng Python (dùng cấu hình `.env` ở mục 3.3 và `PGSSLMODE` ở mục 3.4):
+
+```python
+from scripts.access.raw_data_access import connect_readonly, verify_readonly, records_page
+
+with connect_readonly() as conn, conn.cursor() as cur:
+    verify_readonly(cur)
+    page = records_page(cur, snapshot_id=403, limit=1, after_record_id=0,
+        relative_path="2026_2027_new/matches/whoscored/2026-09-05_1983576_Fulham_vs_Crystal_Palace.json")
+    match = page["records"][0]["raw_data"]
+```
+
+Lấy **từng trận một** và lưu kết quả đã xử lý ở máy bạn; đừng tải lại toàn bộ nhiều lần.
+
+### 3.7. Quy tắc sử dụng
 
 - Chỉ đọc. Mọi lệnh ghi đều bị từ chối.
 - **Luôn lọc theo `file_id` hoặc `snapshot_id` và phân trang** (`LIMIT`). Không quét toàn bộ `raw.raw_records` (8,5 triệu dòng) và không chạy `SELECT count(*)` lặp lại: cluster chỉ có 2 vCPU dùng chung cho cả nhóm và cho buổi demo.
@@ -176,6 +245,16 @@ python scripts/cloud/cloud_sql.py --db epl_raw_storage_v2 `
 `schema/raw_schema_v2.sql` chạy nguyên vẹn trên CockroachDB, **không cần sửa file**. Cột ID phải là `BY DEFAULT` vì nạp và đồng bộ ghi ID tường minh; cụm v26.2 từ chối ghi ID vào cột `GENERATED ALWAYS`. Giữ `BY DEFAULT` vĩnh viễn trên cloud (đây là bản sao chỉ đọc nên không ảnh hưởng người dùng).
 
 `cloud_sql.py` hỏi mật khẩu ở dòng nhập ẩn (hoặc đọc biến `PGPASSWORD`); có thể dán từ clipboard bằng `$env:PGPASSWORD = (Get-Clipboard | Out-String).Trim()` rồi `Remove-Item Env:PGPASSWORD` khi xong.
+
+**Cụm tạo trước ngày 05/12/2026** cần nới hai ràng buộc để nhận HTML, chạy bằng `raw_admin` **trước** khi đồng bộ snapshot có HTML (chạy từng câu, không gộp giao dịch):
+
+```powershell
+python scripts/cloud/cloud_sql.py --db epl_raw_storage_v2 `
+  -c "ALTER TABLE raw.raw_files DROP CONSTRAINT ck_file_format" `
+  -c "ALTER TABLE raw.raw_files ADD CONSTRAINT ck_file_format CHECK (file_format IN ('csv','csv.gz','json','tar.gz','html'))" `
+  -c "ALTER TABLE raw.raw_records DROP CONSTRAINT ck_record_kind" `
+  -c "ALTER TABLE raw.raw_records ADD CONSTRAINT ck_record_kind CHECK (record_kind IN ('csv_row','json_item','json_object','json_scalar','tar_json','html_document'))"
+```
 
 ### 4.1. Phân quyền — chú ý quan trọng
 
@@ -236,7 +315,7 @@ CLOUD_DATABASE_URL=postgresql://epl_sync:<MAT_KHAU_EPL_SYNC>@lucid-roc-37268.j77
 | 1 | Hằng ngày từ **19:10**, lặp mỗi **30 phút** trong 6 giờ (đến 01:10) |
 | 2 | Sau mỗi lần **đăng nhập** Windows, chờ 10 phút, lặp mỗi 30 phút trong 4 giờ (bù khi bật máy muộn, ingest chạy bù) |
 
-Ingest chạy 1–3 phút nên dữ liệu mới thường lên cloud trong khoảng 19:10–19:40. Giới hạn mỗi lần chạy 45 phút, không chạy chồng.
+Ngày thường ingest chạy 1–3 phút nên dữ liệu mới lên cloud trong khoảng 19:10–19:40. Đợt lớn lâu hơn nhiều: ngày 04/12/2026 (454 file, 583 MB) ingest mất khoảng 36 phút và đồng bộ khoảng 9 phút; lượt đồng bộ rơi vào lúc đang ingest tự bỏ qua. Giới hạn mỗi lần chạy 45 phút, không chạy chồng.
 
 ```powershell
 # Xem trước (không cài)
@@ -310,6 +389,8 @@ Nội dung JSON **giống hệt**; đã kiểm chứng khớp trên mẫu 10.000
 | Email "used 80% of its provisioned capacity" | Nạp dữ liệu hàng loạt làm CPU tăng; khi chạm 100% lệnh SQL bị làm chậm (không lỗi, không mất dữ liệu) | Không cần tăng capacity; xong nạp tự giảm |
 | `AccessBlocked` khi chạy `--records` | Đường dẫn `--path` có ký tự xuống dòng thừa (khi lấy từ biến shell trên Windows) | Gõ đường dẫn trực tiếp, hoặc xóa `\r` khỏi biến |
 | `root certificate file ... does not exist` | Chưa tải chứng chỉ, hoặc sai vị trí | Làm lại mục 3.2; kiểm tra `%APPDATA%\postgresql\root.crt` |
+| CLI `--records` báo `AccessBlocked` với file WhoScored | Một bản ghi lớn hơn giới hạn đầu ra 8 MiB | Đọc bằng SQL hoặc `records_page()` (mục 3.6) |
+| `too many failed authentication attempts` | Đăng nhập sai nhiều lần liên tiếp, server tạm từ chối | Ngừng thử, đợi một lúc rồi đăng nhập lại bằng đúng mật khẩu |
 | `.env.cloud` bị rỗng, đồng bộ báo `SKIPPED_NO_CLOUD_CONFIG` | Chưa dán dòng `CLOUD_DATABASE_URL` hoặc chưa lưu file | Dán đúng một dòng, lưu file, thử `--dry-run` |
 
 ---

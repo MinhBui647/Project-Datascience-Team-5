@@ -108,7 +108,7 @@ Receipt từng lượt vẫn ở `reports/auto_ingest/runs/<run_id>/receipt.json
 | `failed_stage`, `reason_code`, `error_category`, `detail` | Bước lỗi và nguyên nhân đã lọc thông tin bí mật |
 | `retry_policy`, `retry_events` | Budget, attempt, thời gian chờ và nhóm lỗi của các retry thao tác an toàn |
 | `recoveries` | Bước đã đối soát không ghi lại hoặc retry sau audit thiếu hợp lệ |
-| `candidate_formats` | Số candidate JSON/CSV khi có kế hoạch |
+| `candidate_formats` | Số candidate JSON/CSV/HTML khi có kế hoạch |
 | `receipt_path`, `next_action` | Đường dẫn bằng chứng và hành động tiếp theo |
 
 | Recovery status | Cách xử lý |
@@ -141,6 +141,6 @@ Các module chính: [policy retry](../scripts/orchestration/auto_recovery.py), [
 
 ## Giới hạn còn giữ
 
-JSON tối đa 16 MiB/file; CSV không nén tối đa 64 MiB/file; tối đa 250.000 record/candidate và tổng candidate tối đa 64 MiB/plan. Candidate CSV.GZ/TAR.GZ mới/thay đổi và path bị xóa vẫn bị chặn theo hợp đồng incremental hiện tại. CSV.GZ/TAR.GZ không đổi được reuse. Recovery không mở rộng format/budget và không bỏ qua validation.
+JSON tối đa 16 MiB/file; CSV không nén tối đa 64 MiB/file; tối đa 250.000 record/candidate và tổng candidate tối đa 768 MiB/plan. Candidate CSV.GZ/TAR.GZ mới/thay đổi và path bị xóa vẫn bị chặn theo hợp đồng incremental hiện tại. CSV.GZ/TAR.GZ không đổi được reuse. Recovery không mở rộng format/budget và không bỏ qua validation.
 
 Thiết kế phân biệt SQLSTATE theo [PostgreSQL Error Codes](https://www.postgresql.org/docs/15/errcodes-appendix.html); HTTP status/response từ [Hugging Face error utilities](https://huggingface.co/docs/huggingface_hub/package_reference/utilities). Các quy tắc cho phép replay trong dự án còn yêu cầu audit độc lập và ledger như mô tả ở trên.

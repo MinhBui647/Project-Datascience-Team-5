@@ -39,7 +39,7 @@ DEFAULT_REPO = "Toibinguz/epl-premier-league-dataset"
 DEFAULT_CACHE = "reports/m4_6_content_cache"
 SHA40 = re.compile(r"[a-f0-9]{40}\Z")
 SHA256 = re.compile(r"[a-f0-9]{64}\Z")
-RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+RAW_PREFIXES = ("raw_data/", "2026_2027_new/", "missing_player/")
 
 
 @dataclass(frozen=True)
@@ -95,7 +95,7 @@ def candidate_path_ok(path: object, *, allow_csv: bool = False) -> bool:
         return False
     return (isinstance(path, str) and 0 < len(path) <= 1024
             and path.startswith(RAW_PREFIXES)
-            and (path.endswith(".json") or (allow_csv and path.endswith(".csv")))
+            and (path.endswith((".json", ".html")) or (allow_csv and path.endswith(".csv")))
             and "\\" not in path and not path.startswith("/")
             and all(part not in ("", ".", "..") for part in path.split("/"))
             and all(ord(char) >= 32 for char in path))
@@ -157,7 +157,7 @@ def verify_plan_contract(plan: Any, actions: tuple, target: dict, *,
     if any(not candidate_path_ok(a.path, allow_csv=allow_csv)
            or a.category not in ("NEW", "CHANGED")
            or a.kind != "UPSERT_VERSION_AFTER_REHASH"
-           or a.file_format not in ({"json", "csv"} if allow_csv else {"json"})
+           or a.file_format not in ({"json", "html", "csv"} if allow_csv else {"json", "html"})
            or not a.path.endswith("." + a.file_format)
            or a.path not in target or a.expected_bytes != target[a.path].size
            or type(a.expected_bytes) is not int or a.expected_bytes <= 0

@@ -25,7 +25,7 @@ else:
     )
     from hf_manifest_v2 import source_from_path, detect_format
 
-SUPPORTED_FORMATS = frozenset({"csv", "csv.gz", "json", "tar.gz"})
+SUPPORTED_FORMATS = frozenset({"csv", "csv.gz", "html", "json", "tar.gz"})
 UNCLASSIFIED_SOURCES = frozenset({"unknown", "unclassified_2026_2027"})
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 GIT_SHA1 = re.compile(r"[0-9a-f]{40}\Z")

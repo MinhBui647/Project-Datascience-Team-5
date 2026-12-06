@@ -163,7 +163,9 @@ def build_verified_bundle(req: ReuseRequest, cache_dir: str, *,
     from scripts.tools.raw_sync_preflight import read_existing_source_codes
     from scripts.tools.incremental_cache_gate import cache_directory, candidate_actions
     from scripts.tools.incremental_archive_promotion import audit_candidates
-    from scripts.tools.incremental_writer_core import prepare_json_version, prepare_csv_version
+    from scripts.tools.incremental_writer_core import (
+        prepare_csv_version, prepare_html_version, prepare_json_version,
+    )
 
     baseline_revision, baseline = load_baseline(r.baseline_snapshot, r.repo_id)
     target_revision, target, excluded = load_target(r.repo_id, r.target_revision)
@@ -214,6 +216,8 @@ def build_verified_bundle(req: ReuseRequest, cache_dir: str, *,
                     prepare = prepare_csv_version
                 elif action.file_format == "json":
                     prepare = prepare_json_version
+                elif action.file_format == "html":
+                    prepare = prepare_html_version
                 else:
                     raise RuntimeError("Unsupported candidate file format: " + action.path)
                 prepared[action.path] = prepare(

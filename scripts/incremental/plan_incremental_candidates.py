@@ -28,7 +28,7 @@ from scripts.tools.populate_incremental_reuse import (
     ReuseRequest, inspect_db, verify_plan, read_only_args,
 )
 from scripts.tools.incremental_writer_core import (
-    PreparedJsonVersion, prepare_json_version, prepare_csv_version,
+    PreparedJsonVersion, prepare_json_version, prepare_csv_version, prepare_html_version,
     prepared_file_format, verify_existing_version, check_observation,
 )
 
@@ -320,6 +320,8 @@ def main() -> int:
                     raise RuntimeError("Missing archived candidate: " + action.path)
                 if args.allow_csv_candidate_plan_only and action.file_format == "csv":
                     parser = prepare_csv_version
+                elif action.file_format == "html":
+                    parser = prepare_html_version
                 else:
                     parser = prepare_json_version
                 v = parser(

@@ -150,6 +150,20 @@ def validate_local_json(
     return ContentResult(size, sha, blob, method, count, first, last)
 
 
+def validate_local_html(
+    path: Path, identity: FileIdentity, *, max_file_bytes: int = 16 * 1024 * 1024,
+) -> ContentResult:
+    """Verify content identity, then require exactly one storable document record."""
+    size, sha, blob, method = verify_bytes(path, identity, max_file_bytes=max_file_bytes)
+    events = list(iter_parse_events(path, "html"))
+    if (len(events) != 1 or not isinstance(events[0], ParsedRecord)
+            or events[0].record_kind != "html_document"):
+        raise ValueError("HTML must yield exactly one document record")
+    check_jsonb_value(events[0].raw_data)
+    locator = events[0].record_locator
+    return ContentResult(size, sha, blob, method, 1, locator, locator)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__)
     ap.add_argument("--baseline-snapshot", type=int, required=True)

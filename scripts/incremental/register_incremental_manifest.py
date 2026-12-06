@@ -24,7 +24,7 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from scripts.tools.check_raw_updates import FileIdentity, normalize_id
+from scripts.tools.check_raw_updates import FileIdentity, in_raw_scope, normalize_id
 from scripts.tools.populate_incremental_reuse import (
     ReuseRequest, inspect_db, verify_plan, read_only_args,
 )
@@ -33,7 +33,7 @@ from scripts.tools.incremental_execution_context import candidate_format
 
 REPO = 'Toibinguz/epl-premier-league-dataset'
 DB = 'epl_raw_storage_v2'
-RAW_PREFIXES = ('raw_data/', '2026_2027_new/')
+RAW_PREFIXES = ('raw_data/', '2026_2027_new/', 'missing_player/')
 # Known non-Raw folders; keep in sync with prepare_incremental_manifest.
 EXCLUDED_PREFIXES = ('clean/', 'who_scored_26_27/')
 SHA40 = re.compile(r'[0-9a-f]{40}\Z')
@@ -162,12 +162,12 @@ def check_manifest(data: dict, req: ManifestRequest) -> dict[str, dict]:
             lfs and not SHA256.fullmatch(lfs)
         ):
             raise RuntimeError('Manifest file identity missing/invalid: ' + path)
-        if path.startswith(RAW_PREFIXES):
-            if item.get('format') not in ('json', 'csv', 'csv.gz', 'tar.gz'):
+        if in_raw_scope(path):
+            if item.get('format') not in ('json', 'csv', 'csv.gz', 'html', 'tar.gz'):
                 raise RuntimeError('Unsupported Raw manifest format: ' + path)
             raw[path] = item
         else:
-            if not (path.startswith(EXCLUDED_PREFIXES) or path in ('.gitattributes', 'README.md')):
+            if not (path.startswith(EXCLUDED_PREFIXES + RAW_PREFIXES) or path in ('.gitattributes', 'README.md')):
                 raise RuntimeError('Unexpected non-Raw manifest path: ' + path)
             excluded.add(path)
     if len(raw) != r.raw_files or len(excluded) != r.manifest_files - r.raw_files:
@@ -264,7 +264,7 @@ def validate_observations(rows, raw: dict[str, dict], plan, links, req: Manifest
         else:
             if (a.kind != 'UPSERT_VERSION_AFTER_REHASH' or
                     a.category not in ('NEW', 'CHANGED') or
-                    a.file_format not in ('json', 'csv') or
+                    a.file_format not in ('json', 'csv', 'html') or
                     a.file_format != candidate_format(path) or
                     fmt != a.file_format or
                     a.source_code != source_code or

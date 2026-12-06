@@ -156,6 +156,7 @@ def audit_physical_records(cur, versions, candidate_ids, req: ManifestRequest) -
         fmt = versions[fid]['format']
         valid = ('csv_row',) if fmt.startswith('csv') else (
             ('tar_json',) if fmt == 'tar.gz' else
+            ('html_document',) if fmt == 'html' else
             ('json_item', 'json_object', 'json_scalar'))
         if kind not in valid or bool(has_member) != (fmt == 'tar.gz'):
             raise RuntimeError('Raw record kind/member mismatch: ' + versions[fid]['path'])

@@ -20,6 +20,7 @@ from dataclasses import dataclass
 import re
 from typing import Any, Callable
 
+from scripts.tools.check_raw_updates import acknowledged_removals
 from scripts.tools.incremental_execution_context import (
     PlannedContext, build_planned, checkpoint_digest, cli_arguments,
 )
@@ -130,7 +131,7 @@ def plan_read_only(*, repo_id: str, target_revision: str,
                                target_revision, None, None)
 
     # No removed paths supported by JSON-only incremental V1; block before DB plan.
-    if set(baseline) - set(target):
+    if set(baseline) - set(target) - acknowledged_removals(baseline, target):
         return ReadOnlyOutcome("BLOCKED_REMOVED_PATHS", baseline_snapshot, base_revision,
                                target_revision, None, None)
 

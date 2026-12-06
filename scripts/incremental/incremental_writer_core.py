@@ -47,15 +47,22 @@ class PreparedCsvVersion(PreparedJsonVersion):
     """
 
 
+@dataclass(frozen=True)
+class PreparedHtmlVersion(PreparedJsonVersion):
+    """Same transactional contract; the single record holds the whole page."""
+
+
 def prepared_file_format(version: PreparedJsonVersion) -> str:
     if not isinstance(version, PreparedJsonVersion):
         raise ValueError("Missing PreparedJsonVersion/PreparedCsvVersion")
-    return "csv" if isinstance(version, PreparedCsvVersion) else "json"
+    if isinstance(version, PreparedCsvVersion):
+        return "csv"
+    return "html" if isinstance(version, PreparedHtmlVersion) else "json"
 
 
 def safe_relative_path(path: str) -> bool:
     return (isinstance(path, str) and len(path) <= 1024
-            and path.startswith(("raw_data/", "2026_2027_new/"))
+            and path.startswith(("raw_data/", "2026_2027_new/", "missing_player/"))
             and not path.startswith("/") and "\\" not in path
             and all(segment not in ("", ".", "..") for segment in path.split("/")))
 
@@ -99,7 +106,8 @@ def validate_prepared(version: PreparedJsonVersion) -> None:
         loc, kind, data = row
         if not isinstance(loc, str) or not loc or loc in locators:
             raise ValueError("Duplicate/invalid record locator")
-        expected_kinds = frozenset({"csv_row"}) if fmt == "csv" else VALID_KINDS
+        expected_kinds = {"csv": frozenset({"csv_row"}),
+                          "html": frozenset({"html_document"})}.get(fmt, VALID_KINDS)
         if kind not in expected_kinds or not isinstance(data, dict):
             raise ValueError("Unsupported parser record")
         locators.add(loc)
@@ -114,7 +122,28 @@ def prepare_json_version(repo_id: str, relative_path: str, revision: str,
     follows validate_raw_contents.validate_local_json. The immutable archive
     should already have been published by archive_manager.archive_immutable.
     """
-    from scripts.tools.validate_raw_contents import validate_local_json, verify_bytes
+    from scripts.tools.validate_raw_contents import validate_local_json
+
+    return _prepare_document(PreparedJsonVersion, "json", validate_local_json,
+                             repo_id, relative_path, revision, source_code,
+                             local_archive, remote_identity, root=root)
+
+
+def prepare_html_version(repo_id: str, relative_path: str, revision: str,
+                         source_code: str, local_archive: Path, remote_identity,
+                         *, root: Path) -> PreparedHtmlVersion:
+    """Verify archive bytes and keep the page as one record; no PostgreSQL changes."""
+    from scripts.tools.validate_raw_contents import validate_local_html
+
+    return _prepare_document(PreparedHtmlVersion, "html", validate_local_html,
+                             repo_id, relative_path, revision, source_code,
+                             local_archive, remote_identity, root=root)
+
+
+def _prepare_document(version_type, fmt: str, validator, repo_id, relative_path,
+                      revision, source_code, local_archive: Path, remote_identity,
+                      *, root: Path):
+    from scripts.tools.validate_raw_contents import verify_bytes
     from scripts.raw_parser import ParsedRecord, iter_parse_events
 
     archive_root = (root.resolve() / "raw-archive-v2" / "objects").resolve()
@@ -123,7 +152,7 @@ def prepare_json_version(repo_id: str, relative_path: str, revision: str,
         raise ValueError("Archive path outside immutable object store")
     if local_archive.is_symlink() or not src.is_file():
         raise ValueError("Not a regular immutable archive object")
-    result = validate_local_json(src, remote_identity, max_file_bytes=MAX_JSON_BYTES)
+    result = validator(src, remote_identity, max_file_bytes=MAX_JSON_BYTES)
     canonical_rel = f"raw-archive-v2/objects/{result.sha256[:2]}/{result.sha256}"
     if src != (root.resolve() / canonical_rel).resolve():
         raise ValueError("Archive object location differs from content-addressed path")
@@ -131,18 +160,18 @@ def prepare_json_version(repo_id: str, relative_path: str, revision: str,
         raise ValueError("Invalid source")
 
     parsed = []
-    for event in iter_parse_events(src, "json"):
+    for event in iter_parse_events(src, fmt):
         if not isinstance(event, ParsedRecord) or event.member_index is not None:
-            raise ValueError("Unexpected archive member in JSON")
+            raise ValueError("Unexpected archive member in " + fmt.upper())
         parsed.append((event.record_locator, event.record_kind, event.raw_data))
     if len(parsed) != result.record_count:
         raise ValueError("Parsed record count drifted after validation")
     # Rehash after parsing to reduce validation/use race conditions.
     end_size, end_sha, _, _ = verify_bytes(src, remote_identity, max_file_bytes=MAX_JSON_BYTES)
     if (end_size, end_sha) != (result.byte_count, result.sha256):
-        raise ValueError("Archive changed during JSON parsing")
+        raise ValueError(f"Archive changed during {fmt.upper()} parsing")
 
-    prepared = PreparedJsonVersion(
+    prepared = version_type(
         repo_id=repo_id, relative_path=relative_path, pinned_revision=revision,
         source_code=source_code, size_bytes=result.byte_count,
         content_sha256=result.sha256, git_blob_id=remote_identity.git_blob_id,
@@ -258,8 +287,8 @@ def write_prepared_version(cur, snapshot_id: int, version: PreparedJsonVersion, 
     from scripts.tools.check_raw_updates import FileIdentity
     identity = FileIdentity(size=version.size_bytes, git_blob_id=version.git_blob_id,
                             lfs_sha256=version.lfs_sha256)
-    prepare = (prepare_csv_version if isinstance(version, PreparedCsvVersion)
-               else prepare_json_version)
+    prepare = {"csv": prepare_csv_version, "html": prepare_html_version,
+               "json": prepare_json_version}[prepared_file_format(version)]
     rechecked = prepare(
         version.repo_id, version.relative_path, version.pinned_revision,
         version.source_code, root / version.archive_relative_path, identity, root=root,

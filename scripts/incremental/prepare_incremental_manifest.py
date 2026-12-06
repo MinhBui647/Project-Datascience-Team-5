@@ -41,16 +41,17 @@ ROOT = Path(__file__).resolve().parents[2]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
+from scripts.tools.check_raw_updates import in_raw_scope
 from scripts.tools.download_incremental_candidates import load_context
 from scripts.tools.hf_manifest_v2 import detect_format, season_from_path, source_from_path
 
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+RAW_PREFIXES = ("raw_data/", "2026_2027_new/", "missing_player/")
 # Known non-Raw folders: listed in the manifest but never ingested.
 # who_scored_26_27/ (HTML + matchCentreData JSON) is deliberately out of Raw scope.
 EXCLUDED_PREFIXES = ("clean/", "who_scored_26_27/")
-ALLOWED_RAW_FORMATS = frozenset({"json", "csv", "csv.gz", "tar.gz"})
+ALLOWED_RAW_FORMATS = frozenset({"json", "csv", "csv.gz", "html", "tar.gz"})
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
 
 
@@ -135,10 +136,10 @@ def normalized_row(info: Any, revision: str) -> dict:
     if not git_sha and not lfs_sha:
         raise RuntimeError("HF manifest file lacks verifiable remote identity: " + path)
     fmt = detect_format(path)
-    if path.startswith(RAW_PREFIXES):
+    if in_raw_scope(path):
         if fmt not in ALLOWED_RAW_FORMATS:
             raise RuntimeError("Unsupported Raw file format: " + path)
-    elif not (path.startswith(EXCLUDED_PREFIXES) or path in ("README.md", ".gitattributes")):
+    elif not (path.startswith(EXCLUDED_PREFIXES + RAW_PREFIXES) or path in ("README.md", ".gitattributes")):
         raise RuntimeError("Unexpected file outside Raw scope: " + path)
     return {
         "relative_path": path,
@@ -168,7 +169,7 @@ def build_manifest(context: Any, entries: Iterable, *, expected_full_files: int,
         raise RuntimeError("Duplicate HF manifest path")
     if len(rows) != expected_full_files:
         raise RuntimeError("FULL manifest file count differs from pinned expectation")
-    raw = {r["relative_path"]: r for r in rows if r["relative_path"].startswith(RAW_PREFIXES)}
+    raw = {r["relative_path"]: r for r in rows if in_raw_scope(r["relative_path"])}
     if (len(raw) != expected_raw_files or len(raw) != len(context.target)
             or len(rows) - len(raw) != context.excluded
             or set(raw) != set(context.target)

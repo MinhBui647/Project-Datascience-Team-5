@@ -25,11 +25,16 @@ import tempfile
 from typing import Any
 
 ROOT = Path(__file__).resolve().parents[2]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from scripts.incremental.check_raw_updates import in_raw_scope
+
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
 SOURCE = re.compile(r"[a-z][a-z0-9_]{0,79}\Z")
-RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
-SUPPORTED_CANDIDATE_FORMATS = frozenset(("json", "csv"))
+RAW_PREFIXES = ("raw_data/", "2026_2027_new/", "missing_player/")
+SUPPORTED_CANDIDATE_FORMATS = frozenset(("json", "csv", "html"))
 VERSION = 1
 MAX_CHECKPOINT_BYTES = 8 * 1024 * 1024
 STAGES = ("planned", "prepared", "registered")
@@ -53,6 +58,8 @@ def candidate_format(path: str) -> str | None:
         return "json"
     if path.endswith(".csv"):
         return "csv"
+    if path.endswith(".html"):
+        return "html"
     return None
 
 
@@ -302,7 +309,7 @@ def build_prepared(planned: PlannedContext, verified_receipts: tuple[CandidateRe
                 or type(row.get("size_bytes")) is not int or row["size_bytes"] < 0):
             raise ValueError("Duplicate/unsafe/inconsistent full manifest row")
         paths.add(path)
-        if path.startswith(RAW_PREFIXES):
+        if in_raw_scope(path):
             raw_count += 1
     if raw_count != planned.expected_raw_files:
         raise ValueError("Manifest Raw file scope mismatch")

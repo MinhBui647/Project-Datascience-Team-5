@@ -22,7 +22,9 @@ from scripts.tools.check_raw_updates import REPO_ID, FileIdentity, load_baseline
 from scripts.tools.incremental_sync import SyncPlan, assemble_plan
 from scripts.tools.raw_sync_write_plan import read_db_state
 from scripts.tools.raw_sync_preflight import read_existing_source_codes
-from scripts.tools.validate_raw_contents import ContentResult, validate_local_json
+from scripts.tools.validate_raw_contents import (
+    ContentResult, validate_local_html, validate_local_json,
+)
 
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -54,7 +56,7 @@ def candidate_actions(plan: SyncPlan, target: Mapping[str, FileIdentity], *, all
         raise ValueError("Candidate action count mismatch")
     if not picked:
         raise ValueError("No candidate file bodies to validate")
-    permitted = {"json", "csv"} if allow_csv else {"json"}
+    permitted = {"json", "html", "csv"} if allow_csv else {"json", "html"}
     if any(a.kind != "UPSERT_VERSION_AFTER_REHASH" or a.file_format not in permitted
            or not a.path.endswith("." + a.file_format) for a in picked):
         raise ValueError("Unsupported candidate format/action" if allow_csv
@@ -73,8 +75,11 @@ def check_cached_candidate(action, identity: FileIdentity, local_path: Path, *,
         raise ValueError("Candidate size mismatch")
     if (action.git_blob_id != identity.git_blob_id or action.lfs_sha256 != identity.lfs_sha256):
         raise ValueError("Candidate content identity mismatch")
-    if not allow_csv or (getattr(action, "file_format", "json") == "json"
-                         and action.path.endswith(".json")):
+    if getattr(action, "file_format", None) == "html" and action.path.endswith(".html"):
+        result = validate_local_html(local_path, identity)
+        nbytes, digest, nrecords = result.byte_count, result.sha256, result.record_count
+    elif not allow_csv or (getattr(action, "file_format", "json") == "json"
+                           and action.path.endswith(".json")):
         result: ContentResult = validate_local_json(local_path, identity)
         nbytes, digest, nrecords = result.byte_count, result.sha256, result.record_count
     elif allow_csv and getattr(action, "file_format", None) == "csv" and action.path.endswith(".csv"):

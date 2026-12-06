@@ -14,6 +14,7 @@ from pathlib import Path, PurePosixPath
 from typing import Any, Iterator, Union
 
 MAX_JSON_BYTES = 128 * 1024 * 1024
+MAX_HTML_BYTES = 16 * 1024 * 1024
 MAX_MEMBER_BYTES = 48 * 1024 * 1024
 MAX_ARCHIVE_UNCOMPRESSED_BYTES = 1024 * 1024 * 1024
 MAX_ARCHIVE_MEMBERS = 100_000
@@ -207,6 +208,23 @@ def _iter_tar(path: Path) -> Iterator[ParseEvent]:
         raise ParseError(f"Cannot parse TAR.GZ {path}: {exc}") from exc
 
 
+def _iter_html(path: Path) -> Iterator[ParsedRecord]:
+    """One record per page: the full document text, with no extraction."""
+    with path.open("rb") as handle:
+        content = handle.read(MAX_HTML_BYTES + 1)
+    if len(content) > MAX_HTML_BYTES:
+        raise ParseError(f"HTML exceeds {MAX_HTML_BYTES} bytes: {path}")
+    try:
+        text = content.decode("utf-8-sig")
+    except UnicodeDecodeError as exc:
+        raise ParseError(f"HTML is not UTF-8 in {path}: {exc}") from exc
+    if not text.strip():
+        raise ParseError(f"HTML file is empty: {path}")
+    if "\x00" in text:
+        raise ParseError(f"HTML contains a NUL character: {path}")
+    yield ParsedRecord("html_document", "root", {"html": text})
+
+
 def detect_csv_encoding(path: str | Path, file_format: str) -> str:
     
     path = Path(path)
@@ -236,6 +254,7 @@ def iter_parse_events(path: str | Path, file_format: str) -> Iterator[ParseEvent
 
     csv / csv.gz: one JSON object per CSV row, strings left unmodified.
     json: top-level array => per item; top-level object => 1 object.
+    html: one record holding the whole document as {"html": text}.
     tar.gz: ArchiveMember event then records for each JSON member, never extract to disk.
     Caller must exhaust iterator and treat ANY exception as parse failure; if writing
     to DB, all payload insertions for a file must be in one transaction.
@@ -262,6 +281,8 @@ def iter_parse_events(path: str | Path, file_format: str) -> Iterator[ParseEvent
         with path.open("rb") as handle:
             content = handle.read(MAX_JSON_BYTES + 1)
         yield from _iter_json_value(_parse_json(content, str(path)))
+    elif file_format == "html":
+        yield from _iter_html(path)
     elif file_format == "tar.gz":
         yield from _iter_tar(path)
     else:

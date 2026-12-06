@@ -20,6 +20,7 @@ from pathlib import Path
 import re
 from typing import Any, Callable
 
+from scripts.incremental.check_raw_updates import in_raw_scope
 from scripts.incremental.incremental_execution_context import (
     ROOT, SHA40, PlannedContext, PreparedContext, RegisteredContext,
     read_checkpoint, _guard_path,
@@ -28,7 +29,7 @@ from scripts.incremental.incremental_execution_context import candidate_format
 
 DEFAULT_REPO = "Toibinguz/epl-premier-league-dataset"
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
-RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+RAW_PREFIXES = ("raw_data/", "2026_2027_new/", "missing_player/")
 # Known non-Raw folders; keep in sync with prepare_incremental_manifest.
 EXCLUDED_PREFIXES = ("clean/", "who_scored_26_27/")
 MAX_MANIFEST_BYTES = 64 * 1024 * 1024
@@ -178,9 +179,9 @@ def verified_manifest(root: Path, prepared: PreparedContext) -> dict[str, dict] 
                 or type(row.get("size_bytes")) is not int or row["size_bytes"] < 0):
             raise RuntimeError("Unsafe or duplicate manifest path/identity")
         all_paths.add(path)
-        if path.startswith(RAW_PREFIXES):
+        if in_raw_scope(path):
             raw[path] = row
-        elif not (path.startswith(EXCLUDED_PREFIXES) or path in ("README.md", ".gitattributes")):
+        elif not (path.startswith(EXCLUDED_PREFIXES + RAW_PREFIXES) or path in ("README.md", ".gitattributes")):
             raise RuntimeError("Unexpected non-Raw manifest path")
     if len(raw) != p.expected_raw_files:
         raise RuntimeError("Manifest Raw path count mismatch")

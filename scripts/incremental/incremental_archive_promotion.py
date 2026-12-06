@@ -27,7 +27,9 @@ from scripts.tools.incremental_sync import assemble_plan
 from scripts.tools.raw_sync_write_plan import read_db_state
 from scripts.tools.raw_sync_preflight import read_existing_source_codes
 from scripts.tools.incremental_cache_gate import candidate_actions, cache_directory
-from scripts.tools.validate_raw_contents import validate_local_json, verify_bytes
+from scripts.tools.validate_raw_contents import (
+    validate_local_html, validate_local_json, verify_bytes,
+)
 
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -95,12 +97,16 @@ def inspect_cached(root: Path, path: str, cache_file: Path,
     """Verify a pinned cache object; CSV is opt-in, never implicit."""
     if type(allow_csv) is not bool:
         raise ValueError("Invalid CSV archive opt-in")
-    if not isinstance(path, str) or not path.startswith(("raw_data/", "2026_2027_new/")):
+    if not isinstance(path, str) or not path.startswith(("raw_data/", "2026_2027_new/", "missing_player/")):
         raise ValueError("Candidate outside approved Raw scope")
     if any(part in ("", ".", "..") for part in path.split("/")) or "\\" in path:
         raise ValueError("Unsafe candidate path")
     if path.lower().endswith(".json"):
         result = validate_local_json(Path(cache_file), identity, max_file_bytes=MAX_BYTES)
+        sha, size, count = result.sha256, result.byte_count, result.record_count
+        limit = MAX_BYTES
+    elif path.endswith(".html"):
+        result = validate_local_html(Path(cache_file), identity, max_file_bytes=MAX_BYTES)
         sha, size, count = result.sha256, result.byte_count, result.record_count
         limit = MAX_BYTES
     elif path.endswith(".csv") and allow_csv:

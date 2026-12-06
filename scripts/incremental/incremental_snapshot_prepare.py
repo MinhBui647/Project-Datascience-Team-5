@@ -161,6 +161,9 @@ def verify_writer_v1_compatibility(repo_id: str, revision: str, target,
             )
         if path.lower().endswith(".json"):
             prepare = prepare_json_version
+        elif path.endswith(".html"):
+            from scripts.tools.incremental_writer_core import prepare_html_version
+            prepare = prepare_html_version
         elif path.endswith(".csv") and allow_csv:
             from scripts.tools.incremental_writer_core import prepare_csv_version
             prepare = prepare_csv_version

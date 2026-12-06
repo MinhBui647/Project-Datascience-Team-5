@@ -6,12 +6,15 @@ This module is deliberately a *planner*, never an ingestion runner.
 from __future__ import annotations
 
 import argparse
+import json
 import re
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Mapping
 
 REPO_ID = "Toibinguz/epl-premier-league-dataset"
-RAW_PREFIXES = ("raw_data/", "2026_2027_new/")
+ACKNOWLEDGED_REMOVALS = Path(__file__).resolve().parents[2] / "config" / "acknowledged_removals.json"
+RAW_PREFIXES = ("raw_data/", "2026_2027_new/", "missing_player/")
 CATEGORIES = ("UNCHANGED", "NEW", "CHANGED", "REMOVED", "REVIEW")
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 SHA256 = re.compile(r"[0-9a-f]{64}\Z")
@@ -32,7 +35,29 @@ def normalize_id(value: object) -> str | None:
 
 
 def in_raw_scope(path: str) -> bool:
+    # SVG drawings beside the heatmap JSON are rendered images, not Raw data.
+    if path.startswith("2026_2027_new/heatmaps/") and path.endswith(".svg"):
+        return False
     return path.startswith(RAW_PREFIXES)
+
+
+def acknowledged_removals(
+    baseline: Mapping[str, FileIdentity], target: Mapping[str, FileIdentity],
+    registry: Path = ACKNOWLEDGED_REMOVALS,
+) -> frozenset[str]:
+    """Baseline paths the owner agreed may disappear from the source.
+
+    Approval is bound to the exact stored content identity; any other missing
+    path still blocks. Older snapshots keep their files and records.
+    """
+    if not registry.is_file():
+        return frozenset()
+    approved = json.loads(registry.read_text(encoding="utf-8"))["paths"]
+    return frozenset(
+        path for path, old in baseline.items()
+        if path not in target and path in approved
+        and approved[path] == (old.lfs_sha256 or old.git_blob_id)
+    )
 
 
 def classify(old: FileIdentity | None, new: FileIdentity | None) -> str:

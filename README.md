@@ -43,7 +43,7 @@ flowchart TB
     M --> N[Clean dataset trên HF / Model downstream]
 ```
 
-`auto_ingest --run` tự thực hiện đầy đủ các stage cho candidate JSON/CSV, với khóa chống chạy chồng, checkpoint bất biến và kiểm chứng độc lập sau ghi. Writer có kết quả không rõ sẽ bị chặn bằng durable journal. `unified_incremental_runner --check` và Supervised Pipeline Runner vẫn dùng được cho kiểm tra/vận hành thủ công.
+`auto_ingest --run` tự thực hiện đầy đủ các stage cho candidate JSON/CSV/HTML, với khóa chống chạy chồng, checkpoint bất biến và kiểm chứng độc lập sau ghi. Writer có kết quả không rõ sẽ bị chặn bằng durable journal. `unified_incremental_runner --check` và Supervised Pipeline Runner vẫn dùng được cho kiểm tra/vận hành thủ công.
 
 ## 3. Cấu trúc lưu trữ PostgreSQL
 
@@ -109,23 +109,24 @@ Chi tiết điều kiện chạy và recovery: [M4](docs/M4/README.md), [M5](doc
 
 ## 5. Dữ liệu đã nghiệm thu
 
-**Snapshot #368 `completed`** — revision `57d166f42099a561483f5d96aa0b4e93207fac6d`, nghiệm thu ngày 25/10/2026:
+**Snapshot #403 `completed`** — revision `1301b139fb7ab61f0d5bfff9bf3caf39370ea591`, ngày 04/12/2026:
 
 | Format | File | Logical record references |
 |---|---:|---:|
-| CSV | 86 | 993,784 |
+| CSV | 89 | 1,002,812 |
 | CSV.GZ | 9 | 7,497,120 |
-| JSON | 201 | 959 |
+| JSON | 704 | 1,462 |
 | TAR.GZ | 2 | 10,753 |
-| **Tổng** | **298** | **8,502,616** |
+| **Tổng** | **804** | **8,512,147** |
 
-- Manifest đầy đủ: **316 file**; phạm vi raw: **298 file**. Lượt incremental dùng baseline #367, tái sử dụng 292 file và nạp 6 phiên bản file/385 record.
-- **8,502,616 là số tham chiếu bản ghi logic**, không phải số record mới thêm. File version được reuse giữa snapshots; dữ liệu lịch sử còn được giữ.
-- Revision đã completed sẽ được bỏ qua khi kiểm tra lại. Baseline #367 trước đó có 296 raw files/8.502.614 tham chiếu record; các ID là bằng chứng deployment, không phải hằng số cho máy mới.
+- Manifest đầy đủ: **1.131 file**; phạm vi raw: **804 file**. Lượt incremental dùng baseline #402, tái sử dụng 350 file và nạp 454 file mới/thay đổi (583 MB), gồm hai nguồn mới `whoscored` và `heatmap`.
+- **8,512,147 là số tham chiếu bản ghi logic**, không phải số record mới thêm. File version được reuse giữa snapshots; dữ liệu lịch sử còn được giữ.
+- Revision đã completed sẽ được bỏ qua khi kiểm tra lại. Snapshot ID là bằng chứng của deployment này, không phải hằng số cho máy mới.
+- Ngoài phạm vi raw: `clean/`, `who_scored_26_27/` và ảnh `.svg` trong `heatmaps/`.
 
 ### Module chính và CLI tương thích
 
-`scripts/tools/` có **31 compatibility wrappers** (không phải 31 bản copy logic) và **21 standalone utilities**, gồm công cụ restore archive mới. Bản release giữ các wrapper có khả năng được gọi bởi code M4–M5 hoặc CLI cũ. Các module chính nằm trong [`scripts/incremental/`](scripts/incremental/) và wrapper trong [`scripts/tools/`](scripts/tools/). Một số source M4 được M5 kiểm SHA256 nội dung byte; xem `.gitattributes` và [Operations](docs/OPERATIONS.md) trước khi refactor hoặc đổi kiểu xuống dòng.
+`scripts/tools/` có **22 compatibility wrappers** (không phải 22 bản copy logic) và **13 standalone utilities**, gồm công cụ restore archive. Bản release giữ các wrapper có khả năng được gọi bởi code M4–M5 hoặc CLI cũ. Các module chính nằm trong [`scripts/incremental/`](scripts/incremental/) và wrapper trong [`scripts/tools/`](scripts/tools/). Một số source M4 được M5 kiểm SHA256 nội dung byte; xem `.gitattributes` và [Operations](docs/OPERATIONS.md) trước khi refactor hoặc đổi kiểu xuống dòng.
 
 ## 6. Cài đặt & chạy nhanh (Windows PowerShell)
 
@@ -156,11 +157,11 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\scheduling\ins
 & .\venv\Scripts\python.exe -B -m scripts.orchestration.auto_ingest --run
 & .\venv\Scripts\python.exe -B -m scripts.orchestration.auto_ingest --status
 
-# Liệt kê 5 file của completed snapshot 368 (read-only)
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 368 --limit 5
+# Liệt kê 5 file của completed snapshot 403 (read-only)
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 403 --limit 5
 ```
 
-> Các lệnh dùng snapshot ID 368 chỉ minh họa **snapshot đã nghiệm thu**; môi trường mới có thể chưa có snapshot này. Incremental ingest cần baseline completed và archive; clone GitHub **không mang theo PostgreSQL data, raw archives, cache hoặc secrets**.
+> Các lệnh dùng snapshot ID 403 chỉ minh họa **snapshot đã nghiệm thu**; môi trường mới có thể chưa có snapshot này. Incremental ingest cần baseline completed và archive; clone GitHub **không mang theo PostgreSQL data, raw archives, cache hoặc secrets**.
 
 ## 7. Quy trình truy xuất Raw Storage → Cleaning
 
@@ -184,10 +185,10 @@ CLI thực tế:
 
 ```powershell
 # Bước 1: file thuộc snapshot completed
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 368 --limit 5
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 403 --limit 5
 
 # Bước 2: đọc một phần file đã liệt kê (không xuất tất cả dữ liệu)
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 368 --path "2026_2027_new/football_data_raw_2627.csv" --limit 2
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 403 --path "2026_2027_new/football_data_raw_2627.csv" --limit 2
 ```
 
 - Chỉ đọc từ **completed snapshot**; file phải là một observation của snapshot đó.
@@ -199,12 +200,13 @@ Xem [Raw Data Handover](docs/raw_data_handover.md).
 
 ## 8. Lập lịch và chính sách an toàn
 
+- Dataset Hugging Face đang **private**: máy ingest phải đăng nhập bằng token chỉ đọc ([Operations, mục 8](docs/OPERATIONS.md#8-dataset-private-phạm-vi-raw-và-giới-hạn)).
 - Dữ liệu được crawl tự động vào khoảng **16:00–16:30**; Windows Task Scheduler kiểm tra revision **19:00 hằng ngày**, giờ hệ thống Windows.
 - Task giữ tên **`EPL Raw Storage - Safe Revision Check`** để thay thế lịch cũ, nhưng action hiện gọi `run_windows_task.ps1 -Mode AutoIngest` → `auto_ingest --run --revision-ref main`.
 - **Cập nhật 25/10/2026:** lượt tự động 19:02 lỗi đường dẫn sau khi đổi tên thư mục. Đã sửa action/working directory và môi trường Python; kích hoạt task chạy bù thành công lúc **19:37–19:38 UTC+7**, ingest **12 file JSON mới/thay đổi** thành snapshot **#369**, audit thành công và `LastTaskResult=0`. Lần chạy tiếp theo: **26/10/2026 19:00 UTC+7**; cần xác minh riêng lượt tự kích hoạt sau sửa. Xem [hướng dẫn khi chuyển thư mục](docs/OPERATIONS.md#sau-khi-đổi-tên-hoặc-di-chuyển-thư-mục) và [bằng chứng](docs/AUTOMATED_INGEST.md#91-khôi-phục-sau-đổi-tên-thư-mục).
 - Máy tắt hẳn không thể chạy task; lịch chạy bù phụ thuộc cài đặt và phiên đăng nhập Windows.
 - `auto_ingest` là entrypoint tự động riêng; A4 `supervised_pipeline_runner` tiếp tục nhận **một stage mỗi lệnh** và không dùng làm action lịch chạy. Cài đặt mới dùng `-Mode AutoIngest -Install`; thay task đã có thêm `-Replace`. Xem [Automation](docs/AUTOMATED_INGEST.md).
-- Candidate mới/thay đổi hỗ trợ JSON và CSV; CSV.GZ/TAR.GZ hiện được reuse khi không đổi. Candidate nén thay đổi, path bị xóa hoặc vượt budget sẽ dừng để kiểm tra.
+- Candidate mới/thay đổi hỗ trợ JSON, CSV và HTML của WhoScored; CSV.GZ/TAR.GZ hiện được reuse khi không đổi. Candidate nén thay đổi, path bị xóa, nguồn chưa đăng ký hoặc vượt budget (JSON/HTML 16 MiB/file, 768 MiB/plan) sẽ dừng để kiểm tra.
 
 ## 9. Cấu trúc repository (rút gọn)
 

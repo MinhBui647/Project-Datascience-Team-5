@@ -193,10 +193,11 @@ Timestamp trong receipt/log filename dùng UTC để đối chiếu; lịch kíc
 
 ## 8. Phạm vi và giới hạn hiện tại
 
-- Candidate mới/thay đổi: JSON và CSV không nén. JSON tối đa 16 MiB/file; CSV writer tối đa 64 MiB/file; mỗi candidate tối đa 250.000 record. Tổng byte candidate của một plan tối đa 64 MiB.
+- Candidate mới/thay đổi: JSON, CSV không nén và HTML của WhoScored. JSON và HTML tối đa 16 MiB/file; CSV writer tối đa 64 MiB/file; mỗi candidate tối đa 250.000 record. Tổng byte candidate của một plan tối đa 768 MiB (nâng từ 64 MiB ngày 04/12/2026).
 - Candidate phải có byte/record hợp lệ và không rỗng theo hợp đồng writer hiện hành. Payload parse lỗi hoặc không phù hợp JSONB dừng trước đăng ký snapshot.
 - CSV.GZ/TAR.GZ thuộc baseline được REUSE nếu identity không đổi và archive còn đúng byte. Candidate mới/thay đổi ở các định dạng nén này chưa được đường tự động hỗ trợ và sẽ bị chặn.
-- Đường dẫn Raw bị xóa hoặc metadata không đủ xác định identity sẽ bị chặn để xử lý riêng. Lượt ingest không xóa dữ liệu raw cũ.
+- Phạm vi Raw là `raw_data/`, `2026_2027_new/` và `missing_player/`, trừ ảnh `.svg` trong `2026_2027_new/heatmaps/`. Mỗi trang HTML trong `2026_2027_new/matches/whoscored/` được giữ nguyên văn thành một bản ghi `html_document`. File có nguồn chưa nhận diện hoặc chưa đăng ký trong `raw.raw_sources` sẽ bị chặn ([Operations, mục 8](OPERATIONS.md#8-dataset-private-phạm-vi-raw-và-giới-hạn)).
+- Đường dẫn Raw bị xóa (trừ mục đã duyệt trong [acknowledged_removals.json](../config/acknowledged_removals.json)) hoặc metadata không đủ xác định identity sẽ bị chặn để xử lý riêng. Lượt ingest không xóa dữ liệu raw cũ.
 - Raw Storage lưu phiên bản file, record nguyên bản và lineage. Pipeline này không chạy Cleaning, không chuẩn hóa dữ liệu và không huấn luyện Model.
 
 ## 9. Nghiệm thu trực tiếp ngày 25/10/2026

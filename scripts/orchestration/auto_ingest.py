@@ -176,7 +176,7 @@ def run_once(*, root: Path = ROOT, repo_id: str = DEFAULT_REPO,
                    snapshot_id=None, write_authorized=execute, write_executed=False,
                    retry_policy=asdict(policy), retry_events=[], recoveries=[],
                    intervention_required=False, recovery_status="NOT_NEEDED",
-                   supported_candidate_formats=["json", "csv"])
+                   supported_candidate_formats=["json", "csv", "html"])
     receipt_path = _safe(root, f"reports/auto_ingest/runs/{run_id}/receipt.json")
     active_path = _safe(root, "reports/auto_ingest/active.json")
     stage = "INITIALIZE"
@@ -243,7 +243,7 @@ def run_once(*, root: Path = ROOT, repo_id: str = DEFAULT_REPO,
                                    candidate_bytes=planned.expected_bytes,
                                    reuse_files=planned.expected_reuse,
                                    candidate_formats={fmt: sum(c.path.endswith("." + fmt) for c in planned.candidates)
-                                                      for fmt in ("json", "csv")},
+                                                      for fmt in ("json", "csv", "html")},
                                    candidate_paths=[c.path for c in planned.candidates])
                     if not execute:
                         if prepared is not None:

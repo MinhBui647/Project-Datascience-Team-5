@@ -1,6 +1,6 @@
 # Operations Runbook — EPL Raw Storage V2
 
-Luồng vận hành hiện tại là `auto_ingest --run`: phát hiện revision mới trên Hugging Face, ingest JSON/CSV và Controlled Auto-Recovery. Windows Task Scheduler gọi luồng này lúc **19:00 UTC+7 mỗi ngày**. Các module monitor và supervised vẫn phục vụ kiểm tra chuyên biệt.
+Luồng vận hành hiện tại là `auto_ingest --run`: phát hiện revision mới trên Hugging Face, ingest JSON/CSV/HTML và Controlled Auto-Recovery. Windows Task Scheduler gọi luồng này lúc **19:00 UTC+7 mỗi ngày**. Các module monitor và supervised vẫn phục vụ kiểm tra chuyên biệt.
 
 ## 1. Điều kiện triển khai
 
@@ -124,9 +124,9 @@ Trong điều tra chuyên sâu, đọc `--help`, dùng target SHA40 và baseline
 ## 6. Bàn giao cho Cleaning
 
 ```powershell
-# Snapshot #368 là ví dụ đã nghiệm thu, không phải ID cố định trên mọi máy.
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 368 --limit 5
-& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 368 `
+# Snapshot #403 là ví dụ đã nghiệm thu, không phải ID cố định trên mọi máy.
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --list-files --snapshot-id 403 --limit 5
+& .\venv\Scripts\python.exe -B -m scripts.access.raw_data_access --records --snapshot-id 403 `
     --path '2026_2027_new/football_data_raw_2627.csv' --limit 2
 ```
 
@@ -143,3 +143,67 @@ Chỉ đọc completed snapshot, dùng đúng observed path và cursor để ph�
 `check_repository` kiểm cú pháp Python, JSON config, byte SHA256 của 6 source M4, link Markdown và YAML/action pins. `.gitattributes` giữ LF cho sáu file đó. Nếu hash sai, đối chiếu source; không sửa hằng số pin để vượt kiểm chứng.
 
 `tests/` được giữ local và bỏ qua bởi Git; lệnh unittest trên cần thư mục test có sẵn. [CI GitHub](../.github/workflows/ci.yml) chạy kiểm tra source/docs/workflow và CLI imports trên Windows/Linux, bỏ qua bước unittest khi checkout không có test. [Workflow ingest thủ công](../.github/workflows/raw-ingest.yml) cần self-hosted runner nối tới deployment có dữ liệu.
+
+## 8. Dataset private, phạm vi Raw và giới hạn
+
+### 8.1. Token Hugging Face
+
+Dataset `Toibinguz/epl-premier-league-dataset` chuyển sang **private** ngày 03/12/2026. Repo thuộc tài khoản cá nhân nên chủ dataset phải cấp token: loại **Fine-grained**, chỉ chọn đúng dataset này và **chỉ quyền đọc**. Không dùng token quyền ghi, không ghi token vào `.env`, tài liệu, commit hay tin nhắn công khai. Ingest chỉ đọc và tải file.
+
+Đăng nhập một lần bằng đúng user Windows chạy task (task tự dùng token đã lưu):
+
+```powershell
+$s = Read-Host "Dan token HF" -AsSecureString
+.\venv\Scripts\hf.exe auth login --force --token ([System.Net.NetworkCredential]::new('', $s).Password)
+Remove-Variable s
+
+# Kiểm tra đọc được dataset
+.\venv\Scripts\python.exe -c "from huggingface_hub import HfApi; i=HfApi().repo_info('Toibinguz/epl-premier-league-dataset', repo_type='dataset'); print('OK', i.sha[:8])"
+```
+
+Lỗi `401`, `404` hoặc `RepositoryNotFoundError` nghĩa là chưa đăng nhập, token đã bị thu hồi/hết hạn hoặc token không có quyền trên dataset.
+
+### 8.2. Đường dẫn dài trên Windows
+
+Một số đường dẫn trong cache tải về dài hơn 260 ký tự. Máy ingest phải bật hỗ trợ đường dẫn dài (PowerShell **Run as administrator**), nếu không sẽ gặp `FileNotFoundError` ở bước `CACHE_AND_ARCHIVE_PREPARATION`:
+
+```powershell
+Set-ItemProperty -Path "HKLM:\SYSTEM\CurrentControlSet\Control\FileSystem" -Name LongPathsEnabled -Value 1 -Type DWord
+```
+
+### 8.3. File nào được nạp
+
+| Vị trí trên Hugging Face | Xử lý |
+|---|---|
+| `raw_data/<nguồn>/...` | Nạp; nguồn là tên thư mục con (phải đã đăng ký trong `raw.raw_sources`) |
+| `2026_2027_new/matches/{fotmob,understat}/` | Nạp, nguồn cùng tên |
+| `missing_player/` (gốc repo, từ 04/12/2026) | Nạp, nguồn `whoscored` |
+| `2026_2027_new/matches/{whoscored,missing_player}/*.json` | Nạp, nguồn `whoscored` |
+| `2026_2027_new/matches/whoscored/*.html` | Nạp (từ 05/12/2026), nguồn `whoscored`; mỗi trang là 1 bản ghi `html_document` dạng `{"html": "<toàn bộ trang>"}` |
+| `2026_2027_new/schedule_NNNN.json` | Nạp, nguồn `whoscored` |
+| `2026_2027_new/heatmaps/**/*.json` | Nạp, nguồn `heatmap` |
+| `2026_2027_new/heatmaps/**/*.svg` | Bỏ qua (ảnh vẽ, không phải dữ liệu) |
+| `2026_2027_new/<tên file>` | Nạp nếu tên bắt đầu bằng `fpl_` hoặc chứa `football_data`, `weather`, `fotmob`, `understat` |
+| `clean/`, `who_scored_26_27/`, `README.md`, `.gitattributes` | Ngoài phạm vi Raw |
+| Còn lại | **Chặn cả revision**, không ghi database |
+
+Giới hạn: định dạng mới/thay đổi chỉ JSON, CSV và HTML (HTML chỉ nhận trang WhoScored, UTF-8); JSON và HTML 16 MiB/file; CSV 64 MiB và 250.000 record/file; tổng một plan 768 MiB.
+
+### 8.4. Quy ước với người phụ trách crawl
+
+- Chỉ **thêm hoặc cập nhật**. **Không xóa, không đổi tên** file đã nạp: lượt ingest sẽ bị chặn.
+- Báo trước khi thêm thư mục, nguồn hoặc định dạng mới.
+
+**File bị gỡ đã được duyệt.** Nếu việc xóa/chuyển chỗ là chủ đích, ghi đúng đường dẫn và mã nội dung đang lưu (`lfs_sha256`, nếu không có thì `git_blob_id`) vào [acknowledged_removals.json](../config/acknowledged_removals.json). Chỉ các mục khớp cả hai mới được bỏ khỏi snapshot mới; mọi file thiếu khác vẫn chặn. Snapshot cũ giữ nguyên file và bản ghi.
+
+Ngày 05/12/2026 đã duyệt 299 file của commit `4c120922`: 168 file `missing_player` (chuyển ra gốc repo), 129 trận WhoScored dạng JSON (thay bằng HTML) và 2 file heatmap. Cần dữ liệu cũ thì đọc **snapshot 403**.
+
+Database tạo trước ngày 05/12/2026 cần chạy một lần [001_add_html_format.sql](../sql/migrations/001_add_html_format.sql) để nhận định dạng `html`.
+
+### 8.5. Thêm một nguồn mới
+
+1. Thêm quy tắc trong [hf_manifest_v2.py](../scripts/discovery/hf_manifest_v2.py) (`source_from_path`).
+2. Đăng ký một dòng trong `raw.raw_sources` (`source_code`, `source_name`).
+3. Chạy `auto_ingest --check`, rồi mới `--run`. Đồng bộ cloud tự chép dòng nguồn mới.
+
+Nếu phải đổi phạm vi Raw, sửa `in_raw_scope` trong [check_raw_updates.py](../scripts/incremental/check_raw_updates.py). Sáu file M4 được khóa SHA256: sửa một trong số đó thì phải rà soát lại và cập nhật `M4_PINNED_SHA256` có chủ đích.

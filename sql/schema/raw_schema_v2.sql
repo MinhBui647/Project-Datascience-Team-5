@@ -1,11 +1,4 @@
--- EPL Raw Storage V2 | M2.2 | PostgreSQL 14+
--- One-time schema creation ONLY in database epl_raw_storage_v2.
--- Intentionally not an ALTER/migration of the V1 database.
--- Run with scripts/tools/apply_raw_schema_v2.py for preflight + transaction.
--- Seven tables; no INSERT, UPDATE, DELETE, DROP or TRUNCATE statements.
 
--- Protection is implemented again inside SQL so even manual execution
--- in pgAdmin/psql cannot accidentally create these objects in V1.
 DO $guard$
 BEGIN
     IF current_database() <> 'epl_raw_storage_v2' THEN
@@ -106,7 +99,7 @@ CREATE TABLE raw.raw_files (
         AND relative_path !~ '//'
     ),
     CONSTRAINT ck_file_archive_path CHECK (btrim(archive_path) <> ''),
-    CONSTRAINT ck_file_format CHECK (file_format IN ('csv','csv.gz','json','tar.gz')),
+    CONSTRAINT ck_file_format CHECK (file_format IN ('csv','csv.gz','json','tar.gz','html')),
     CONSTRAINT ck_file_sha CHECK (content_sha256 ~ '^[0-9a-f]{64}$'),
     CONSTRAINT ck_file_size CHECK (file_size_bytes >= 0),
     CONSTRAINT ck_file_archive_state CHECK (archive_state IN ('verified','quarantined')),
@@ -206,7 +199,8 @@ CREATE TABLE raw.archive_members (
 );
 
 -- 6) Searchable parsed copy. No semantic cleaning; an object JSONB
--- per CSV row, JSON array element, top-level object or JSON TAR member.
+-- per CSV row, JSON array element, top-level object, JSON TAR member or
+-- whole HTML page.
 -- Any scalar is wrapped in an object while archive bytes remain unchanged.
 CREATE TABLE raw.raw_records (
     record_id           BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
@@ -225,7 +219,7 @@ CREATE TABLE raw.raw_records (
         REFERENCES raw.archive_members(member_id, file_id) ON DELETE RESTRICT,
     CONSTRAINT ck_record_locator CHECK (btrim(record_locator) <> ''),
     CONSTRAINT ck_record_kind CHECK (
-        record_kind IN ('csv_row','json_item','json_object','json_scalar','tar_json')
+        record_kind IN ('csv_row','json_item','json_object','json_scalar','tar_json','html_document')
     ),
     CONSTRAINT ck_record_member_kind CHECK (
         (record_kind = 'tar_json' AND member_id IS NOT NULL)

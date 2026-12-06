@@ -36,11 +36,11 @@ MAX_TIMEOUT_SECONDS = 900
 M4_PINNED_SHA256 = {
     "MANIFEST_PREPARATION": (
         ("scripts/tools/prepare_incremental_manifest.py", "152ab4350f979d21ba3219b8b74c89be269f321f7b80812717cea24c12c34324"),
-        ("scripts/incremental/prepare_incremental_manifest.py", "331e61a02778cab0ba9f15e01687d8a704c4436a9d507c985dd0abb161ba9d17"),
+        ("scripts/incremental/prepare_incremental_manifest.py", "29bb52a308977f72815cb55e58b4c37b671b3f98c6aeb31a601a0df7c5e52293"),
     ),
     "CACHE_DOWNLOAD": (
         ("scripts/tools/download_incremental_candidates.py", "e1eae9365303166d2c5a9c1a47a0ae421124ab381b5cf64f8450c3f2c9806ad6"),
-        ("scripts/incremental/download_incremental_candidates.py", "a49cecedc2041d0a09e37aa7a49c741bc64325bd5983dfaba538b0334e49332c"),
+        ("scripts/incremental/download_incremental_candidates.py", "b22759c481f832fcd6b3992269e908ecfa41b1e966929f9672b173424b2cc804"),
     ),
     "ARCHIVE_PROMOTION": (
         ("scripts/tools/promote_incremental_archive.py", "6e15fc1fa066c87d2148d522484583102a35b1cd36ac2395984f8441eee7d635"),

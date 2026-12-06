@@ -20,7 +20,7 @@ if __package__:
     from .check_raw_updates import (
         REPO_ID, FileIdentity, load_baseline, load_target, compare_snapshots,
         select_latest_completed_baseline, read_target_snapshot_state,
-        classify_target_state,
+        classify_target_state, acknowledged_removals,
     )
     from .raw_sync_write_plan import ExistingFile, build_plan, read_db_state
     from .raw_sync_preflight import inspect_entry, read_existing_source_codes
@@ -28,14 +28,14 @@ else:
     from check_raw_updates import (
         REPO_ID, FileIdentity, load_baseline, load_target, compare_snapshots,
         select_latest_completed_baseline, read_target_snapshot_state,
-        classify_target_state,
+        classify_target_state, acknowledged_removals,
     )
     from raw_sync_write_plan import ExistingFile, build_plan, read_db_state
     from raw_sync_preflight import inspect_entry, read_existing_source_codes
 
 SHA40 = re.compile(r"[0-9a-f]{40}\Z")
 MAX_JSON_FILE_BYTES = 16 * 1024 * 1024
-MAX_BATCH_BYTES = 64 * 1024 * 1024
+MAX_BATCH_BYTES = 768 * 1024 * 1024
 
 
 @dataclass(frozen=True)
@@ -109,11 +109,14 @@ def assemble_plan(
             errors = list(pf.errors)
             if pf.source_code not in registered_sources:
                 errors.append(f"Source {pf.source_code!r} absent from DB registry")
-            # This first incremental writer is intentionally JSON-only. Other
-            # formats must be handled by explicit separate adapters, not guesswork.
+            # Each format needs an explicit adapter, never guesswork. HTML is
+            # accepted only for WhoScored match pages.
             if pf.file_format == "json":
                 file_budget = max_json_bytes
                 budget_label = "JSON"
+            elif pf.file_format == "html" and pf.source_code == "whoscored":
+                file_budget = max_json_bytes
+                budget_label = "HTML"
             elif pf.file_format == "csv" and allow_csv_planning:
                 file_budget = max_csv_bytes
                 budget_label = "CSV"
@@ -154,7 +157,10 @@ def assemble_plan(
             ))
     if total_bytes > max_batch_bytes:
         raise RuntimeError(f"Candidate batch size {total_bytes} exceeds budget {max_batch_bytes}")
+    retired = acknowledged_removals(baseline, target)
     for path in core.removed:
+        if path in retired:
+            continue
         actions.append(SyncAction(
             kind="NOTIFY_ONLY_NO_DELETE", path=path, category="REMOVED",
             baseline_file_id=existing[path].file_id,
