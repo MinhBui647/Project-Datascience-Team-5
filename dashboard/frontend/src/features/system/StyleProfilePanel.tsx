@@ -97,7 +97,7 @@ export function StyleProfilePanel({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
 
   const isControlledClub = propSelectedClub !== undefined;
   const selectedClub = propSelectedClub ?? storeClub;
@@ -482,7 +482,7 @@ export function StyleProfilePanel({
               ? "Kiểm tra file style_profiles.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
               : "Chưa ghi nhận dữ liệu phong cách thi đấu. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
           }
-          onReset={() => setActiveTab("readiness")}
+          onReset={() => openDataQuality()}
           resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
@@ -509,7 +509,7 @@ export function StyleProfilePanel({
               </h3>
               <button
                 type="button"
-                onClick={() => setActiveTab("readiness")}
+                onClick={() => openDataQuality()}
                 className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 title={
                   data.style_condition
@@ -576,10 +576,10 @@ export function StyleProfilePanel({
             </div>
             <button
               type="button"
-              onClick={() => setActiveTab("readiness")}
+              onClick={() => openDataQuality()}
               className="inline-flex min-h-[44px] md:min-h-[28px] items-center rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer shrink-0"
             >
-              {isExpert ? "Xem kiểm định tại Tab Readiness →" : "Xem chất lượng dữ liệu →"}
+              {isExpert ? "Xem kiểm định tại Chất lượng dữ liệu →" : "Xem chất lượng dữ liệu →"}
             </button>
           </div>
 

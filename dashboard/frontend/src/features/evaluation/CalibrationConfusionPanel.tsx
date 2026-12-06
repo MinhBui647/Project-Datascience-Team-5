@@ -26,6 +26,7 @@ export function CalibrationConfusionPanel({
   classMetrics,
   theme,
   audienceMode,
+  mode = "both",
 }: {
   reliability: ReliabilitySeries[];
   confusionMatrix: number[][];
@@ -33,6 +34,7 @@ export function CalibrationConfusionPanel({
   classMetrics: ClassMetricRow[];
   theme: "dark" | "light";
   audienceMode: AudienceMode;
+  mode?: "both" | "reliability-only" | "confusion-only";
 }) {
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
@@ -216,101 +218,111 @@ export function CalibrationConfusionPanel({
     };
   }, [confusionMatrix, confusionLabels, theme, palette]);
 
+  const reliabilityCard = (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h3 className="dash-card-title flex items-center gap-1.5">
+            <span>
+              {isExpert
+                ? "Độ tin cậy xác suất (Reliability & ECE)"
+                : "Xác suất mô hình có đáng tin?"}
+            </span>
+            <TermHelp term="calibration" />
+            {isExpert ? <TermHelp term="ece" /> : null}
+          </h3>
+          <p className="dash-card-subtitle">
+            Đường thực tế càng sát nét đứt chéo, con số % mà mô hình đưa ra càng trung thực
+          </p>
+        </div>
+      </div>
+      <div className="dash-card-body">
+        <EChartBase option={relOption} height={300} ariaLabel="Biểu đồ Reliability Diagram" />
+        {calibrationSummary ? (
+          <p className="mt-3 pt-3 border-t border-hairline text-xs text-ink-secondary">
+            {calibrationSummary}
+          </p>
+        ) : null}
+      </div>
+    </div>
+  );
+
+  const confusionCard = (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h3 className="dash-card-title">
+            {isExpert
+              ? "Ma trận nhầm lẫn & Precision/Recall/F1"
+              : "Kết quả đoán nhiều nhất vs Thực tế"}
+          </h3>
+          <p className="dash-card-subtitle">
+            Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản ({isExpert ? "H/D/A" : "Chủ thắng / Hòa / Khách thắng"}) nên không nên chỉ nhìn nhãn đoán cứng
+          </p>
+        </div>
+      </div>
+      <div className="dash-card-body space-y-4">
+        <EChartBase option={cmOption} height={215} ariaLabel="Ma trận nhầm lẫn kết quả trận đấu" />
+        <div className="overflow-x-auto border-t border-hairline pt-3">
+          <table className="w-full text-xs">
+            <thead>
+              <tr className="text-ink-muted text-xs border-b border-hairline">
+                <th className="py-1.5 text-left">Kết quả</th>
+                <th className="py-1.5 text-right">Số trận</th>
+                <th className="py-1.5 text-right">
+                  {isExpert ? "Precision" : "Độ trúng khi chọn"}
+                </th>
+                <th className="py-1.5 text-right">
+                  {isExpert ? "Recall" : "Độ phủ thực tế"}
+                </th>
+                {isExpert ? <th className="py-1.5 text-right">F1</th> : null}
+              </tr>
+            </thead>
+            <tbody>
+              {classMetrics.map((c) => (
+                <tr key={c.label} className="border-b border-hairline/50">
+                  <td className="py-1.5 font-medium text-ink">
+                    <Badge
+                      size="sm"
+                      tone={
+                        c.label === "H"
+                          ? "positive"
+                          : c.label === "D"
+                            ? "warning"
+                            : "info"
+                      }
+                    >
+                      {c.name}
+                    </Badge>
+                  </td>
+                  <td className="py-1.5 text-right font-mono text-ink-secondary">{c.support}</td>
+                  <td className="py-1.5 text-right font-mono text-ink">
+                    {(c.precision * 100).toFixed(1)}%
+                  </td>
+                  <td className="py-1.5 text-right font-mono text-ink">
+                    {(c.recall * 100).toFixed(1)}%
+                  </td>
+                  {isExpert ? (
+                    <td className="py-1.5 text-right font-mono font-bold text-ink">
+                      {(c.f1 * 100).toFixed(1)}%
+                    </td>
+                  ) : null}
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+
+  if (mode === "reliability-only") return reliabilityCard;
+  if (mode === "confusion-only") return confusionCard;
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-      <div className="dash-card">
-        <div className="dash-card-header">
-          <div>
-            <h3 className="dash-card-title flex items-center gap-1.5">
-              <span>
-                {isExpert
-                  ? "Độ tin cậy xác suất (Reliability & ECE)"
-                  : "Xác suất mô hình có đáng tin?"}
-              </span>
-              <TermHelp term="calibration" />
-              {isExpert ? <TermHelp term="ece" /> : null}
-            </h3>
-            <p className="dash-card-subtitle">
-              Đường thực tế càng sát nét đứt chéo, con số % mà mô hình đưa ra càng trung thực
-            </p>
-          </div>
-        </div>
-        <div className="dash-card-body">
-          <EChartBase option={relOption} height={300} ariaLabel="Biểu đồ Reliability Diagram" />
-          {calibrationSummary ? (
-            <p className="mt-3 pt-3 border-t border-hairline text-xs text-ink-secondary">
-              {calibrationSummary}
-            </p>
-          ) : null}
-        </div>
-      </div>
-
-      <div className="dash-card">
-        <div className="dash-card-header">
-          <div>
-            <h3 className="dash-card-title">
-              {isExpert
-                ? "Ma trận nhầm lẫn & Precision/Recall/F1"
-                : "Kết quả đoán nhiều nhất vs Thực tế"}
-            </h3>
-            <p className="dash-card-subtitle">
-              Giải thích quan trọng: Kết quả Hòa hiếm khi có xác suất cao nhất trong 3 kịch bản ({isExpert ? "H/D/A" : "Chủ thắng / Hòa / Khách thắng"}) nên không nên chỉ nhìn nhãn đoán cứng
-            </p>
-          </div>
-        </div>
-        <div className="dash-card-body space-y-4">
-          <EChartBase option={cmOption} height={215} ariaLabel="Ma trận nhầm lẫn kết quả trận đấu" />
-          <div className="overflow-x-auto border-t border-hairline pt-3">
-            <table className="w-full text-xs">
-              <thead>
-                <tr className="text-ink-muted text-xs border-b border-hairline">
-                  <th className="py-1.5 text-left">Kết quả</th>
-                  <th className="py-1.5 text-right">Số trận</th>
-                  <th className="py-1.5 text-right">
-                    {isExpert ? "Precision" : "Độ trúng khi chọn"}
-                  </th>
-                  <th className="py-1.5 text-right">
-                    {isExpert ? "Recall" : "Độ phủ thực tế"}
-                  </th>
-                  {isExpert ? <th className="py-1.5 text-right">F1</th> : null}
-                </tr>
-              </thead>
-              <tbody>
-                {classMetrics.map((c) => (
-                  <tr key={c.label} className="border-b border-hairline/50">
-                    <td className="py-1.5 font-medium text-ink">
-                      <Badge
-                        size="sm"
-                        tone={
-                          c.label === "H"
-                            ? "positive"
-                            : c.label === "D"
-                              ? "warning"
-                              : "info"
-                        }
-                      >
-                        {c.name}
-                      </Badge>
-                    </td>
-                    <td className="py-1.5 text-right font-mono text-ink-secondary">{c.support}</td>
-                    <td className="py-1.5 text-right font-mono text-ink">
-                      {(c.precision * 100).toFixed(1)}%
-                    </td>
-                    <td className="py-1.5 text-right font-mono text-ink">
-                      {(c.recall * 100).toFixed(1)}%
-                    </td>
-                    {isExpert ? (
-                      <td className="py-1.5 text-right font-mono font-bold text-ink">
-                        {(c.f1 * 100).toFixed(1)}%
-                      </td>
-                    ) : null}
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      </div>
+      {reliabilityCard}
+      {confusionCard}
     </div>
   );
 }

@@ -237,7 +237,7 @@ export function TestPredictionsTable({
                   <tr key={r.match_id} className="border-b border-hairline/60 hover:bg-subtle/50">
                     <td
                       title={r.date}
-                      className="py-2.5 pl-3 pr-1.5 font-mono tabular-nums text-ink-muted whitespace-nowrap"
+                      className="py-2.5 pl-3 pr-1.5 text-left font-mono tabular-nums text-ink-muted whitespace-nowrap"
                     >
                       {formatShortDate(r.date)}
                     </td>
@@ -286,7 +286,7 @@ export function TestPredictionsTable({
                     </td>
                     <td className="py-2.5 pl-1.5 pr-3 text-right whitespace-nowrap">
                       <Link
-                        href={`/phan-tich-truoc-tran?tab=played&match=${encodeURIComponent(r.match_id)}`}
+                        href={`/?tab=predict&mode=replay&match=${encodeURIComponent(r.match_id)}&season=${encodeURIComponent(r.season)}&home=${encodeURIComponent(r.home_team)}&away=${encodeURIComponent(r.away_team)}`}
                         aria-label={`Xem chi tiết trận ${r.home_team} vs ${r.away_team} (${r.date})`}
                         className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-3 py-1 rounded-lg border border-hairline bg-subtle text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg whitespace-nowrap transition-colors"
                       >
@@ -370,7 +370,7 @@ export function TestPredictionsTable({
 
                 <div className="flex justify-end">
                   <Link
-                    href={`/phan-tich-truoc-tran?tab=played&match=${encodeURIComponent(r.match_id)}`}
+                    href={`/?tab=predict&mode=replay&match=${encodeURIComponent(r.match_id)}&season=${encodeURIComponent(r.season)}&home=${encodeURIComponent(r.home_team)}&away=${encodeURIComponent(r.away_team)}`}
                     aria-label={`Xem chi tiết trận ${r.home_team} vs ${r.away_team} (${r.date})`}
                     className="inline-flex items-center justify-center min-h-[44px] md:min-h-[28px] px-3 py-1.5 rounded-lg border border-hairline bg-subtle text-xs font-semibold text-positive-ink hover:border-positive-border hover:bg-positive-bg whitespace-nowrap transition-colors"
                   >

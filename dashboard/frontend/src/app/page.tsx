@@ -6,35 +6,34 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import {
   useDashboardStore,
-  type LabSubTab,
+  ZERO_WHAT_IF,
+  type ExploreSubTab,
   type LabTab,
-  type OverviewSubTab,
+  type PredictMode,
 } from "@/stores/useDashboardStore";
 import { AppHeader } from "@/components/layout/AppHeader";
 import { StoryStepper } from "@/components/layout/StoryStepper";
 import { PredictorView } from "@/features/predictor/PredictorView";
 import { LeagueOverviewView } from "@/features/overview/LeagueOverviewView";
-import { ReadinessView } from "@/features/readiness/ReadinessView";
-import { AnalyticsLabView } from "@/features/lab/AnalyticsLabView";
+import { ModelTrustView } from "@/features/evaluation/ModelTrustView";
+import { DataExploreView } from "@/features/explore/DataExploreView";
 
-const VALID_TABS = new Set<LabTab>(["predict", "overview", "readiness", "lab"]);
-const VALID_SUBS = new Set<LabSubTab>(["performance", "diagnostics", "network", "quality"]);
-const VALID_OVERVIEW_SUBS = new Set<OverviewSubTab>([
-  "race_sim",
-  "club_strength",
-  "eda_history",
+const VALID_TABS = new Set<LabTab>([
+  "predict",
+  "overview",
+  "trust",
+  "explore",
 ]);
 
 function isLabTab(val: string | null): val is LabTab {
   return val !== null && VALID_TABS.has(val as LabTab);
 }
 
-function isLabSubTab(val: string | null): val is LabSubTab {
-  return val !== null && VALID_SUBS.has(val as LabSubTab);
-}
-
-function isOverviewSubTab(val: string | null): val is OverviewSubTab {
-  return val !== null && VALID_OVERVIEW_SUBS.has(val as OverviewSubTab);
+function inferSeasonFromMatchId(matchId: string | null): string | null {
+  if (!matchId) return null;
+  const m = /^EPL_(\d{4})_(\d{4})_/.exec(matchId);
+  if (!m) return null;
+  return `${m[1]}/${m[2]!.slice(2)}`;
 }
 
 function HomePageContent() {
@@ -44,8 +43,10 @@ function HomePageContent() {
 
   const theme = useDashboardStore((s) => s.theme);
   const activeTab = useDashboardStore((s) => s.activeTab);
-  const labSubTab = useDashboardStore((s) => s.labSubTab);
-  const overviewSub = useDashboardStore((s) => s.overviewSub);
+  const exploreSub = useDashboardStore((s) => s.exploreSub);
+  const predictMode = useDashboardStore((s) => s.predictMode);
+  const clubProfileOpen = useDashboardStore((s) => s.clubProfileOpen);
+  const selectedIssueCode = useDashboardStore((s) => s.selectedIssueCode);
   const season = useDashboardStore((s) => s.season);
   const selectedClub = useDashboardStore((s) => s.selectedClub);
   const networkClub = useDashboardStore((s) => s.networkClub);
@@ -62,10 +63,12 @@ function HomePageContent() {
   const isInitialHydrationRef = useRef(true);
   const lastWrittenQueryRef = useRef<string | null>(null);
   const urlHadSeasonRef = useRef(false);
+  const latestSeasonRef = useRef("2026/27");
   const prevNavRef = useRef<{
     tab: LabTab;
-    sub: LabSubTab;
-    overviewSub: OverviewSubTab;
+    exploreSub: ExploreSubTab;
+    clubProfileOpen: boolean;
+    predictMode: PredictMode;
   } | null>(null);
 
   const urlReady = hydratedKey !== null;
@@ -74,86 +77,163 @@ function HomePageContent() {
     document.documentElement.setAttribute("data-theme", theme);
   }, [theme]);
 
-  const applySearch = useCallback((search: string, resetMissing: boolean, isPopState: boolean) => {
-    const params = new URLSearchParams(search);
-    const tabParam = params.get("tab");
-    const subParam = params.get("sub");
-    const seasonParam = params.get("season");
-    const clubParam = params.get("club");
-    const viewParam = params.get("view");
-    const prSeasonParam = params.get("pr_season");
-    const homeParam = params.get("home");
-    const awayParam = params.get("away");
-    const matchParam = params.get("match");
+  const applySearch = useCallback(
+    (search: string, resetMissing: boolean, isPopState: boolean) => {
+      const params = new URLSearchParams(search);
+      const tabParam = params.get("tab");
+      const subParam = params.get("sub");
+      const modeParam = params.get("mode");
+      const seasonParam = params.get("season");
+      const clubParam = params.get("club");
+      const viewParam = params.get("view");
+      const prSeasonParam = params.get("pr_season");
+      const homeParam = params.get("home");
+      const awayParam = params.get("away");
+      const matchParam = params.get("match") ?? params.get("match_id");
+      const issueParam = params.get("issue");
+      const hash = typeof window !== "undefined" ? window.location.hash : "";
 
-    const hasAny =
-      tabParam !== null ||
-      subParam !== null ||
-      seasonParam !== null ||
-      clubParam !== null ||
-      viewParam !== null ||
-      prSeasonParam !== null ||
-      homeParam !== null ||
-      awayParam !== null ||
-      matchParam !== null;
+      const hasAny =
+        tabParam !== null ||
+        subParam !== null ||
+        modeParam !== null ||
+        seasonParam !== null ||
+        clubParam !== null ||
+        viewParam !== null ||
+        prSeasonParam !== null ||
+        homeParam !== null ||
+        awayParam !== null ||
+        matchParam !== null ||
+        issueParam !== null ||
+        hash === "#issues" ||
+        hash === "#deep-diagnostics";
 
-    if (!hasAny && !resetMissing) return;
+      if (!hasAny && !resetMissing) return;
 
-    useDashboardStore.setState((prev) => {
-      const nextTab = isLabTab(tabParam)
-        ? tabParam
-        : resetMissing
-          ? "predict"
-          : prev.activeTab;
+      const inferredSeason = inferSeasonFromMatchId(matchParam);
+      const effectiveSeasonParam = seasonParam || inferredSeason;
+      if (effectiveSeasonParam) {
+        urlHadSeasonRef.current = true;
+      }
 
-      const nextLabSub =
-        nextTab === "lab"
-          ? isLabSubTab(subParam)
-            ? subParam
+      useDashboardStore.setState((prev) => {
+        let nextTab: LabTab = prev.activeTab;
+        let nextExploreSub: ExploreSubTab = prev.exploreSub;
+        let nextClubProfileOpen = resetMissing ? false : prev.clubProfileOpen;
+        let nextDeepDiagnosticsOpen =
+          hash === "#deep-diagnostics"
+            ? true
             : resetMissing
-              ? "performance"
-              : prev.labSubTab
-          : resetMissing
-            ? "performance"
-            : prev.labSubTab;
-
-      const nextOverviewSub =
-        nextTab === "overview"
-          ? isOverviewSubTab(subParam)
-            ? subParam
+              ? false
+              : prev.deepDiagnosticsOpen;
+        let nextSelectedIssueCode =
+          issueParam !== null
+            ? issueParam || null
             : resetMissing
-              ? "race_sim"
-              : prev.overviewSub
-          : resetMissing
-            ? "race_sim"
-            : prev.overviewSub;
+              ? null
+              : prev.selectedIssueCode;
 
-      const isNetwork = nextTab === "lab" && nextLabSub === "network";
+        if (tabParam === "lab") {
+          if (subParam === "network") {
+            nextTab = "explore";
+            nextExploreSub = "network";
+          } else if (subParam === "quality") {
+            nextTab = "explore";
+            nextExploreSub = "quality";
+          } else if (subParam === "diagnostics") {
+            nextTab = "trust";
+            nextDeepDiagnosticsOpen = true;
+          } else {
+            nextTab = "trust";
+          }
+        } else if (tabParam === "readiness") {
+          if (issueParam !== null || hash === "#issues") {
+            nextTab = "explore";
+            nextExploreSub = "quality";
+            nextSelectedIssueCode = issueParam || null;
+          } else {
+            nextTab = "trust";
+          }
+        } else if (tabParam === "overview") {
+          if (subParam === "eda_history") {
+            nextTab = "explore";
+            nextExploreSub = "quality";
+          } else if (subParam === "club_strength" || Boolean(clubParam)) {
+            nextTab = "overview";
+            nextClubProfileOpen = true;
+          } else {
+            nextTab = "overview";
+            nextClubProfileOpen = false;
+          }
+        } else if (tabParam === "explore") {
+          nextTab = "explore";
+          nextExploreSub =
+            subParam === "quality"
+              ? "quality"
+              : subParam === "network"
+                ? "network"
+                : resetMissing
+                  ? "network"
+                  : prev.exploreSub;
+        } else if (tabParam === "trust") {
+          nextTab = "trust";
+        } else if (tabParam === "predict") {
+          nextTab = "predict";
+        } else if (isLabTab(tabParam)) {
+          nextTab = tabParam;
+        } else if (resetMissing) {
+          nextTab = "predict";
+        }
 
-      return {
-        activeTab: nextTab,
-        labSubTab: nextLabSub,
-        overviewSub: nextOverviewSub,
-        ...(seasonParam
-          ? { season: seasonParam }
-          : isPopState
-            ? { season: "2026/27" }
+        let nextPredictMode: PredictMode = prev.predictMode;
+        if (modeParam === "replay" || modeParam === "verify") {
+          nextPredictMode = "replay";
+        } else if (modeParam === "upcoming") {
+          nextPredictMode = "upcoming";
+        } else if (matchParam) {
+          if (inferredSeason && inferredSeason !== latestSeasonRef.current) {
+            nextPredictMode = "replay";
+          } else {
+            nextPredictMode = "upcoming";
+          }
+        } else if (nextTab === "predict" && resetMissing) {
+          nextPredictMode = "upcoming";
+        }
+
+        const isNetwork = nextTab === "explore" && nextExploreSub === "network";
+
+        return {
+          activeTab: nextTab,
+          exploreSub: nextExploreSub,
+          predictMode: nextPredictMode,
+          clubProfileOpen: nextClubProfileOpen,
+          deepDiagnosticsOpen: nextDeepDiagnosticsOpen,
+          selectedIssueCode: nextSelectedIssueCode,
+          ...(effectiveSeasonParam
+            ? { season: effectiveSeasonParam }
+            : isPopState
+              ? { season: latestSeasonRef.current }
+              : {}),
+          ...(nextTab === "overview" && clubParam ? { selectedClub: clubParam } : {}),
+          ...(isNetwork
+            ? {
+                networkClub: clubParam || (resetMissing ? null : prev.networkClub),
+                networkView: viewParam || (resetMissing ? "force" : prev.networkView),
+                prSeason: prSeasonParam || (resetMissing ? "all" : prev.prSeason),
+              }
             : {}),
-        ...(nextTab === "overview" && clubParam ? { selectedClub: clubParam } : {}),
-        ...(isNetwork
-          ? {
-              networkClub: clubParam || (resetMissing ? null : prev.networkClub),
-              networkView: viewParam || (resetMissing ? "force" : prev.networkView),
-              prSeason: prSeasonParam || (resetMissing ? "all" : prev.prSeason),
-            }
-          : {}),
-        ...(homeParam ? { homeTeam: homeParam } : {}),
-        ...(awayParam ? { awayTeam: awayParam } : {}),
-        inspectMatchId: matchParam || null,
-        returnContext: null,
-      };
-    });
-  }, []);
+          ...(homeParam ? { homeTeam: homeParam } : {}),
+          ...(awayParam ? { awayTeam: awayParam } : {}),
+          ...(nextPredictMode === "replay"
+            ? { whatIfOpen: false, whatIf: ZERO_WHAT_IF }
+            : {}),
+          inspectMatchId: matchParam || null,
+          returnContext: null,
+        };
+      });
+    },
+    [],
+  );
 
   // Track browser Back/Forward popstate
   useEffect(() => {
@@ -174,10 +254,25 @@ function HomePageContent() {
       return;
     }
 
+    if (
+      !isInitialHydrationRef.current &&
+      typeof window !== "undefined" &&
+      lastWrittenQueryRef.current !== null &&
+      searchKey !== window.location.search.replace(/^\?/, "")
+    ) {
+      return;
+    }
+
     const isInitial = isInitialHydrationRef.current;
     if (isInitial) {
       isInitialHydrationRef.current = false;
-      urlHadSeasonRef.current = Boolean(new URLSearchParams(searchKey).get("season"));
+      const initialParams = new URLSearchParams(searchKey);
+      const initialSeason = initialParams.get("season");
+      const initialMatch =
+        initialParams.get("match") ?? initialParams.get("match_id");
+      urlHadSeasonRef.current = Boolean(
+        initialSeason || inferSeasonFromMatchId(initialMatch),
+      );
     }
 
     lastWrittenQueryRef.current = null;
@@ -186,8 +281,9 @@ function HomePageContent() {
     const snap = useDashboardStore.getState();
     prevNavRef.current = {
       tab: snap.activeTab,
-      sub: snap.labSubTab,
-      overviewSub: snap.overviewSub,
+      exploreSub: snap.exploreSub,
+      clubProfileOpen: snap.clubProfileOpen,
+      predictMode: snap.predictMode,
     };
     setHydratedKey(searchKey);
   }, [searchKey, applySearch]);
@@ -198,14 +294,18 @@ function HomePageContent() {
 
     const params = new URLSearchParams();
     params.set("tab", activeTab);
-    if (activeTab === "overview") {
-      params.set("sub", overviewSub);
-      if (overviewSub === "club_strength" && selectedClub) {
+
+    if (activeTab === "predict") {
+      if (predictMode === "replay") {
+        params.set("mode", "replay");
+      }
+    } else if (activeTab === "overview") {
+      if (clubProfileOpen && selectedClub) {
         params.set("club", selectedClub);
       }
-    } else if (activeTab === "lab") {
-      params.set("sub", labSubTab);
-      if (labSubTab === "network") {
+    } else if (activeTab === "explore") {
+      params.set("sub", exploreSub);
+      if (exploreSub === "network") {
         if (networkClub) {
           params.set("club", networkClub);
         }
@@ -215,29 +315,39 @@ function HomePageContent() {
         if (prSeason) {
           params.set("pr_season", prSeason);
         }
+      } else if (exploreSub === "quality" && selectedIssueCode) {
+        params.set("issue", selectedIssueCode);
       }
     }
+
     if (season) {
       params.set("season", season);
     }
     params.set("home", homeTeam);
     params.set("away", awayTeam);
-    if (inspectMatchId) {
+    if (activeTab === "predict" && inspectMatchId) {
       params.set("match", inspectMatchId);
     }
-
-    const nextSearch = params.toString();
-    const nextUrl = `${window.location.pathname}?${nextSearch}${window.location.hash}`;
-    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     const prevNav = prevNavRef.current;
     const navChanged =
       prevNav !== null &&
       (prevNav.tab !== activeTab ||
-        (activeTab === "lab" && prevNav.sub !== labSubTab) ||
-        (activeTab === "overview" && prevNav.overviewSub !== overviewSub));
+        (activeTab === "explore" && prevNav.exploreSub !== exploreSub) ||
+        (activeTab === "overview" && prevNav.clubProfileOpen !== clubProfileOpen) ||
+        (activeTab === "predict" && prevNav.predictMode !== predictMode));
 
-    prevNavRef.current = { tab: activeTab, sub: labSubTab, overviewSub };
+    prevNavRef.current = {
+      tab: activeTab,
+      exploreSub,
+      clubProfileOpen,
+      predictMode,
+    };
+
+    const preservedHash = navChanged ? "" : window.location.hash;
+    const nextSearch = params.toString();
+    const nextUrl = `${window.location.pathname}?${nextSearch}${preservedHash}`;
+    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
 
     if (isPopStateRef.current) {
       isPopStateRef.current = false;
@@ -260,8 +370,10 @@ function HomePageContent() {
     hydratedKey,
     searchKey,
     activeTab,
-    labSubTab,
-    overviewSub,
+    exploreSub,
+    predictMode,
+    clubProfileOpen,
+    selectedIssueCode,
     season,
     selectedClub,
     networkClub,
@@ -276,6 +388,12 @@ function HomePageContent() {
     queryKey: ["meta"],
     queryFn: () => forecastApi.getMeta(),
   });
+
+  useEffect(() => {
+    if (metaQuery.data?.latest_season) {
+      latestSeasonRef.current = metaQuery.data.latest_season;
+    }
+  }, [metaQuery.data?.latest_season]);
 
   // Real-time smart polling: check lightweight data_version every 30s and on window focus
   const versionQuery = useQuery({
@@ -327,6 +445,19 @@ function HomePageContent() {
       useDashboardStore.setState({ season: metaQuery.data.latest_season });
     }
   }, [urlReady, metaQuery.data, season]);
+
+  // Scroll to target anchor (#deep-diagnostics or #issues) after hydration if present
+  useEffect(() => {
+    if (!urlReady) return;
+    const hash = window.location.hash;
+    if (hash === "#deep-diagnostics" || hash === "#issues") {
+      const targetId = hash.slice(1);
+      const el = document.getElementById(targetId);
+      if (el) {
+        el.scrollIntoView({ behavior: "smooth", block: "start" });
+      }
+    }
+  }, [urlReady, activeTab, exploreSub]);
 
   // Background prefetch Tab 2 overview for active season
   useEffect(() => {
@@ -390,8 +521,8 @@ function HomePageContent() {
             />
           ) : null}
           {activeTab === "overview" ? <LeagueOverviewView meta={metaQuery.data} /> : null}
-          {activeTab === "readiness" ? <ReadinessView /> : null}
-          {activeTab === "lab" ? <AnalyticsLabView meta={metaQuery.data} /> : null}
+          {activeTab === "trust" ? <ModelTrustView meta={metaQuery.data} /> : null}
+          {activeTab === "explore" ? <DataExploreView meta={metaQuery.data} /> : null}
         </div>
       </main>
     </div>

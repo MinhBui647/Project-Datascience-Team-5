@@ -170,7 +170,7 @@ export function ScoreMatrixHeatmap({
         Top 6 tỷ số khả dĩ nhất
       </div>
       <div className="grid grid-cols-3 sm:grid-cols-6 gap-2">
-        {topScores.map((s, idx) => {
+        {topScores.slice(0, 6).map((s, idx) => {
           const outcomeLabel =
             s.home_goals > s.away_goals
               ? "Chủ"

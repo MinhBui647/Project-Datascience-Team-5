@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo } from "react";
+import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import type { CustomSeriesRenderItemReturn, EChartsOption, TooltipComponentOption } from "echarts";
 import { Activity, ArrowDownRight, ArrowUpRight, TrendingDown, TrendingUp } from "lucide-react";
@@ -85,12 +85,13 @@ export function TrueStrengthPanel({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
 
   const selectedClub = propSelectedClub ?? storeClub;
   const onSelectClub = propOnSelectClub ?? storeSetClub;
   const isExpert = audienceMode === "expert";
   const palette = getLabPalette(theme);
+  const [dumbbellOpen, setDumbbellOpen] = useState(false);
 
   const query = useQuery({
     queryKey: ["system", "club-intel"],
@@ -372,7 +373,7 @@ export function TrueStrengthPanel({
               ? "Kiểm tra file strength_current.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
               : "Chưa có dữ liệu đánh giá thực lực. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
           }
-          onReset={() => setActiveTab("readiness")}
+          onReset={() => openDataQuality()}
           resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
@@ -383,6 +384,45 @@ export function TrueStrengthPanel({
     data.strength_condition,
     data.readiness_verdict,
     isExpert,
+  );
+  const selectedRow =
+    sortedRows.find((r) => r.team === selectedClub) ?? sortedRows[0];
+
+  const dumbbellLegend = (
+    <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full border-2 bg-surface"
+          style={{ borderColor: palette.textSecondary }}
+        />
+        BXH thực
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: palette.emerald }}
+        />
+        {isExpert ? "Thực lực cao hơn (≥ +3)" : "Đá hay hơn BXH (≥ +3)"}
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: palette.violetText }}
+        />
+        Top 1–6 / Khớp thực lực
+      </span>
+      <span className="inline-flex items-center gap-1.5">
+        <span
+          aria-hidden="true"
+          className="inline-block h-2.5 w-2.5 rounded-full"
+          style={{ backgroundColor: palette.amber }}
+        />
+        Điểm vượt thực lực (≤ −3)
+      </span>
+    </div>
   );
 
   return (
@@ -399,7 +439,7 @@ export function TrueStrengthPanel({
               </h3>
               <button
                 type="button"
-                onClick={() => setActiveTab("readiness")}
+                onClick={() => openDataQuality()}
                 className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 title={
                   data.strength_condition
@@ -417,61 +457,120 @@ export function TrueStrengthPanel({
               </button>
             </div>
             <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
-              Biểu đồ Dumbbell xếp hạng 1 ở trên cùng: đường nối xanh cho thấy CLB đang đá hay hơn vị trí BXH; đường cam là CLB có điểm số vượt thực lực.
+              Đánh giá mức độ phản ánh giữa thứ hạng hiện tại và chất lượng lối chơi nền tảng; đường nối xanh cho thấy CLB đang đá hay hơn vị trí BXH, đường cam là CLB có điểm số vượt thực lực.
             </p>
           </div>
 
           <button
             type="button"
-            onClick={() => setActiveTab("readiness")}
+            onClick={() => openDataQuality()}
             className="inline-flex min-h-[44px] md:min-h-[28px] items-center rounded-lg border border-hairline bg-subtle px-3 py-1 text-xs font-medium text-ink-secondary hover:text-ink hover:border-hairline-strong cursor-pointer"
           >
             {isExpert ? "Kiểm định Readiness →" : "Xem chất lượng dữ liệu →"}
           </button>
         </div>
 
-        <div className="p-4 sm:p-5 space-y-2">
-          <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 text-xs text-ink-secondary">
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full border-2 bg-surface"
-                style={{ borderColor: palette.textSecondary }}
-              />
-              BXH thực
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: palette.emerald }}
-              />
-              {isExpert ? "Thực lực cao hơn (≥ +3)" : "Đá hay hơn BXH (≥ +3)"}
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: palette.violetText }}
-              />
-              Top 1–6 / Khớp thực lực
-            </span>
-            <span className="inline-flex items-center gap-1.5">
-              <span
-                aria-hidden="true"
-                className="inline-block h-2.5 w-2.5 rounded-full"
-                style={{ backgroundColor: palette.amber }}
-              />
-              Điểm vượt thực lực (≤ −3)
-            </span>
-          </div>
+        <div className="p-4 sm:p-5 space-y-4">
+          {selectedRow ? (
+            <div className="rounded-xl border border-hairline bg-subtle/50 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+              <div className="flex items-start gap-3 min-w-0">
+                <ClubCrest teamName={selectedRow.team} size="md" />
+                <div className="min-w-0 space-y-1">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-sm font-bold text-ink">{selectedRow.team}</span>
+                    <Badge
+                      tone={
+                        selectedRow.rank_gap >= 3
+                          ? "positive"
+                          : selectedRow.rank_gap <= -3
+                            ? "warning"
+                            : "neutral"
+                      }
+                      size="sm"
+                    >
+                      {selectedRow.rank_gap > 0
+                        ? `+${selectedRow.rank_gap} bậc so với BXH`
+                        : selectedRow.rank_gap < 0
+                          ? `${selectedRow.rank_gap} bậc so với BXH`
+                          : "Khớp thứ hạng thực lực"}
+                    </Badge>
+                  </div>
+                  <p className="text-xs text-ink-secondary max-w-[68ch]">
+                    {selectedRow.verdict
+                      ? sanitizeAudienceText(selectedRow.verdict, isExpert)
+                      : "Chỉ số nền tảng đang bám sát thứ hạng hiện tại."}
+                  </p>
+                </div>
+              </div>
 
-          <EChartBase
-            option={option}
-            height={390}
-            onEvents={chartEvents}
-            ariaLabel="Biểu đồ Dumbbell so sánh thứ hạng thực tế và thực lực thật của 20 CLB"
-          />
+              <div className="grid grid-cols-3 gap-2.5 shrink-0">
+                <div className="rounded-lg border border-hairline bg-surface px-3 py-2">
+                  <div className="text-xs text-ink-muted">BXH thực tế</div>
+                  <div className="font-mono text-sm font-bold text-ink mt-0.5">
+                    #{selectedRow.table_rank}{" "}
+                    <span className="text-xs font-normal text-ink-muted">
+                      ({selectedRow.points}đ)
+                    </span>
+                  </div>
+                </div>
+                <div className="rounded-lg border border-hairline bg-surface px-3 py-2">
+                  <div className="text-xs text-ink-muted">
+                    {isExpert ? "Tầm thật" : "Thực lực thật"}
+                  </div>
+                  <div className="font-mono text-sm font-bold text-positive-ink mt-0.5">
+                    #{selectedRow.true_strength_rank}
+                  </div>
+                </div>
+                <div className="rounded-lg border border-hairline bg-surface px-3 py-2">
+                  <div className="text-xs text-ink-muted">Dự phóng</div>
+                  <div className="font-mono text-sm font-bold text-ink mt-0.5">
+                    {selectedRow.projected_points !== null
+                      ? `${selectedRow.projected_points.toFixed(1)}đ`
+                      : "—"}
+                  </div>
+                </div>
+              </div>
+            </div>
+          ) : null}
+
+          {isExpert ? (
+            <div className="space-y-2">
+              {dumbbellLegend}
+              <EChartBase
+                option={option}
+                height={390}
+                onEvents={chartEvents}
+                ariaLabel="Biểu đồ Dumbbell so sánh thứ hạng thực tế và thực lực thật của 20 CLB"
+              />
+            </div>
+          ) : (
+            <details
+              open={dumbbellOpen}
+              onToggle={(e) => {
+                const next = e.currentTarget.open;
+                if (next !== dumbbellOpen) setDumbbellOpen(next);
+              }}
+              className="rounded-xl border border-hairline bg-subtle/30"
+            >
+              <summary className="flex min-h-[44px] md:min-h-[36px] cursor-pointer items-center justify-between gap-2 px-4 py-2 text-xs font-semibold text-ink hover:bg-subtle/60 rounded-xl">
+                <span>Xem biểu đồ đối chiếu 20 CLB (BXH thực tế vs Thực lực thật)</span>
+                <span className="text-ink-muted font-normal">
+                  {dumbbellOpen ? "Thu gọn" : "Mở rộng"}
+                </span>
+              </summary>
+              {dumbbellOpen ? (
+                <div className="p-4 pt-2 space-y-2 border-t border-hairline">
+                  {dumbbellLegend}
+                  <EChartBase
+                    option={option}
+                    height={390}
+                    onEvents={chartEvents}
+                    ariaLabel="Biểu đồ Dumbbell so sánh thứ hạng thực tế và thực lực thật của 20 CLB"
+                  />
+                </div>
+              ) : null}
+            </details>
+          )}
         </div>
       </div>
 

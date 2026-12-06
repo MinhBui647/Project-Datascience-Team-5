@@ -209,6 +209,7 @@ export function ReadinessEvidenceCharts({
           markLine: {
             silent: true,
             symbol: "none",
+            label: { show: false },
             lineStyle: {
               color: palette.borderStrong,
               type: "dashed",
@@ -440,7 +441,7 @@ export function ReadinessEvidenceCharts({
         label: {
           show: true,
           position: "right" as const,
-          color: raw >= 0.25 ? palette.rose : palette.textSecondary,
+          color: raw >= 0.25 ? palette.roseText : palette.textSecondary,
           fontFamily: CHART_FONT_MONO,
           fontSize: 12,
           formatter: () =>
@@ -510,7 +511,7 @@ export function ReadinessEvidenceCharts({
             lineStyle: { color: palette.rose, type: "dashed", width: 1.8 },
             label: {
               formatter: "Mốc 0,25",
-              color: palette.rose,
+              color: palette.roseText,
               fontFamily: CHART_FONT_MONO,
               fontSize: 12,
               position: "insideEndTop",

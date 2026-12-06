@@ -5,10 +5,10 @@ import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import {
   useDashboardStore,
   ZERO_WHAT_IF,
-  type StoryId,
+  type ExploreSubTab,
   type LabTab,
-  type LabSubTab,
-  type OverviewSubTab,
+  type PredictMode,
+  type StoryId,
   type WhatIfState,
 } from "@/stores/useDashboardStore";
 import { Badge } from "@/components/ui/Badge";
@@ -18,8 +18,10 @@ interface StoryStepSpec {
   title: string;
   narration: string;
   tab: LabTab;
-  subTab?: LabSubTab;
-  overviewSub?: OverviewSubTab;
+  exploreSub?: ExploreSubTab;
+  predictMode?: PredictMode;
+  clubProfileOpen?: boolean;
+  deepDiagnosticsOpen?: boolean;
   season?: string;
   homeTeam?: string;
   awayTeam?: string;
@@ -59,6 +61,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration:
             "Mô hình tổng hợp sức mạnh tích lũy, phong độ 5 trận và lợi thế sân nhà để đưa ra tỷ lệ Chủ thắng / Hòa / Khách thắng cùng kịch bản tỷ số khả dĩ nhất.",
           tab: "predict",
+          predictMode: "upcoming",
           season: latestSeason,
           homeTeam: "Arsenal",
           awayTeam: "Manchester City",
@@ -71,6 +74,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
             ? "Khi giả định Arsenal tăng phong độ (+100 Elo, +0.4 xG, +0.5 nhịp ghi bàn), xác suất thắng nhảy vọt — thanh Trước → Sau cho thấy ngay độ nhạy của mô hình."
             : "Khi giả định Arsenal tăng phong độ (+100 sức mạnh, +0.4 bàn kỳ vọng, +0.5 nhịp ghi bàn), xác suất thắng tăng rõ rệt — thanh Trước → Sau thể hiện trực tiếp độ nhạy dự báo.",
           tab: "predict",
+          predictMode: "upcoming",
           season: latestSeason,
           homeTeam: "Arsenal",
           awayTeam: "Manchester City",
@@ -87,9 +91,9 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
         {
           title: `Đối chiếu trên đường đua mùa ${latestSeason}`,
           narration:
-            "Chuyển sang Tab Giải đấu để xem vị trí thực tế của hai đội trên BXH và chuỗi điểm tích lũy qua từng vòng đấu.",
+            "Chuyển sang Tab Mùa giải để xem vị trí thực tế của hai đội trên BXH và chuỗi điểm tích lũy qua từng vòng đấu.",
           tab: "overview",
-          overviewSub: "race_sim",
+          clubProfileOpen: false,
           season: latestSeason,
           selectedClub: "Arsenal",
         },
@@ -98,8 +102,8 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration: isExpert
             ? "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0011)."
             : "Kiểm định thực nghiệm chưa thấy bằng chứng việc thêm lịch sử đối đầu trực tiếp hay mạng lưới đối đầu giúp tăng độ chuẩn xác ngoài sức mạnh tích lũy và phong độ gần đây.",
-          tab: "lab",
-          subTab: "diagnostics",
+          tab: "trust",
+          deepDiagnosticsOpen: true,
         },
       ],
     },
@@ -110,8 +114,8 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
         {
           title: "Lọc các trận Mô hình tự tin nhưng đoán sai",
           narration: `Trên ${testTxt}, bộ lọc 'Big Upset' gom các trận đội được đánh giá thắng ≥ 50% nhưng lại sẩy chân.`,
-          tab: "lab",
-          subTab: "performance",
+          tab: "trust",
+          deepDiagnosticsOpen: true,
           testOutcomeFilter: "upset",
         },
         {
@@ -119,6 +123,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration:
             "Ví dụ cặp Manchester City vs Tottenham (2024/25): trước giờ bóng lăn Mô hình đánh giá chủ nhà thắng 66.6%, nhưng bóng đá luôn có biến số như thẻ đỏ hay dứt điểm đột biến.",
           tab: "predict",
+          predictMode: "replay",
           season: "2024/25",
           homeTeam: "Manchester City",
           awayTeam: "Tottenham",
@@ -131,8 +136,8 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration: isExpert
             ? "Biểu đồ Calibration cho thấy sai lệch hiệu chuẩn TB 3,9%; ở ngưỡng dự báo 55–65%, chủ nhà thắng thực tế 46,5–57,1% (hơi thấp hơn mức dự báo)."
             : "Biểu đồ kiểm định độ tự tin cho thấy sai lệch trung bình 3,9%; ở nhóm dự báo 55–65%, tỷ lệ thắng thực tế là 46,5–57,1% (hơi thấp hơn mức dự báo).",
-          tab: "lab",
-          subTab: "performance",
+          tab: "trust",
+          deepDiagnosticsOpen: false,
           testOutcomeFilter: "all",
         },
         {
@@ -140,8 +145,8 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration: isExpert
             ? "Kiểm định 9 giả thuyết cho thấy chỉ Elo (H1), phong độ 5 trận (H2) và xG (H3) giảm Log Loss có ý nghĩa thống kê; các nhóm còn lại được loại để mô hình gọn và tránh rò rỉ tương lai."
             : "Kiểm định 9 yếu tố cho thấy chỉ sức mạnh dài hạn, phong độ 5 trận và chất lượng cơ hội ghi bàn giúp tăng độ chuẩn xác rõ rệt; các yếu tố dư thừa được loại bỏ để mô hình gọn nhẹ.",
-          tab: "lab",
-          subTab: "diagnostics",
+          tab: "trust",
+          deepDiagnosticsOpen: true,
         },
       ],
     },
@@ -154,7 +159,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration:
             "Mùa 2020/21 phần lớn trận đá không khán giả ghi nhận tỷ lệ chủ nhà thắng giảm còn 37,9% (so với TB 46,0% các mùa còn lại).",
           tab: "overview",
-          overviewSub: "race_sim",
+          clubProfileOpen: false,
           season: "2020/21",
           selectedClub: "Liverpool",
         },
@@ -162,7 +167,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           title: `Dấu ấn -2.4% trên biểu đồ ${seasonsTxt}`,
           narration: `Nhìn xuống biểu đồ ${seasonsTxt}: 2020/21 là mùa duy nhất trong lịch sử EPL cột lợi thế sân nhà (Chủ thắng % – Khách thắng %) rơi xuống mức âm.`,
           tab: "overview",
-          overviewSub: "race_sim",
+          clubProfileOpen: false,
           season: "2020/21",
           selectedClub: "Manchester City",
         },
@@ -171,14 +176,15 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
           narration: isExpert
             ? "Phát hiện này thúc đẩy nhóm kiểm định 9 giả thuyết đặc trưng bóng đá: giả thuyết biến động lợi thế sân nhà (H5) không đạt ý nghĩa thống kê, trong khi Elo (H1), Phong độ 5 trận (H2) và xG (H3) mới là 3 động lực giá trị nhất."
             : "Phát hiện này thúc đẩy nhóm kiểm định 9 yếu tố bóng đá: biến động lợi thế sân nhà theo mùa không đủ ổn định để cải thiện dự báo, trong khi sức mạnh dài hạn, phong độ 5 trận và chất lượng cơ hội ghi bàn mới là 3 động lực giá trị nhất.",
-          tab: "lab",
-          subTab: "diagnostics",
+          tab: "trust",
+          deepDiagnosticsOpen: true,
         },
         {
           title: `Quay lại mùa hiện tại ${latestSeason}`,
           narration:
             "Sau mùa 2020/21 (-2,4%), chênh lệch chủ–khách trở lại dương (+6,1% ở 2024/25; +12,6% ở 2025/26) nhưng vẫn biến động qua từng mùa.",
           tab: "predict",
+          predictMode: "upcoming",
           season: latestSeason,
           homeTeam: "Liverpool",
           awayTeam: "Chelsea",
@@ -222,12 +228,14 @@ export function StoryStepper({ meta }: { meta?: MetaResponse }) {
     if (!st) return;
     setStoryContext({
       activeTab: st.tab,
+      predictMode: st.predictMode ?? "upcoming",
+      clubProfileOpen: st.clubProfileOpen ?? false,
+      deepDiagnosticsOpen: st.deepDiagnosticsOpen ?? false,
       inspectMatchId: st.inspectMatchId ?? null,
       returnContext: null,
       whatIfOpen: st.whatIfOpen ?? false,
       whatIf: st.whatIf ?? ZERO_WHAT_IF,
-      ...(st.subTab ? { labSubTab: st.subTab } : {}),
-      ...(st.overviewSub ? { overviewSub: st.overviewSub } : {}),
+      ...(st.exploreSub ? { exploreSub: st.exploreSub } : {}),
       ...(st.season ? { season: st.season } : {}),
       ...(st.homeTeam ? { homeTeam: st.homeTeam } : {}),
       ...(st.awayTeam ? { awayTeam: st.awayTeam } : {}),

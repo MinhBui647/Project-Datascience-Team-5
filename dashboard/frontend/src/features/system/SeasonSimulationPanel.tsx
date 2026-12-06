@@ -23,6 +23,7 @@ export interface SeasonSimulationPanelProps {
   selectedClub?: string;
   onSelectClub?: (team: string) => void;
   latestMatchDate?: string | null;
+  embedded?: boolean;
 }
 
 /**
@@ -94,11 +95,12 @@ export function SeasonSimulationPanel({
   selectedClub: propSelectedClub,
   onSelectClub: propOnSelectClub,
   latestMatchDate,
+  embedded = false,
 }: SeasonSimulationPanelProps) {
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
 
   const [mobileProbMetric, setMobileProbMetric] = useState<MobileProbMetric>("top4");
 
@@ -149,34 +151,40 @@ export function SeasonSimulationPanel({
   }, [sortedRows]);
 
   if (isLoading) {
-    return <LoadingSkeleton variant="table" rows={5} />;
+    return embedded ? (
+      <div className="p-5">
+        <LoadingSkeleton variant="table" rows={5} />
+      </div>
+    ) : (
+      <LoadingSkeleton variant="table" rows={5} />
+    );
   }
 
   if (error) {
-    return (
+    const errNode = (
       <ErrorBanner
         title="Không thể tải dữ liệu mô phỏng mùa giải"
         message={error instanceof Error ? error.message : "Đã xảy ra lỗi khi gọi API."}
         onRetry={handleRetry}
       />
     );
+    return embedded ? <div className="p-5">{errNode}</div> : errNode;
   }
 
   if (!data || !data.available || sortedRows.length === 0) {
-    return (
-      <div className="dash-card">
-        <EmptyState
-          title="Chưa có dữ liệu mô phỏng mùa giải"
-          description={
-            isExpert
-              ? "Mô-đun 6 chưa ghi nhận kết quả mô phỏng Monte Carlo. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
-              : "Chưa ghi nhận kết quả mô phỏng mùa giải. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
-          }
-          onReset={() => setActiveTab("readiness")}
-          resetLabel="Xem Chất lượng dữ liệu"
-        />
-      </div>
+    const emptyNode = (
+      <EmptyState
+        title="Chưa có dữ liệu mô phỏng mùa giải"
+        description={
+          isExpert
+            ? "Mô-đun 6 chưa ghi nhận kết quả mô phỏng Monte Carlo. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+            : "Chưa ghi nhận kết quả mô phỏng mùa giải. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+        }
+        onReset={() => openDataQuality()}
+        resetLabel="Xem Chất lượng dữ liệu"
+      />
     );
+    return embedded ? emptyNode : <div className="dash-card">{emptyNode}</div>;
   }
 
   const scaleSpan = maxScale - minScale;
@@ -194,49 +202,67 @@ export function SeasonSimulationPanel({
       : `Số liệu mô phỏng tính đến ${formatDateVi(simDate)} (${data.n_sims.toLocaleString("vi-VN")} lượt)`
     : `Mô phỏng ${data.n_sims.toLocaleString("vi-VN")} lượt`;
 
-  return (
-    <div className="dash-card">
-      <div className="dash-card-header">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Trophy size={16} className="text-positive-mark shrink-0" />
-            <h3 className="dash-card-title flex items-center gap-1.5">
-              <span>Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</span>
-              <TermHelp term="monte_carlo" />
-            </h3>
-            <Badge tone="warning" size="sm" className="text-xs whitespace-normal text-left">
-              {simCutoffLabel}
-            </Badge>
-            {data.readiness_verdict ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab("readiness")}
-                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
-                title="Mở tab Chất lượng dữ liệu để xem kiểm định điều kiện"
-              >
-                <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
-                  {formatReadinessLabel(data.readiness_verdict, isExpert)}
-                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
-                </Badge>
-              </button>
-            ) : null}
+  const content = (
+    <>
+      {!embedded ? (
+        <div className="dash-card-header">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Trophy size={16} className="text-positive-mark shrink-0" />
+              <h3 className="dash-card-title flex items-center gap-1.5">
+                <span>Mô phỏng bảng xếp hạng cuối mùa (Monte Carlo)</span>
+                <TermHelp term="monte_carlo" />
+              </h3>
+              <Badge tone="warning" size="sm" className="text-xs whitespace-normal text-left">
+                {simCutoffLabel}
+              </Badge>
+              {data.readiness_verdict ? (
+                <button
+                  type="button"
+                  onClick={() => openDataQuality()}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
+                  title="Mở tab Chất lượng dữ liệu để xem kiểm định điều kiện"
+                >
+                  <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
+                    {formatReadinessLabel(data.readiness_verdict, isExpert)}
+                    <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  </Badge>
+                </button>
+              ) : null}
+            </div>
+            <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
+              Xếp hạng theo điểm kỳ vọng ({data.n_sims.toLocaleString("vi-VN")} lượt mô phỏng). Bấm chọn CLB để đồng bộ phân tích.
+            </p>
           </div>
-          <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+              <span className="inline-block h-2 w-5 rounded-full bg-info-mark/40 border border-info-mark/60" />
+              Khoảng P10–P90
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-positive-mark" />
+              Điểm kỳ vọng
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-subtle/30 px-4 sm:px-5 py-2.5 text-xs text-ink-muted">
+          <p className="max-w-[68ch]">
             Xếp hạng theo điểm kỳ vọng ({data.n_sims.toLocaleString("vi-VN")} lượt mô phỏng). Bấm chọn CLB để đồng bộ phân tích.
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+              <span className="inline-block h-2 w-5 rounded-full bg-info-mark/40 border border-info-mark/60" />
+              Khoảng P10–P90
+            </span>
+            <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
+              <span className="inline-block h-2.5 w-2.5 rounded-full bg-positive-mark" />
+              Điểm kỳ vọng
+            </span>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
-            <span className="inline-block h-2 w-5 rounded-full bg-info-mark/40 border border-info-mark/60" />
-            Khoảng P10–P90
-          </span>
-          <span className="inline-flex items-center gap-1.5 rounded-md border border-hairline bg-subtle px-2 py-1">
-            <span className="inline-block h-2.5 w-2.5 rounded-full bg-positive-mark" />
-            Điểm kỳ vọng
-          </span>
-        </div>
-      </div>
+      )}
 
       {/* Bộ chuyển nhanh cột xác suất trên màn hình nhỏ (< 640px) */}
       <div className="flex sm:hidden items-center justify-between gap-2 border-b border-hairline bg-subtle/40 px-3 py-2 text-xs">
@@ -521,20 +547,22 @@ export function SeasonSimulationPanel({
               </strong>
             </span>
           ) : null}
-          <span>
-            {isExpert ? (
-              <>
-                Readiness:{" "}
+          {!embedded ? (
+            <span>
+              {isExpert ? (
+                <>
+                  Readiness:{" "}
+                  <strong className="text-ink-secondary">
+                    {data.readiness_verdict ?? "N/A"}
+                  </strong>
+                </>
+              ) : (
                 <strong className="text-ink-secondary">
-                  {data.readiness_verdict ?? "N/A"}
+                  {formatReadinessLabel(data.readiness_verdict, false)}
                 </strong>
-              </>
-            ) : (
-              <strong className="text-ink-secondary">
-                {formatReadinessLabel(data.readiness_verdict, false)}
-              </strong>
-            )}
-          </span>
+              )}
+            </span>
+          ) : null}
           {hasFallback ? (
             <span className="text-warning-ink">
               {isExpert
@@ -543,14 +571,18 @@ export function SeasonSimulationPanel({
             </span>
           ) : null}
         </div>
-        <button
-          type="button"
-          onClick={() => setActiveTab("readiness")}
-          className="inline-flex min-h-[44px] md:min-h-[28px] items-center text-info-ink hover:underline font-medium cursor-pointer"
-        >
-          {isExpert ? "Chi tiết kiểm định Readiness →" : "Xem chất lượng dữ liệu →"}
-        </button>
+        {!embedded ? (
+          <button
+            type="button"
+            onClick={() => openDataQuality()}
+            className="inline-flex min-h-[44px] md:min-h-[28px] items-center text-info-ink hover:underline font-medium cursor-pointer"
+          >
+            {isExpert ? "Chi tiết kiểm định Readiness →" : "Xem chất lượng dữ liệu →"}
+          </button>
+        ) : null}
       </div>
-    </div>
+    </>
   );
+
+  return embedded ? content : <div className="dash-card">{content}</div>;
 }

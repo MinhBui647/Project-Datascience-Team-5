@@ -72,7 +72,7 @@ export function ScheduleDifficultyPanel({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
 
   const isControlledClub = propSelectedClub !== undefined;
   const selectedClub = propSelectedClub ?? storeClub;
@@ -389,7 +389,7 @@ export function ScheduleDifficultyPanel({
               ? "Kiểm tra file schedule_difficulty.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
               : "Chưa ghi nhận dữ liệu lịch thi đấu sắp tới. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
           }
-          onReset={() => setActiveTab("readiness")}
+          onReset={() => openDataQuality()}
           resetLabel="Mở Chất lượng dữ liệu"
         />
       </div>
@@ -400,7 +400,7 @@ export function ScheduleDifficultyPanel({
 
   return (
     <div className="grid grid-cols-1 xl:grid-cols-12 gap-5">
-      <div className="dash-card xl:col-span-7">
+      <div className="dash-card xl:col-span-7 xl:order-2">
         <div className="dash-card-header">
           <div>
             <div className="flex flex-wrap items-center gap-2">
@@ -409,7 +409,7 @@ export function ScheduleDifficultyPanel({
               {data.readiness_verdict ? (
                 <button
                   type="button"
-                  onClick={() => setActiveTab("readiness")}
+                  onClick={() => openDataQuality()}
                   className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
                 >
                   <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
@@ -444,7 +444,7 @@ export function ScheduleDifficultyPanel({
         </div>
       </div>
 
-      <div className="xl:col-span-5 space-y-5">
+      <div className="xl:col-span-5 xl:order-1 space-y-5">
         {activeRow ? (
           <div className="dash-card">
             <div className="dash-card-header">

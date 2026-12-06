@@ -70,12 +70,14 @@ function formatPct(val: number | null, digits = 1): string {
 
 export function TrackRecordGateCard({
   pipelineBaseCount,
+  mode = "full",
 }: {
   pipelineBaseCount?: number;
+  mode?: "full" | "live4a-only";
 } = {}) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
   const isExpert = audienceMode === "expert";
   const [showLive4a, setShowLive4a] = useState(false);
 
@@ -83,6 +85,7 @@ export function TrackRecordGateCard({
     queryKey: ["system", "track-record"],
     queryFn: () => forecastApi.getSystemTrackRecord(),
     staleTime: 60_000,
+    enabled: mode === "full" || isExpert,
   });
 
   const palette = getLabPalette(theme);
@@ -247,6 +250,10 @@ export function TrackRecordGateCard({
     };
   }, [data, palette, theme]);
 
+  if (mode === "live4a-only" && !isExpert) {
+    return null;
+  }
+
   if (isLoading && !data) {
     return <LoadingSkeleton variant="cards" rows={2} />;
   }
@@ -316,7 +323,8 @@ export function TrackRecordGateCard({
 
   return (
     <section className="space-y-4">
-      {/* Khối 1: Trạng thái Cổng Kiểm chứng Thực chiến (Track Record Gate) */}
+      {mode === "full" ? (
+      /* Khối 1: Trạng thái Cổng Kiểm chứng Thực chiến (Track Record Gate) */
       <div className="rounded-xl border border-hairline bg-surface p-5 space-y-4">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div className="flex items-center gap-2">
@@ -387,7 +395,7 @@ export function TrackRecordGateCard({
 
               <button
                 type="button"
-                onClick={() => setActiveTab("readiness")}
+                onClick={() => openDataQuality()}
                 className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-warning-border bg-surface px-3 py-1.5 text-xs font-semibold text-ink hover:bg-elevated cursor-pointer shrink-0"
               >
                 <span>Xem chất lượng dữ liệu</span>
@@ -421,6 +429,7 @@ export function TrackRecordGateCard({
           </div>
         )}
       </div>
+      ) : null}
 
       {/* Khối 2 (Chỉ ở Chuyên sâu KHDL, mặc định thu gọn): Đối chiếu Tập kiểm thử mở rộng Live 4a */}
       {isExpert ? (

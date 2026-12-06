@@ -36,6 +36,7 @@ export interface RankProbabilityHeatmapProps {
   onRetry?: () => void;
   selectedClub?: string;
   onSelectClub?: (team: string) => void;
+  embedded?: boolean;
 }
 
 const RANKS = Array.from({ length: 20 }, (_, i) => String(i + 1));
@@ -75,12 +76,13 @@ export function RankProbabilityHeatmap({
   onRetry,
   selectedClub: propSelectedClub,
   onSelectClub: propOnSelectClub,
+  embedded = false,
 }: RankProbabilityHeatmapProps) {
   const theme = useDashboardStore((s) => s.theme);
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const storeClub = useDashboardStore((s) => s.selectedClub);
   const storeSetClub = useDashboardStore((s) => s.setSelectedClub);
-  const setActiveTab = useDashboardStore((s) => s.setActiveTab);
+  const openDataQuality = useDashboardStore((s) => s.openDataQuality);
 
   const isMobile = useSyncExternalStore(
     subscribeMobileMedia,
@@ -508,70 +510,92 @@ export function RankProbabilityHeatmap({
   );
 
   if (isLoading) {
-    return <LoadingSkeleton variant="overview" />;
+    return embedded ? (
+      <div className="p-5">
+        <LoadingSkeleton variant="overview" />
+      </div>
+    ) : (
+      <LoadingSkeleton variant="overview" />
+    );
   }
 
   if (error) {
-    return (
+    const errNode = (
       <ErrorBanner
         title="Không thể tải ma trận xác suất thứ hạng"
         message={error instanceof Error ? error.message : "Đã xảy ra lỗi khi gọi API."}
         onRetry={handleRetry}
       />
     );
+    return embedded ? <div className="p-5">{errNode}</div> : errNode;
   }
 
   if (!data || !data.available || !option) {
-    return (
-      <div className="dash-card">
-        <EmptyState
-          title="Chưa có ma trận xác suất thứ hạng 20×20"
-          description={
-            isExpert
-              ? "Kiểm tra file season_rank_probs.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
-              : "Chưa có dữ liệu ma trận xác suất. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
-          }
-          onReset={() => setActiveTab("readiness")}
-          resetLabel="Mở tab Chất lượng dữ liệu"
-        />
-      </div>
+    const emptyNode = (
+      <EmptyState
+        title="Chưa có ma trận xác suất thứ hạng 20×20"
+        description={
+          isExpert
+            ? "Kiểm tra file season_rank_probs.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+            : "Chưa có dữ liệu ma trận xác suất. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+        }
+        onReset={() => openDataQuality()}
+        resetLabel="Mở tab Chất lượng dữ liệu"
+      />
     );
+    return embedded ? emptyNode : <div className="dash-card">{emptyNode}</div>;
   }
 
-  return (
-    <div className="dash-card">
-      <div className="dash-card-header">
-        <div>
-          <div className="flex flex-wrap items-center gap-2">
-            <Grid3x3 size={16} className="text-info-mark shrink-0" />
-            <h3 className="dash-card-title">Bản đồ nhiệt xác suất thứ hạng 20 × 20</h3>
-            {data.readiness_verdict ? (
-              <button
-                type="button"
-                onClick={() => setActiveTab("readiness")}
-                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
-              >
-                <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
-                  {formatReadinessLabel(data.readiness_verdict, isExpert)}
-                  <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
-                </Badge>
-              </button>
-            ) : null}
+  const content = (
+    <>
+      {!embedded ? (
+        <div className="dash-card-header">
+          <div>
+            <div className="flex flex-wrap items-center gap-2">
+              <Grid3x3 size={16} className="text-info-mark shrink-0" />
+              <h3 className="dash-card-title">Bản đồ nhiệt xác suất thứ hạng 20 × 20</h3>
+              {data.readiness_verdict ? (
+                <button
+                  type="button"
+                  onClick={() => openDataQuality()}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 cursor-pointer group"
+                >
+                  <Badge tone={getReadinessTone(data.readiness_verdict)} size="sm">
+                    {formatReadinessLabel(data.readiness_verdict, isExpert)}
+                    <ArrowUpRight size={12} className="opacity-75 group-hover:translate-x-0.5 transition-transform" />
+                  </Badge>
+                </button>
+              ) : null}
+            </div>
+            <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
+              Phân phối xác suất kết thúc ở từng vị trí từ hạng 1 đến 20 (sắp theo điểm kỳ vọng). Đường đứt nét ngăn vùng Top 4 &amp; Xuống hạng.
+            </p>
           </div>
-          <p className="dash-card-subtitle mt-0.5 max-w-[68ch]">
+
+          <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
+            <Badge tone="positive" size="sm">
+              Top 4 (1–4)
+            </Badge>
+            <Badge tone="negative" size="sm">
+              Xuống hạng (18–20)
+            </Badge>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b border-hairline bg-subtle/30 px-4 sm:px-5 py-2.5 text-xs text-ink-muted">
+          <p className="max-w-[68ch]">
             Phân phối xác suất kết thúc ở từng vị trí từ hạng 1 đến 20 (sắp theo điểm kỳ vọng). Đường đứt nét ngăn vùng Top 4 &amp; Xuống hạng.
           </p>
+          <div className="flex flex-wrap items-center gap-2">
+            <Badge tone="positive" size="sm">
+              Top 4 (1–4)
+            </Badge>
+            <Badge tone="negative" size="sm">
+              Xuống hạng (18–20)
+            </Badge>
+          </div>
         </div>
-
-        <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">
-          <Badge tone="positive" size="sm">
-            Top 4 (1–4)
-          </Badge>
-          <Badge tone="negative" size="sm">
-            Xuống hạng (18–20)
-          </Badge>
-        </div>
-      </div>
+      )}
 
       {isMobile ? (
         <div className="p-3.5 space-y-3">
@@ -688,6 +712,8 @@ export function RankProbabilityHeatmap({
           </p>
         </div>
       )}
-    </div>
+    </>
   );
+
+  return embedded ? content : <div className="dash-card">{content}</div>;
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   ArrowRight,
@@ -31,6 +32,8 @@ export interface LineupTacticsPanelProps {
   homeTeam: string;
   awayTeam: string;
   matchId?: string | null;
+  embedded?: boolean;
+  hideAbsences?: boolean;
 }
 
 const POSITION_GROUPS = [
@@ -410,12 +413,16 @@ function ClubPrepColumn({
   roleLabel,
   fallbackTeamName,
   isExpert,
+  hideAbsences = false,
 }: {
   prep: ClubMatchPrep | null;
   roleLabel: "Đội nhà" | "Đội khách";
   fallbackTeamName: string;
   isExpert: boolean;
+  hideAbsences?: boolean;
 }) {
+  const [benchOpen, setBenchOpen] = useState(false);
+
   if (!prep) {
     return (
       <div className="rounded-xl border border-hairline bg-surface p-5">
@@ -540,6 +547,7 @@ function ClubPrepColumn({
         )}
 
         {/* Khung TÁCH RIÊNG: Vắng mặt (Chấn thương / Treo giò) */}
+        {!hideAbsences ? (
         <div className="rounded-xl border border-negative-border bg-negative-bg/40 p-3.5 space-y-2">
           <div className="flex items-center justify-between gap-2">
             <div className="flex items-center gap-2 text-xs font-semibold text-negative-ink">
@@ -592,41 +600,52 @@ function ClubPrepColumn({
             </p>
           )}
         </div>
+        ) : null}
 
-        {/* Danh sách dự bị trong <details> */}
+        {/* Danh sách dự bị */}
         {prep.bench.length > 0 ? (
-          <details className="group rounded-lg border border-hairline bg-subtle/30 px-3.5 py-2.5">
-            <summary className="flex min-h-[44px] md:min-h-[28px] cursor-pointer list-none items-center justify-between text-xs font-semibold text-ink-secondary hover:text-ink">
+          <div className="rounded-lg border border-hairline bg-subtle/30 px-3.5 py-2.5">
+            <button
+              type="button"
+              aria-expanded={benchOpen}
+              onClick={() => setBenchOpen((v) => !v)}
+              className="flex min-h-[44px] md:min-h-[28px] w-full cursor-pointer items-center justify-between text-xs font-semibold text-ink-secondary hover:text-ink"
+            >
               <span>Xem danh sách dự bị ({prep.bench.length} cầu thủ)</span>
               <ChevronDown
                 size={15}
-                className="text-ink-muted transition-transform group-open:rotate-180"
+                className={cn(
+                  "text-ink-muted transition-transform",
+                  benchOpen && "rotate-180",
+                )}
               />
-            </summary>
-            <div className="mt-3 space-y-1.5 border-t border-hairline pt-2.5">
-              {prep.bench.map((player) => (
-                <div
-                  key={`bench-${player.element}-${player.name}`}
-                  className="flex items-center justify-between gap-2 text-xs py-1"
-                >
-                  <div className="flex items-center gap-2 min-w-0">
-                    <span className="font-mono text-xs text-ink-muted w-9 shrink-0">
-                      {player.position || "—"}
+            </button>
+            {benchOpen ? (
+              <div className="mt-3 space-y-1.5 border-t border-hairline pt-2.5">
+                {prep.bench.map((player) => (
+                  <div
+                    key={`bench-${player.element}-${player.name}`}
+                    className="flex items-center justify-between gap-2 text-xs py-1"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <span className="font-mono text-xs text-ink-muted w-9 shrink-0">
+                        {player.position || "—"}
+                      </span>
+                      <span className="truncate text-ink">{player.name}</span>
+                      {player.availability && player.availability !== "ok" ? (
+                        <Badge tone="warning" size="sm">
+                          {player.availability}
+                        </Badge>
+                      ) : null}
+                    </div>
+                    <span className="font-mono text-xs tabular-nums text-ink-muted shrink-0">
+                      {Math.round(player.p_start * 100)}%
                     </span>
-                    <span className="truncate text-ink">{player.name}</span>
-                    {player.availability && player.availability !== "ok" ? (
-                      <Badge tone="warning" size="sm">
-                        {player.availability}
-                      </Badge>
-                    ) : null}
                   </div>
-                  <span className="font-mono text-xs tabular-nums text-ink-muted shrink-0">
-                    {Math.round(player.p_start * 100)}%
-                  </span>
-                </div>
-              ))}
-            </div>
-          </details>
+                ))}
+              </div>
+            ) : null}
+          </div>
         ) : null}
       </div>
 
@@ -649,6 +668,8 @@ export function LineupTacticsPanel({
   homeTeam,
   awayTeam,
   matchId,
+  embedded = false,
+  hideAbsences = false,
 }: LineupTacticsPanelProps) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const isExpert = audienceMode === "expert";
@@ -663,6 +684,7 @@ export function LineupTacticsPanel({
       }),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
+    enabled: Boolean(homeTeam && awayTeam) && homeTeam !== awayTeam,
   });
 
   if (isLoading && !data) {
@@ -700,6 +722,62 @@ export function LineupTacticsPanel({
 
   const fixtureContextText =
     fixtureParts.length > 0 ? ` (${fixtureParts.join(" · ")})` : "";
+
+  const columnsContent = (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
+      <ClubPrepColumn
+        prep={data.home}
+        roleLabel="Đội nhà"
+        fallbackTeamName={homeTeam}
+        isExpert={isExpert}
+        hideAbsences={hideAbsences}
+      />
+      <ClubPrepColumn
+        prep={data.away}
+        roleLabel="Đội khách"
+        fallbackTeamName={awayTeam}
+        isExpert={isExpert}
+        hideAbsences={hideAbsences}
+      />
+    </div>
+  );
+
+  if (embedded) {
+    return (
+      <section className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <Users size={15} className="text-positive-ink shrink-0" />
+            <h3 className="text-sm font-semibold text-ink">
+              {isExpert
+                ? "Đội hình dự kiến (4b) & Khuyến nghị chiến thuật (4c)"
+                : "Đội hình dự kiến & Khuyến nghị chiến thuật"}
+            </h3>
+            <Badge tone={isMatchedFixture ? "positive" : "neutral"} size="sm">
+              {isMatchedFixture
+                ? "Khớp lịch sắp đá"
+                : "Tham khảo theo lịch riêng"}
+            </Badge>
+          </div>
+        </div>
+
+        {!isMatchedFixture ? (
+          <div
+            role="status"
+            className="rounded-xl border border-warning-border bg-warning-bg/60 px-4 py-3 text-xs text-warning-ink flex items-start gap-2.5"
+          >
+            <Info size={15} className="mt-0.5 shrink-0" />
+            <p className="leading-relaxed max-w-[68ch]">
+              Đội hình &amp; khuyến nghị theo lịch sắp đá thật của từng đội
+              {fixtureContextText} — mang tính tham khảo lực lượng hiện có.
+            </p>
+          </div>
+        ) : null}
+
+        {columnsContent}
+      </section>
+    );
+  }
 
   return (
     <section className="space-y-3">
@@ -745,19 +823,8 @@ export function LineupTacticsPanel({
           </span>
         </summary>
 
-        <div className="border-t border-hairline p-4 sm:p-5 grid grid-cols-1 xl:grid-cols-2 gap-5">
-          <ClubPrepColumn
-            prep={data.home}
-            roleLabel="Đội nhà"
-            fallbackTeamName={homeTeam}
-            isExpert={isExpert}
-          />
-          <ClubPrepColumn
-            prep={data.away}
-            roleLabel="Đội khách"
-            fallbackTeamName={awayTeam}
-            isExpert={isExpert}
-          />
+        <div className="border-t border-hairline p-4 sm:p-5">
+          {columnsContent}
         </div>
       </details>
     </section>

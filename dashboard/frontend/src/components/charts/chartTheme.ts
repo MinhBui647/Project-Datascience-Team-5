@@ -29,6 +29,7 @@ export interface LabChartPalette {
   violetText: string;
   amber: string;
   rose: string;
+  roseText: string;
   sky: string;
   neutral: string;
 }
@@ -50,6 +51,7 @@ export function getLabPalette(mode: "dark" | "light"): LabChartPalette {
       violetText: "#A78BFA",
       amber: "#F59E0B",
       rose: "#F43F5E",
+      roseText: "#FB7185",
       sky: "#38BDF8",
       neutral: "#94A3B8",
     };
@@ -69,6 +71,7 @@ export function getLabPalette(mode: "dark" | "light"): LabChartPalette {
     violetText: "#6D28D9",
     amber: "#D97706",
     rose: "#E11D48",
+    roseText: "#BE123C",
     sky: "#0284C7",
     neutral: "#475569",
   };

@@ -372,7 +372,7 @@ export function SeasonRaceChart({
             })}
           </div>
           <div className="mt-3 pt-2.5 border-t border-hairline px-2 text-xs text-ink-muted">
-            Bấm vào CLB để xem hồ sơ chi tiết hoặc chọn tab &ldquo;Thực lực &amp; Phong cách CLB&rdquo;.
+            Bấm vào tên CLB trong Bảng xếp hạng để mở Hồ sơ CLB.
           </div>
         </div>
       </div>

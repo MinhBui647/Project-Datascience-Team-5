@@ -6,7 +6,7 @@ import {
   Activity,
   BookOpen,
   ChevronDown,
-  ClipboardCheck,
+  Compass,
   Moon,
   RefreshCw,
   ShieldCheck,
@@ -24,10 +24,10 @@ const TABS: ReadonlyArray<{
   shortLabel: string;
   icon: typeof Sparkles;
 }> = [
-  { id: "predict", label: "Phân tích & Dự đoán", shortLabel: "Dự đoán", icon: Sparkles },
-  { id: "overview", label: "Toàn cảnh mùa giải & CLB", shortLabel: "Giải đấu & CLB", icon: Trophy },
-  { id: "readiness", label: "Chất lượng dữ liệu", shortLabel: "Chất lượng dữ liệu", icon: ClipboardCheck },
-  { id: "lab", label: "Độ tin cậy Mô hình & Góc KHDL", shortLabel: "Độ tin cậy", icon: ShieldCheck },
+  { id: "predict", label: "Dự đoán trận đấu", shortLabel: "Dự đoán", icon: Sparkles },
+  { id: "overview", label: "Đua vô địch & Hồ sơ CLB", shortLabel: "Mùa giải", icon: Trophy },
+  { id: "trust", label: "Độ tin cậy mô hình", shortLabel: "Độ tin cậy", icon: ShieldCheck },
+  { id: "explore", label: "Mạng lưới & Chất lượng dữ liệu", shortLabel: "Khám phá dữ liệu", icon: Compass },
 ];
 
 export function AppHeader({
@@ -55,7 +55,7 @@ export function AppHeader({
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const toggleAudienceMode = useDashboardStore((s) => s.toggleAudienceMode);
   const activeTab = useDashboardStore((s) => s.activeTab);
-  const labSubTab = useDashboardStore((s) => s.labSubTab);
+  const exploreSub = useDashboardStore((s) => s.exploreSub);
   const setActiveTab = useDashboardStore((s) => s.setActiveTab);
   const season = useDashboardStore((s) => s.season);
   const setSeason = useDashboardStore((s) => s.setSeason);
@@ -64,8 +64,10 @@ export function AppHeader({
   const closeStory = useDashboardStore((s) => s.closeStory);
 
   const seasons = meta?.seasons ?? (season ? [season] : []);
-  const showSeasonSelect = activeTab === "predict" || activeTab === "overview"
-    || (activeTab === "lab" && labSubTab === "quality");
+  const showSeasonSelect =
+    activeTab === "predict" ||
+    activeTab === "overview" ||
+    (activeTab === "explore" && exploreSub === "quality");
 
   useEffect(() => {
     if (!refreshFeedback) return;

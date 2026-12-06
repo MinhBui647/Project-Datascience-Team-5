@@ -21,12 +21,14 @@ export function RollingGoalsPanel({
   nTest,
   theme,
   audienceMode,
+  mode = "both",
 }: {
   rollingAccuracy?: RollingAccuracyPoint[];
   goalAverages?: GoalAverageComparison | null;
   nTest?: number;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
+  mode?: "both" | "rolling-only" | "goals-only";
 }) {
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
@@ -178,61 +180,68 @@ export function RollingGoalsPanel({
     : 0;
   const maxGoalAbsDiff = Math.max(Math.abs(homeGoalDiff), Math.abs(awayGoalDiff));
 
+  const rollingCard = rollingOption ? (
+    <div className="dash-card">
+      <div className="dash-card-header">
+        <div>
+          <h3 className="dash-card-title">
+            Độ chính xác trượt 38 trận (Test)
+          </h3>
+          <p className="dash-card-subtitle">
+            {isExpert
+              ? "Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"
+              : "Theo dõi độ ổn định trên 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"}
+          </p>
+        </div>
+        <Badge tone="neutral">{isExpert ? "Window = 38" : "38 trận gần nhất"}</Badge>
+      </div>
+      <div className="dash-card-body">
+        <EChartBase
+          option={rollingOption}
+          height={250}
+          ariaLabel="Độ chính xác trượt 38 trận trên tập Test"
+        />
+      </div>
+    </div>
+  ) : null;
+
+  const goalsCard =
+    goalsOption && goalAverages ? (
+      <div className="dash-card">
+        <div className="dash-card-header">
+          <div>
+            <h3 className="dash-card-title">
+              Bàn thắng TB: Dự đoán vs Thực tế
+            </h3>
+            <p className="dash-card-subtitle">
+              {isExpert
+                ? `Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test"})`
+                : `So sánh số bàn thắng trung bình dự kiến của mô hình với tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận` : "tập kiểm định"})`}
+            </p>
+          </div>
+          <Badge tone={maxGoalAbsDiff <= 0.08 ? "positive" : "warning"}>
+            Nhà {homeGoalDiff >= 0 ? "+" : ""}
+            {homeGoalDiff.toFixed(3)} · Khách {awayGoalDiff >= 0 ? "+" : ""}
+            {awayGoalDiff.toFixed(3)}
+          </Badge>
+        </div>
+        <div className="dash-card-body">
+          <EChartBase
+            option={goalsOption}
+            height={250}
+            ariaLabel="So sánh bàn thắng trung bình dự đoán và thực tế"
+          />
+        </div>
+      </div>
+    ) : null;
+
+  if (mode === "rolling-only") return rollingCard;
+  if (mode === "goals-only") return goalsCard;
+
   return (
     <div className="grid grid-cols-1 xl:grid-cols-2 gap-5">
-      {rollingOption ? (
-        <div className="dash-card">
-          <div className="dash-card-header">
-            <div>
-              <h3 className="dash-card-title">
-                Độ chính xác trượt 38 trận (Test)
-              </h3>
-              <p className="dash-card-subtitle">
-                {isExpert
-                  ? "Theo dõi độ ổn định H/D/A theo cửa sổ trượt 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"
-                  : "Theo dõi độ ổn định trên 38 trận liên tiếp (~3.8 vòng đấu) so với mốc ngẫu nhiên 33.3%"}
-              </p>
-            </div>
-            <Badge tone="neutral">{isExpert ? "Window = 38" : "38 trận gần nhất"}</Badge>
-          </div>
-          <div className="dash-card-body">
-            <EChartBase
-              option={rollingOption}
-              height={250}
-              ariaLabel="Độ chính xác trượt 38 trận trên tập Test"
-            />
-          </div>
-        </div>
-      ) : null}
-
-      {goalsOption && goalAverages ? (
-        <div className="dash-card">
-          <div className="dash-card-header">
-            <div>
-              <h3 className="dash-card-title">
-                Bàn thắng TB: Dự đoán vs Thực tế
-              </h3>
-              <p className="dash-card-subtitle">
-                {isExpert
-                  ? `Kiểm tra thiên lệch quy mô bàn thắng giữa kỳ vọng của mô hình Poisson và tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận Test` : "tập Test"})`
-                  : `So sánh số bàn thắng trung bình dự kiến của mô hình với tỷ số thực tế (${nTest ? `${nTest.toLocaleString("vi-VN")} trận` : "tập kiểm định"})`}
-              </p>
-            </div>
-            <Badge tone={maxGoalAbsDiff <= 0.08 ? "positive" : "warning"}>
-              Nhà {homeGoalDiff >= 0 ? "+" : ""}
-              {homeGoalDiff.toFixed(3)} · Khách {awayGoalDiff >= 0 ? "+" : ""}
-              {awayGoalDiff.toFixed(3)}
-            </Badge>
-          </div>
-          <div className="dash-card-body">
-            <EChartBase
-              option={goalsOption}
-              height={250}
-              ariaLabel="So sánh bàn thắng trung bình dự đoán và thực tế"
-            />
-          </div>
-        </div>
-      ) : null}
+      {rollingCard}
+      {goalsCard}
     </div>
   );
 }

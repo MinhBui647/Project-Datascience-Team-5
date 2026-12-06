@@ -53,6 +53,11 @@ export function ClubPossessionEda({ data, venue, onVenueChange, teams, onTeamCha
         ...(v === "home" || venue === "away" ? { markLine: { silent: true, symbol: "none", lineStyle: { color: palette.borderStrong, type: "dotted" as const }, label: { show: false }, data: [{ yAxis: 50 }] } } : {}),
       })),
     };
+    const latestTeamSeason = data.possession_scatter
+      .filter((p) => p.team === data.team)
+      .map((p) => p.season)
+      .sort()
+      .at(-1);
     const scatter: EChartsOption = {
       tooltip: { ...getLabTooltipStyle(theme), trigger: "item", formatter: (params: unknown) => {
         const p = params as { data?: { value: (number | string)[] } };
@@ -62,7 +67,7 @@ export function ClubPossessionEda({ data, venue, onVenueChange, teams, onTeamCha
       grid: { top: 32, left: 16, right: 18, bottom: 32, containLabel: true },
       xAxis: { type: "value", min: 0, max: 100, name: "Kiểm soát bóng (%)", nameLocation: "middle", nameGap: 30, nameTextStyle: { color: palette.textMuted, fontSize: 12 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12, hideOverlap: true }, splitLine: { lineStyle: { color: palette.hairline } } },
       yAxis: { type: "value", min: 0, name: xgLabel, nameTextStyle: { color: palette.textMuted, fontSize: 12, align: "left" }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 }, splitLine: { lineStyle: { color: palette.hairline } } },
-      series: [{ name: "Đội–mùa", type: "scatter", data: data.possession_scatter.map(p => ({ name: `${p.team} ${p.season}`, value: [p.possession, p.xg, p.team, p.season, p.n], symbolSize: p.team === data.team ? 15 : 8, itemStyle: { color: p.team === data.team ? palette.emerald : palette.neutral, opacity: p.team === data.team ? 1 : 0.38 }, label: { show: p.team === data.team, formatter: p.team, position: "top", color: palette.textPrimary, fontSize: 12 } })), itemStyle: { color: palette.emerald }, emphasis: { focus: "self", scale: 1.3 } }],
+      series: [{ name: "Đội–mùa", type: "scatter", labelLayout: { hideOverlap: true }, data: data.possession_scatter.map(p => ({ name: `${p.team} ${p.season}`, value: [p.possession, p.xg, p.team, p.season, p.n], symbolSize: p.team === data.team ? 15 : 8, itemStyle: { color: p.team === data.team ? palette.emerald : palette.neutral, opacity: p.team === data.team ? 1 : 0.38 }, label: { show: p.team === data.team && p.season === latestTeamSeason, formatter: p.team, position: "top", distance: 8, color: palette.textPrimary, backgroundColor: palette.surface, borderRadius: 3, padding: [2, 4], fontSize: 12 } })), itemStyle: { color: palette.emerald }, emphasis: { focus: "self", scale: 1.3 } }],
     };
     return { bySeason, scatter };
   }, [data, venue, theme, palette, xgLabel]);

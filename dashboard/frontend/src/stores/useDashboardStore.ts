@@ -3,9 +3,9 @@
 import { create } from "zustand";
 import { persist } from "zustand/middleware";
 
-export type LabTab = "predict" | "overview" | "readiness" | "lab";
-export type LabSubTab = "performance" | "diagnostics" | "network" | "quality";
-export type OverviewSubTab = "race_sim" | "club_strength" | "eda_history";
+export type LabTab = "predict" | "overview" | "trust" | "explore";
+export type ExploreSubTab = "network" | "quality";
+export type PredictMode = "upcoming" | "replay";
 export type AudienceMode = "general" | "expert";
 export type ThemeMode = "dark" | "light";
 export type StoryId = "title_clash" | "big_upset" | "covid_shock";
@@ -30,7 +30,8 @@ export const ZERO_WHAT_IF: WhatIfState = {
 
 export interface ReturnContext {
   tab: LabTab;
-  subTab?: LabSubTab;
+  exploreSub?: ExploreSubTab;
+  clubProfileOpen?: boolean;
   label: string;
 }
 
@@ -38,8 +39,11 @@ interface DashboardState {
   theme: ThemeMode;
   audienceMode: AudienceMode;
   activeTab: LabTab;
-  labSubTab: LabSubTab;
-  overviewSub: OverviewSubTab;
+  exploreSub: ExploreSubTab;
+  predictMode: PredictMode;
+  clubProfileOpen: boolean;
+  deepDiagnosticsOpen: boolean;
+  selectedIssueCode: string | null;
   season: string;
   selectedClub: string;
   networkClub: string | null;
@@ -61,8 +65,19 @@ interface DashboardState {
   setAudienceMode: (mode: AudienceMode) => void;
   toggleAudienceMode: () => void;
   setActiveTab: (tab: LabTab) => void;
-  setLabSubTab: (sub: LabSubTab) => void;
-  setOverviewSub: (sub: OverviewSubTab) => void;
+  setExploreSub: (sub: ExploreSubTab) => void;
+  setPredictMode: (mode: PredictMode) => void;
+  selectReplayMatch: (
+    matchId: string,
+    home: string,
+    away: string,
+    season?: string | null,
+  ) => void;
+  setClubProfileOpen: (open: boolean) => void;
+  setDeepDiagnosticsOpen: (open: boolean) => void;
+  setSelectedIssueCode: (code: string | null) => void;
+  openDataQuality: (issueCode?: string | null) => void;
+  openTrust: (deep?: boolean) => void;
   setSeason: (season: string) => void;
   setSelectedClub: (club: string) => void;
   setNetworkClub: (club: string | null) => void;
@@ -85,8 +100,11 @@ interface DashboardState {
         | "storyId"
         | "storyStep"
         | "activeTab"
-        | "labSubTab"
-        | "overviewSub"
+        | "exploreSub"
+        | "predictMode"
+        | "clubProfileOpen"
+        | "deepDiagnosticsOpen"
+        | "selectedIssueCode"
         | "season"
         | "selectedClub"
         | "networkClub"
@@ -121,8 +139,11 @@ export const useDashboardStore = create<DashboardState>()(
       theme: "dark",
       audienceMode: "general",
       activeTab: "predict",
-      labSubTab: "performance",
-      overviewSub: "race_sim",
+      exploreSub: "network",
+      predictMode: "upcoming",
+      clubProfileOpen: false,
+      deepDiagnosticsOpen: false,
+      selectedIssueCode: null,
       season: "2026/27",
       selectedClub: "Arsenal",
       networkClub: null,
@@ -147,9 +168,60 @@ export const useDashboardStore = create<DashboardState>()(
         set((s) => ({
           audienceMode: s.audienceMode === "general" ? "expert" : "general",
         })),
+
       setActiveTab: (activeTab) => set({ activeTab }),
-      setLabSubTab: (labSubTab) => set({ activeTab: "lab", labSubTab }),
-      setOverviewSub: (overviewSub) => set({ activeTab: "overview", overviewSub }),
+
+      setExploreSub: (exploreSub) =>
+        set({
+          activeTab: "explore",
+          exploreSub,
+        }),
+
+      setPredictMode: (predictMode) =>
+        set((s) =>
+          predictMode === "replay"
+            ? {
+                predictMode: "replay",
+                inspectMatchId: s.predictMode === "replay" ? s.inspectMatchId : null,
+                whatIfOpen: false,
+                whatIf: ZERO_WHAT_IF,
+              }
+            : {
+                predictMode: "upcoming",
+                inspectMatchId: null,
+              },
+        ),
+
+      selectReplayMatch: (matchId, home, away, season) =>
+        set({
+          activeTab: "predict",
+          predictMode: "replay",
+          inspectMatchId: matchId,
+          homeTeam: home,
+          awayTeam: away,
+          ...(season ? { season } : {}),
+          whatIfOpen: false,
+          whatIf: ZERO_WHAT_IF,
+        }),
+
+      setClubProfileOpen: (clubProfileOpen) => set({ clubProfileOpen }),
+      setDeepDiagnosticsOpen: (deepDiagnosticsOpen) => set({ deepDiagnosticsOpen }),
+      setSelectedIssueCode: (selectedIssueCode) => set({ selectedIssueCode }),
+
+      openDataQuality: (issueCode) =>
+        set({
+          activeTab: "explore",
+          exploreSub: "quality",
+          ...(issueCode !== undefined ? { selectedIssueCode: issueCode } : {}),
+        }),
+
+      openTrust: (deep) =>
+        set((s) => ({
+          activeTab: "trust",
+          ...(deep !== undefined ? { deepDiagnosticsOpen: deep } : {}),
+          ...(deep === undefined ? { deepDiagnosticsOpen: s.deepDiagnosticsOpen } : {}),
+        })),
+
       setSeason: (season) =>
         set({ season, inspectMatchId: null, returnContext: null }),
       setSelectedClub: (selectedClub) => set({ selectedClub }),
@@ -194,6 +266,7 @@ export const useDashboardStore = create<DashboardState>()(
       predictWithClub: (team, opponent, season) =>
         set((s) => ({
           activeTab: "predict",
+          predictMode: "upcoming",
           season: season ?? s.season,
           homeTeam: team,
           awayTeam: opponent,
@@ -205,6 +278,7 @@ export const useDashboardStore = create<DashboardState>()(
       inspectMatchup: (home, away, season, matchId, returnCtx) =>
         set({
           activeTab: "predict",
+          predictMode: matchId ? "replay" : "upcoming",
           season,
           homeTeam: home,
           awayTeam: away,
@@ -221,7 +295,12 @@ export const useDashboardStore = create<DashboardState>()(
           if (!s.returnContext) return s;
           return {
             activeTab: s.returnContext.tab,
-            ...(s.returnContext.subTab ? { labSubTab: s.returnContext.subTab } : {}),
+            ...(s.returnContext.exploreSub
+              ? { exploreSub: s.returnContext.exploreSub }
+              : {}),
+            ...(s.returnContext.clubProfileOpen !== undefined
+              ? { clubProfileOpen: s.returnContext.clubProfileOpen }
+              : {}),
             returnContext: null,
           };
         }),
@@ -229,7 +308,7 @@ export const useDashboardStore = create<DashboardState>()(
       inspectClubHistory: (team) =>
         set({
           activeTab: "overview",
-          overviewSub: "club_strength",
+          clubProfileOpen: true,
           selectedClub: team,
         }),
     }),

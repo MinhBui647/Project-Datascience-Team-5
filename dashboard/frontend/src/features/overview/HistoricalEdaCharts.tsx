@@ -1,30 +1,37 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { EChartsOption } from "echarts";
-import { ArrowUpRight, ChevronDown, ChevronUp } from "lucide-react";
+import { useQueries } from "@tanstack/react-query";
+import type { EChartsOption, TooltipComponentOption } from "echarts";
+import { ArrowUpRight, ChevronDown, ChevronUp, Plus, X } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
   SERIES_PALETTE,
   getLabPalette,
   getLabTooltipStyle,
+  getSmartTooltipPosition,
 } from "@/components/charts/chartTheme";
 import { Badge } from "@/components/ui/Badge";
 import { ClubCrest } from "@/components/ui/ClubCrest";
 import { SegmentedControl } from "@/components/ui/SegmentedControl";
+import { forecastApi } from "@/lib/api";
 import type { AudienceMode } from "@/stores/useDashboardStore";
-import type { ClubDetailResponse } from "@/types/forecast";
+import type { ClubDetailResponse, ClubInfo } from "@/types/forecast";
 
 type ClubChartTab = "elo" | "venue" | "seasons";
 
 export function HistoricalEdaCharts({
   clubDetail,
+  seasons,
+  clubs,
   theme,
   audienceMode,
   onPredictClub,
 }: {
   clubDetail?: ClubDetailResponse;
+  seasons?: string[];
+  clubs?: ClubInfo[];
   theme: "dark" | "light";
   audienceMode: AudienceMode;
   onPredictClub: (team: string, opponent: string) => void;
@@ -33,20 +40,148 @@ export function HistoricalEdaCharts({
   const isExpert = audienceMode === "expert";
   const [showAllMatches, setShowAllMatches] = useState(false);
   const [clubChartTab, setClubChartTab] = useState<ClubChartTab>("elo");
+  const [compareTeams, setCompareTeams] = useState<string[]>([]);
+
+  const effectiveCompareTeams = useMemo(() => {
+    const primary = clubDetail?.club.team_name;
+    return compareTeams.filter((t) => t !== primary).slice(0, 3);
+  }, [compareTeams, clubDetail?.club.team_name]);
+
+  const availableToCompare = useMemo(() => {
+    const primary = clubDetail?.club.team_name;
+    const pool = clubs?.map((c) => c.team_name) ?? [];
+    return pool.filter(
+      (name) => name !== primary && !effectiveCompareTeams.includes(name),
+    );
+  }, [clubs, clubDetail?.club.team_name, effectiveCompareTeams]);
+
+  const compareQueries = useQueries({
+    queries: effectiveCompareTeams.map((team) => ({
+      queryKey: ["club-detail", team, clubDetail?.season ?? ""],
+      queryFn: () => forecastApi.getClubDetail(team, clubDetail?.season),
+      enabled: Boolean(clubDetail && team),
+      staleTime: 60_000,
+    })),
+  });
+
+  const handleAddCompareTeam = (team: string) => {
+    if (!team || team === clubDetail?.club.team_name) return;
+    setCompareTeams((prev) => {
+      const cleaned = prev.filter((t) => t !== clubDetail?.club.team_name);
+      if (cleaned.includes(team) || cleaned.length >= 3) return cleaned;
+      return [...cleaned, team];
+    });
+  };
+
+  const handleRemoveCompareTeam = (team: string) => {
+    setCompareTeams((prev) => prev.filter((t) => t !== team));
+  };
 
   const clubEloOption = useMemo<EChartsOption | null>(() => {
     if (!clubDetail) return null;
+
+    const isComparing = effectiveCompareTeams.length > 0;
+
+    if (!isComparing) {
+      return {
+        tooltip: {
+          ...getLabTooltipStyle(theme),
+          position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
+          trigger: "axis",
+        },
+        grid: { top: 20, left: 20, right: 16, bottom: 16, containLabel: true },
+        xAxis: {
+          type: "category",
+          data: clubDetail.elo_history.map((h) => h.season),
+          axisLabel: {
+            interval: clubDetail.elo_history.length > 14 ? 2 : 0,
+            hideOverlap: true,
+            color: palette.textMuted,
+            fontFamily: CHART_FONT_MONO,
+            fontSize: 12,
+            rotate: 35,
+          },
+        },
+        yAxis: {
+          type: "value",
+          scale: true,
+          name: isExpert ? "Điểm Elo" : "Chỉ số sức mạnh",
+          nameLocation: "middle",
+          nameGap: 46,
+          nameTextStyle: { color: palette.textMuted, fontSize: 12 },
+          axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
+          splitLine: { lineStyle: { color: palette.hairline } },
+        },
+        series: [
+          {
+            name: clubDetail.club.team_name,
+            type: "line",
+            connectNulls: false,
+            data: clubDetail.elo_history.map((h) => h.end_elo),
+            smooth: true,
+            symbol: "circle",
+            symbolSize: 6,
+            itemStyle: { color: palette.emerald },
+            lineStyle: { width: 2.5, color: palette.emerald },
+            areaStyle: { color: palette.emerald, opacity: 0.08 },
+            markLine: {
+              silent: true,
+              symbol: "none",
+              lineStyle: {
+                type: "dashed",
+                color: palette.borderStrong,
+                width: 1.2,
+              },
+              label: {
+                formatter: isExpert ? "TB giải (1500)" : "Mức trung bình giải",
+                position: "insideEndTop",
+                color: palette.textMuted,
+                fontSize: 12,
+              },
+              data: [{ yAxis: 1500 }],
+            },
+          },
+        ],
+      };
+    }
+
+    const seasonSet = new Set<string>(seasons ?? []);
+    for (const h of clubDetail.elo_history) seasonSet.add(h.season);
+    for (const q of compareQueries) {
+      if (q.data?.elo_history) {
+        for (const h of q.data.elo_history) seasonSet.add(h.season);
+      }
+    }
+    const xAxisSeasons = [...seasonSet].sort();
+
+    const teamDetails: Array<{ team: string; detail: ClubDetailResponse }> = [
+      { team: clubDetail.club.team_name, detail: clubDetail },
+    ];
+    effectiveCompareTeams.forEach((team, idx) => {
+      const detail = compareQueries[idx]?.data;
+      if (detail) {
+        teamDetails.push({ team, detail });
+      }
+    });
+
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
       },
-      grid: { top: 20, left: 20, right: 16, bottom: 16, containLabel: true },
+      legend: {
+        top: 0,
+        type: "scroll",
+        itemGap: 14,
+        textStyle: { color: palette.textSecondary, fontSize: 12 },
+      },
+      grid: { top: 42, left: 20, right: 16, bottom: 16, containLabel: true },
       xAxis: {
         type: "category",
-        data: clubDetail.elo_history.map((h) => h.season),
+        data: xAxisSeasons,
         axisLabel: {
-          interval: clubDetail.elo_history.length > 14 ? 2 : 0,
+          interval: xAxisSeasons.length > 14 ? 2 : 0,
           hideOverlap: true,
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
@@ -64,38 +199,43 @@ export function HistoricalEdaCharts({
         axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
-      series: [
-        {
-          name: isExpert ? "Elo cuối mùa" : "Chỉ số sức mạnh",
-          type: "line",
+      series: teamDetails.map(({ team, detail }, idx) => {
+        const eloMap = new Map(detail.elo_history.map((h) => [h.season, h.end_elo]));
+        const color = idx === 0 ? palette.emerald : SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
+        return {
+          name: team,
+          type: "line" as const,
           connectNulls: false,
-          data: clubDetail.elo_history.map((h) => h.end_elo),
-          smooth: true,
+          data: xAxisSeasons.map((s) => eloMap.get(s) ?? null),
+          smooth: false,
           symbol: "circle",
-          symbolSize: 6,
-          itemStyle: { color: palette.emerald },
-          lineStyle: { width: 2.5, color: palette.emerald },
-          areaStyle: { color: palette.emerald, opacity: 0.08 },
-          markLine: {
-            silent: true,
-            symbol: "none",
-            lineStyle: {
-              type: "dashed",
-              color: palette.borderStrong,
-              width: 1.2,
-            },
-            label: {
-              formatter: isExpert ? "TB giải (1500)" : "Mức trung bình giải",
-              position: "insideEndTop",
-              color: palette.textMuted,
-              fontSize: 12,
-            },
-            data: [{ yAxis: 1500 }],
-          },
-        },
-      ],
+          symbolSize: idx === 0 ? 6 : 5,
+          itemStyle: { color },
+          lineStyle: { width: idx === 0 ? 2.8 : 2.1, color },
+          ...(idx === 0
+            ? {
+                markLine: {
+                  silent: true,
+                  symbol: "none",
+                  lineStyle: {
+                    type: "dashed" as const,
+                    color: palette.borderStrong,
+                    width: 1.2,
+                  },
+                  label: {
+                    formatter: isExpert ? "TB giải (1500)" : "Mức trung bình giải",
+                    position: "insideEndTop" as const,
+                    color: palette.textMuted,
+                    fontSize: 12,
+                  },
+                  data: [{ yAxis: 1500 }],
+                },
+              }
+            : {}),
+        };
+      }),
     };
-  }, [clubDetail, theme, palette, isExpert]);
+  }, [clubDetail, effectiveCompareTeams, seasons, compareQueries, theme, palette, isExpert]);
 
   const clubVenueOption = useMemo<EChartsOption | null>(() => {
     const rows = clubDetail?.venue_by_season;
@@ -103,6 +243,7 @@ export function HistoricalEdaCharts({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
       },
       legend: {
@@ -162,6 +303,7 @@ export function HistoricalEdaCharts({
     return {
       tooltip: {
         ...getLabTooltipStyle(theme),
+        position: getSmartTooltipPosition(16) as TooltipComponentOption["position"],
         trigger: "axis",
       },
       legend: {
@@ -214,9 +356,11 @@ export function HistoricalEdaCharts({
       : clubDetail.match_log.slice(0, 5)
     : [];
 
+  const isCompareLoading = compareQueries.some((q) => q.isLoading);
+
   return (
     <div className="space-y-5">
-      {/* Selected Club Profile */}
+      {/* Selected Club Profile & Merged Multi-Club Elo Comparison */}
       {clubDetail ? (
         <div className="dash-card">
           <div className="dash-card-header">
@@ -229,7 +373,9 @@ export function HistoricalEdaCharts({
               />
               <div className="min-w-0">
                 <h3 className="dash-card-title truncate">
-                  Hồ sơ CLB: {clubDetail.club.team_name} ({clubDetail.season})
+                  {isExpert
+                    ? `Lịch sử sức mạnh Elo & Phong độ: ${clubDetail.club.team_name} (${clubDetail.season})`
+                    : `Lịch sử sức mạnh & Phong độ: ${clubDetail.club.team_name} (${clubDetail.season})`}
                 </h3>
                 <p className="dash-card-subtitle">
                   {clubDetail.played} trận · {clubDetail.won}T – {clubDetail.drawn}H –{" "}
@@ -237,7 +383,8 @@ export function HistoricalEdaCharts({
                 </p>
               </div>
             </div>
-            <div className="flex items-center gap-2 shrink-0">
+
+            <div className="flex flex-wrap items-center gap-2 shrink-0">
               {clubDetail.latest_elo ? (
                 <Badge tone="positive">
                   {isExpert ? "Elo" : "Sức mạnh"} {clubDetail.latest_elo.toFixed(0)}
@@ -258,6 +405,75 @@ export function HistoricalEdaCharts({
                 Dự đoán <ArrowUpRight size={12} />
               </button>
             </div>
+
+            {clubChartTab === "elo" && clubs && clubs.length > 0 ? (
+              <div className="w-full pt-2 mt-1 border-t border-hairline/70 flex flex-wrap items-center gap-2 text-xs">
+                <span className="font-medium text-ink-muted shrink-0">
+                  So sánh thêm (tối đa 3 CLB):
+                </span>
+
+                <span className="inline-flex items-center gap-1.5 rounded-lg border border-positive-border bg-positive-bg/45 px-2.5 py-1 text-xs font-semibold text-positive-ink">
+                  <span
+                    className="h-2 w-2 rounded-full shrink-0"
+                    style={{ backgroundColor: palette.emerald }}
+                  />
+                  <ClubCrest teamName={clubDetail.club.team_name} size="xs" />
+                  <span>{clubDetail.club.team_name}</span>
+                </span>
+
+                {effectiveCompareTeams.map((team, idx) => (
+                  <span
+                    key={team}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-subtle px-2.5 py-1 text-xs font-medium text-ink"
+                  >
+                    <span
+                      className="h-2 w-2 rounded-full shrink-0"
+                      style={{
+                        backgroundColor:
+                          SERIES_PALETTE[(idx + 1) % SERIES_PALETTE.length],
+                      }}
+                    />
+                    <ClubCrest teamName={team} size="xs" />
+                    <span>{team}</span>
+                    <button
+                      type="button"
+                      aria-label={`Bỏ so sánh ${team}`}
+                      onClick={() => handleRemoveCompareTeam(team)}
+                      className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[24px] md:min-w-[24px] -my-2 -mr-1.5 items-center justify-center text-ink-muted hover:text-ink cursor-pointer"
+                    >
+                      <X size={13} />
+                    </button>
+                  </span>
+                ))}
+
+                {effectiveCompareTeams.length < 3 && availableToCompare.length > 0 ? (
+                  <label className="inline-flex min-h-[44px] md:min-h-[30px] items-center gap-1 rounded-lg border border-dashed border-border-strong bg-surface px-2.5 py-1 text-xs text-ink-secondary">
+                    <Plus size={12} className="text-ink-muted shrink-0" />
+                    <select
+                      aria-label="So sánh thêm CLB (tối đa 3 CLB)"
+                      value=""
+                      onChange={(e) => handleAddCompareTeam(e.target.value)}
+                      className="min-h-[44px] md:min-h-[26px] bg-transparent text-xs text-ink focus:outline-none cursor-pointer"
+                    >
+                      <option value="">
+                        Thêm CLB ({effectiveCompareTeams.length}/3)
+                      </option>
+                      {availableToCompare.map((name) => (
+                        <option key={name} value={name}>
+                          {name}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                ) : null}
+
+                {isCompareLoading ? (
+                  <span className="text-xs text-ink-muted" role="status">
+                    Đang tải dữ liệu so sánh…
+                  </span>
+                ) : null}
+              </div>
+            ) : null}
           </div>
 
           <div className="dash-card-body space-y-4">
@@ -272,13 +488,22 @@ export function HistoricalEdaCharts({
                   { value: "seasons", label: "So sánh các mùa" },
                 ]}
               />
+              {clubChartTab === "elo" && effectiveCompareTeams.length > 0 ? (
+                <span className="text-xs text-ink-muted">
+                  Khoảng trống trên đường biểu diễn là mùa CLB không thi đấu tại Ngoại Hạng Anh.
+                </span>
+              ) : null}
             </div>
 
             {clubChartTab === "elo" ? (
               <EChartBase
                 option={clubEloOption}
-                height={195}
-                ariaLabel={`Lịch sử sức mạnh của ${clubDetail.club.team_name}`}
+                height={effectiveCompareTeams.length > 0 ? 250 : 210}
+                ariaLabel={
+                  effectiveCompareTeams.length > 0
+                    ? `So sánh lịch sử sức mạnh giữa ${clubDetail.club.team_name} và ${effectiveCompareTeams.join(", ")}`
+                    : `Lịch sử sức mạnh của ${clubDetail.club.team_name}`
+                }
               />
             ) : null}
 
@@ -286,7 +511,7 @@ export function HistoricalEdaCharts({
               <div className="space-y-3">
                 <EChartBase
                   option={clubVenueOption}
-                  height={195}
+                  height={210}
                   ariaLabel={`Tỷ lệ thắng sân nhà vs sân khách của ${clubDetail.club.team_name}`}
                 />
                 {clubDetail.venue_summary && clubDetail.venue_summary.length > 0 ? (
@@ -325,12 +550,12 @@ export function HistoricalEdaCharts({
             {clubChartTab === "seasons" ? (
               <EChartBase
                 option={clubSeasonCurvesOption}
-                height={195}
+                height={210}
                 ariaLabel={`So sánh điểm tích lũy các mùa gần nhất của ${clubDetail.club.team_name}`}
               />
             ) : null}
 
-            {/* Responsive Match Log (no cramped nested scrollbox, 2-line mobile layout) */}
+            {/* Responsive Match Log */}
             <div className="space-y-2 border-t border-hairline pt-3">
               <div className="flex items-center justify-between text-xs font-semibold uppercase tracking-wider text-ink-muted">
                 <span>Nhật ký trận đấu gần đây</span>
@@ -343,7 +568,6 @@ export function HistoricalEdaCharts({
                     key={m.match_id}
                     className="rounded-lg border border-hairline bg-subtle/60 px-3 py-2 text-xs flex flex-col sm:flex-row sm:items-center justify-between gap-1.5"
                   >
-                    {/* Mobile Line 1 / Desktop Main */}
                     <div className="flex items-center justify-between sm:justify-start gap-2 flex-1 min-w-0">
                       <span className="hidden sm:inline font-mono text-ink-muted w-22 shrink-0">
                         {m.date}
@@ -374,13 +598,11 @@ export function HistoricalEdaCharts({
                       </span>
                     </div>
 
-                    {/* Mobile Line 2 (date + venue) */}
                     <div className="flex sm:hidden items-center justify-between text-xs text-ink-muted font-mono">
                       <span>{m.date}</span>
                       <span>{m.venue === "H" ? "Sân nhà" : "Sân khách"}</span>
                     </div>
 
-                    {/* Desktop Score & Result */}
                     <div className="hidden sm:flex items-center gap-2 shrink-0">
                       <span className="font-mono font-bold text-ink">
                         {m.goals_for}–{m.goals_against}

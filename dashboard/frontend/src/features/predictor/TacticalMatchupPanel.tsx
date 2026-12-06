@@ -20,9 +20,14 @@ import type { TacticalMatchupResponse, TacticalSideMetrics } from "@/types/forec
 
 type TacticalTab = "compare" | "details";
 
-const TAB_OPTIONS: ReadonlyArray<SegmentOption<TacticalTab>> = [
+const TAB_OPTIONS_DEFAULT: ReadonlyArray<SegmentOption<TacticalTab>> = [
   { value: "compare", label: "7 Chỉ số & Badge" },
   { value: "details", label: "Giữ lợi thế & Nhịp độ H2H" },
+];
+
+const TAB_OPTIONS_NO_RESILIENCE: ReadonlyArray<SegmentOption<TacticalTab>> = [
+  { value: "compare", label: "7 Chỉ số & Badge" },
+  { value: "details", label: "Hiệp 2, Sân bãi & Nhịp độ H2H" },
 ];
 
 export interface TacticalMatchupPanelProps {
@@ -30,6 +35,7 @@ export interface TacticalMatchupPanelProps {
   isLoading?: boolean;
   theme: "dark" | "light";
   audienceMode: AudienceMode;
+  hideHalftimeResilience?: boolean;
 }
 
 interface AxisSpec {
@@ -167,6 +173,7 @@ export function TacticalMatchupPanel({
   isLoading = false,
   theme,
   audienceMode,
+  hideHalftimeResilience = false,
 }: TacticalMatchupPanelProps) {
   const [tab, setTab] = useState<TacticalTab>("compare");
   const [isNarrow, setIsNarrow] = useState(false);
@@ -432,7 +439,12 @@ export function TacticalMatchupPanel({
   const { home, away } = data;
   const title = isExpert
     ? "Hồ sơ Chiến thuật & Nhịp độ 7 chiều (0–100)"
-    : "Phân tích Chiến thuật & Giữ lợi thế 2 đội";
+    : hideHalftimeResilience
+      ? "Phân tích Chiến thuật 7 chiều 2 đội"
+      : "Phân tích Chiến thuật & Giữ lợi thế 2 đội";
+  const tabOptions = hideHalftimeResilience
+    ? TAB_OPTIONS_NO_RESILIENCE
+    : TAB_OPTIONS_DEFAULT;
   const subtitle =
     data.prediction_mode === "pre_match_replay"
       ? `Chỉ số trước giờ bóng lăn${data.snapshot_date ? ` (${data.snapshot_date})` : ""}`
@@ -449,7 +461,7 @@ export function TacticalMatchupPanel({
           <p className="dash-card-subtitle">{subtitle}</p>
         </div>
         <SegmentedControl
-          options={TAB_OPTIONS}
+          options={tabOptions}
           value={tab}
           onChange={setTab}
           ariaLabel="Chế độ xem phân tích chiến thuật"
@@ -502,8 +514,13 @@ export function TacticalMatchupPanel({
             />
           </>
         ) : (
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
+          <div
+            className={`grid grid-cols-1 gap-4 ${
+              hideHalftimeResilience ? "md:grid-cols-2" : "md:grid-cols-3"
+            }`}
+          >
             {/* Column 1: Resilience */}
+            {!hideHalftimeResilience ? (
             <div className="rounded-lg border border-hairline bg-subtle/40 p-3.5 space-y-4">
               <div>
                 <div className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-ink-muted">
@@ -531,6 +548,7 @@ export function TacticalMatchupPanel({
                 awayPct={away.comeback_pct}
               />
             </div>
+            ) : null}
 
             {/* Column 2: Second Half & Venue */}
             <div className="rounded-lg border border-hairline bg-subtle/40 p-3.5 space-y-3">

@@ -62,7 +62,7 @@ export function StandingsTable({
         <div>
           <h3 className="dash-card-title">Bảng xếp hạng Ngoại Hạng Anh ({season})</h3>
           <p className="dash-card-subtitle">
-            Bấm một dòng để tô sáng CLB trên các biểu đồ bên dưới, hoặc bấm &ldquo;Dự đoán&rdquo; / mở tab &ldquo;Thực lực &amp; Phong cách CLB&rdquo;
+            Bấm một dòng để tô sáng CLB trên biểu đồ bên dưới, bấm tên CLB để mở Hồ sơ CLB hoặc bấm &ldquo;Dự đoán&rdquo;
           </p>
         </div>
 
@@ -205,8 +205,9 @@ export function StandingsTable({
                       }`}
                     >
                       <Link
-                        href={`/?tab=overview&sub=club_strength&club=${encodeURIComponent(r.team_name)}`}
+                        href={`/?tab=overview&club=${encodeURIComponent(r.team_name)}`}
                         onClick={(e) => {
+                          e.preventDefault();
                           e.stopPropagation();
                           inspectClubHistory(r.team_name);
                         }}

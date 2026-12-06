@@ -18,6 +18,7 @@ const number = (value: number, digits = 0) => value.toLocaleString("vi-VN", { mi
 export function EdaHighlights() {
   const theme = useDashboardStore((state) => state.theme);
   const setActiveTab = useDashboardStore((state) => state.setActiveTab);
+  const setClubProfileOpen = useDashboardStore((state) => state.setClubProfileOpen);
   const queries = useQueries({ queries: [
     { queryKey: ["eda-explorer", "all", "", "all"], queryFn: () => forecastApi.getEdaExplorer({ season: "all", venue: "all" }), staleTime: 60_000 },
     { queryKey: ["eda-features", "all"], queryFn: () => forecastApi.getEdaFeatures({ season: "all" }), staleTime: 60_000 },
@@ -121,7 +122,7 @@ export function EdaHighlights() {
 
       <div className="flex flex-col gap-3 border-t border-hairline px-5 py-4 sm:flex-row sm:items-center sm:justify-between sm:px-6">
         <p className="max-w-[68ch] text-xs leading-relaxed text-ink-muted">Trên đây là toàn lịch sử; phần dưới lọc theo mùa chọn. Các liên hệ quan sát được chưa cho biết nguyên nhân.</p>
-        <button type="button" onClick={() => setActiveTab("overview")} className="inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xem diễn biến qua mùa và từng CLB<ArrowRight size={13} aria-hidden="true" /></button>
+        <button type="button" onClick={() => { setClubProfileOpen(false); setActiveTab("overview"); }} className="inline-flex min-h-[44px] md:min-h-[28px] shrink-0 cursor-pointer items-center gap-1.5 self-start text-xs font-semibold text-positive-ink underline-offset-4 hover:underline focus-visible:outline-2 focus-visible:outline-offset-4">Xem diễn biến qua mùa và từng CLB<ArrowRight size={13} aria-hidden="true" /></button>
       </div>
     </section>
   );

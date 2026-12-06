@@ -90,7 +90,7 @@ export function ModuleStatusGrid({
   issues?: ReadinessIssueItem[];
   visualization?: ReactNode;
 }) {
-  const setLabSubTab = useDashboardStore((s) => s.setLabSubTab);
+  const openTrust = useDashboardStore((s) => s.openTrust);
   const groups = STATUS_GROUPS.map((status) => ({
     ...status,
     modules: modules.filter((module) => {
@@ -166,7 +166,7 @@ export function ModuleStatusGrid({
             <button
               type="button"
               className={ACTION_CLASS}
-              onClick={() => selected.target_tab === "lab" ? setLabSubTab("performance") : onNavigateTab(selected.target_tab)}
+              onClick={() => selected.target_tab === "lab" ? openTrust() : onNavigateTab(selected.target_tab)}
             >
               {TARGET_TAB_LABEL[selected.target_tab]}
               <ArrowRight aria-hidden="true" size={13} />

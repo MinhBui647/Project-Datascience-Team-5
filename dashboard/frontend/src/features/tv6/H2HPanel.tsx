@@ -138,7 +138,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
               <tbody>
                 {data.meetings.map((m) => (
                   <tr key={m.date} className="border-b border-hairline/60 last:border-0">
-                    <td className="py-1.5 pr-2 font-mono text-ink-muted">{shortDate(m.date)}</td>
+                    <td className="py-1.5 pr-2 text-left font-mono text-ink-muted">{shortDate(m.date)}</td>
                     <td className="py-1.5 pr-2 text-ink">
                       {m.home_team} <b className="font-mono">{m.home_goals}–{m.away_goals}</b> {m.away_team}
                     </td>

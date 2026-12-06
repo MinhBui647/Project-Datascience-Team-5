@@ -28,6 +28,7 @@ interface MatchupFeatureRadarProps {
   audienceMode: AudienceMode;
   snapshotDate?: string | null;
   predictionMode?: string;
+  hideH2H?: boolean;
 }
 
 const GENERAL_LABELS: Record<string, string> = {
@@ -81,6 +82,7 @@ export function MatchupFeatureRadar({
   audienceMode,
   snapshotDate,
   predictionMode,
+  hideH2H = false,
 }: MatchupFeatureRadarProps) {
   const isExpert = audienceMode === "expert";
   const palette = getLabPalette(theme);
@@ -163,7 +165,11 @@ export function MatchupFeatureRadar({
       <div className="dash-card-header">
         <div>
           <h3 className="dash-card-title flex items-center gap-1.5">
-            <span>So sánh sức mạnh &amp; Đối đầu gần đây</span>
+            <span>
+              {hideH2H
+                ? "7 chỉ số đầu vào mô hình (5 trận gần nhất)"
+                : "So sánh sức mạnh & Đối đầu gần đây"}
+            </span>
             <TermHelp term="elo" />
             <TermHelp term="xg" />
           </h3>
@@ -236,6 +242,7 @@ export function MatchupFeatureRadar({
         </div>
 
         {/* H2H Summary */}
+        {!hideH2H ? (
         <div className="border-t border-hairline pt-4 space-y-3">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex flex-wrap items-center gap-2">
@@ -428,6 +435,7 @@ export function MatchupFeatureRadar({
             </p>
           )}
         </div>
+        ) : null}
       </div>
     </div>
   );
