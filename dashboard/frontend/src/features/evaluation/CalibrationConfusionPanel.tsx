@@ -87,6 +87,11 @@ export function CalibrationConfusionPanel({
       tooltip: {
         ...getLabTooltipStyle(theme),
         trigger: "item",
+        formatter: (params: unknown) => {
+          const p = params as { seriesName?: string; value?: [number, number] };
+          if (!Array.isArray(p.value) || p.value.length < 2) return "";
+          return `<div style="font-weight:600;margin-bottom:3px">${escapeHtml(p.seriesName ?? "")}</div><div>Xác suất dự đoán: <strong style="font-family:${CHART_FONT_MONO}">${(p.value[0] * 100).toFixed(1)}%</strong></div><div>Tần suất thực tế: <strong style="font-family:${CHART_FONT_MONO}">${(p.value[1] * 100).toFixed(1)}%</strong></div>`;
+        },
       },
       legend: {
         top: 0,
@@ -126,6 +131,7 @@ export function CalibrationConfusionPanel({
             [1, 1],
           ],
           symbol: "none",
+          itemStyle: { color: palette.borderStrong },
           lineStyle: { type: "dashed", color: palette.borderStrong, width: 1.5 },
         },
         ...reliability.map((rel) => ({

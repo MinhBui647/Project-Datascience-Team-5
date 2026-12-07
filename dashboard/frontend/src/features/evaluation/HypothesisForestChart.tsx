@@ -5,6 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
 } from "@/components/charts/chartTheme";
@@ -91,9 +92,9 @@ export function HypothesisForestChart({
     const defaultMin = Number((rawMin - span * 0.12).toFixed(4));
     const defaultMax = Number((rawMax + span * 0.1).toFixed(4));
     const absMax = Math.max(Math.abs(rawMin), Math.abs(rawMax));
-    const narrowSym = zoomMode === "h2_h10" && absMax <= 0.0068
-      ? 0.006
-      : Number(Math.max(absMax, 0.006).toFixed(3));
+    const narrowSym = Number(
+      (Math.ceil(Math.max(absMax, 0.006) * 1000) / 1000).toFixed(3),
+    );
     const xMin = isNarrow ? -narrowSym : defaultMin;
     const xMax = isNarrow ? narrowSym : defaultMax;
 
@@ -114,7 +115,7 @@ export function HypothesisForestChart({
           const h = displayed[p.dataIndex ?? 0];
           if (!h) return "";
           const verdictText = h.verdict === "USEFUL" ? "Có ích" : "Không giúp thêm";
-          return `<div style="font-weight:600;margin-bottom:4px">${H_LABEL_VI[h.H] ?? h.H}</div>
+          return `<div style="font-weight:600;margin-bottom:4px">${escapeHtml(H_LABEL_VI[h.H] ?? h.H)}</div>
                   <div>Mức cải thiện sai số: <strong style="font-family:${CHART_FONT_MONO}">${h.delta >= 0 ? "+" : ""}${h.delta.toFixed(4)}</strong></div>
                   <div>Khoảng tin cậy 95%: <span style="font-family:${CHART_FONT_MONO}">[${h.ci_low.toFixed(4)}, ${h.ci_high.toFixed(4)}]</span></div>
                   <div>Kết luận: <strong>${verdictText}</strong></div>`;
@@ -194,7 +195,7 @@ export function HypothesisForestChart({
         },
       ],
     };
-  }, [displayed, theme, palette, isExpert, isNarrow, zoomMode]);
+  }, [displayed, theme, palette, isExpert, isNarrow]);
 
   return (
     <div ref={cardRef} className="dash-card">

@@ -6,6 +6,7 @@ import { ChevronDown, ChevronUp } from "lucide-react";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
   getSmartTooltipPosition,
@@ -98,7 +99,7 @@ export function PageRankComparisonChart({
           if (p.seriesType !== "scatter") return "";
           const r = rows[p.dataIndex ?? 0];
           if (!r) return "";
-          return `<div style="font-weight:700">${r.team}</div>
+          return `<div style="font-weight:700">${escapeHtml(r.team)}</div>
                   <div>Hạng BXH điểm: <strong>#${r.rank_points}</strong> (${r.pts} đ)</div>
                   <div>Hạng ${isExpert ? "PageRank" : "vị thế mạng lưới"}: <strong>#${r.rank_pagerank}</strong></div>
                   <div>Chênh lệch: <span style="font-family:${CHART_FONT_MONO}">${r.rank_gap >= 0 ? "+" : ""}${r.rank_gap}</span></div>`;

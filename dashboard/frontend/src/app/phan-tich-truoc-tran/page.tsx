@@ -27,6 +27,8 @@ export default async function PrematchAnalystPage({
   if (tab === "played" || mode === "verify") {
     q.set("mode", "replay");
     if (match) q.set("match", match);
+    if (home) q.set("home", home);
+    if (away) q.set("away", away);
   } else if (match && mode !== "pair") {
     q.set("match", match);
   } else if (home && away) {

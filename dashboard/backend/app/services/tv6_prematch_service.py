@@ -841,6 +841,10 @@ def _halftime_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6HalftimePane
             available=False, source=data.source_file, reason="Cần clean/matches.csv (tỷ số hiệp 1)."))
     seasons = sorted(lb["season"].unique())[-2:]
     pool = lb[lb["season"].isin(seasons)].dropna(subset=["ht_gf", "ht_ga"]).copy()
+    if pool.empty:
+        return Tv6HalftimePanel(status=Tv6PanelStatus(
+            available=False, source=data.source_file,
+            reason="Chưa có trận nào trước thời điểm này có dữ liệu tỷ số hiệp 1."))
     pool["state"] = _ht_state(pool)
     league = pool.groupby("state")["res"].value_counts(normalize=True).unstack(fill_value=0)
 
@@ -890,9 +894,10 @@ def _discipline_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6Discipline
         if len(league_rows) < 60:
             prev = sorted(lb["season"].unique())[-2:]
             league_rows = lb[lb["season"].isin(prev)]
+        season_scope = f"mùa {season}" if season else "lịch sử"
         panel = Tv6DisciplinePanel(
             status=Tv6PanelStatus(available=True, source=data.source_file),
-            scope=f"{DISCIPLINE_WINDOW} trận gần nhất; trung bình giải mùa {season}",
+            scope=f"{DISCIPLINE_WINDOW} trận gần nhất; trung bình giải {season_scope}",
             home=_discipline_block(ctx.home, lb[lb["team"] == ctx.home].tail(DISCIPLINE_WINDOW)),
             away=_discipline_block(ctx.away, lb[lb["team"] == ctx.away].tail(DISCIPLINE_WINDOW)),
             league=_discipline_block("Trung bình giải", league_rows),

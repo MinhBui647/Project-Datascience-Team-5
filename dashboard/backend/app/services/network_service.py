@@ -77,6 +77,46 @@ def read_link_eval_baselines() -> dict[str, float]:
     return out
 
 
+def read_link_eval_no_odds() -> dict[str, dict[str, float]]:
+    """Pure-football H10 rolling-origin results ('kịch bản không kèo') per model from evaluation.txt."""
+    path = LINK_DIR / "evaluation.txt"
+    if not path.exists():
+        return {}
+    out: dict[str, dict[str, float]] = {}
+    model: str | None = None
+    for line in path.read_text(encoding="utf-8").splitlines():
+        if line.startswith("==="):
+            model = None
+            if "kịch bản không kèo" in line.lower():
+                head = line.strip("= ").split("|")
+                name = head[0].split("(")[0].strip()
+                model = _SECTION_MODEL.get(name)
+                if model and model not in out:
+                    out[model] = {}
+        elif model:
+            if "(tham chiếu)" in line and "ll_base" not in out[model]:
+                m = re.search(r"(\d+\.\d+)", line)
+                if m:
+                    out[model]["ll_base"] = float(m.group(1))
+            elif "+ đồ thị" in line and "ll_new" not in out[model]:
+                m_ll = re.search(r"(\d+\.\d+)", line)
+                m_ci = re.search(
+                    r"([+-]?\d+\.\d+)\s*\[\s*([+-]?\d+\.\d+)\s*,\s*([+-]?\d+\.\d+)\s*\]",
+                    line,
+                )
+                if m_ll:
+                    out[model]["ll_new"] = float(m_ll.group(1))
+                if m_ci:
+                    out[model]["delta"] = float(m_ci.group(1))
+                    out[model]["lo"] = float(m_ci.group(2))
+                    out[model]["hi"] = float(m_ci.group(3))
+    return {
+        k: v
+        for k, v in out.items()
+        if {"ll_base", "ll_new", "delta", "lo", "hi"}.issubset(v.keys())
+    }
+
+
 def _season_year(season: str) -> int | None:
     try:
         return int(str(season)[:4])
@@ -345,24 +385,51 @@ def get_network_graph(
         ]
 
     baselines = read_link_eval_baselines()
-    link_eval = [
-        LinkEvalRow(
-            model=str(r.model),
-            config=str(r.config),
-            label=str(r.label),
-            kind=str(r.kind),
-            log_loss=clean_float(r.log_loss, 4) or 0.0,
-            delta=clean_float(r.delta, 4) or 0.0,
-            lo=clean_float(r.lo, 4) or 0.0,
-            hi=clean_float(r.hi, 4) or 0.0,
-            base_log_loss=baselines.get(str(r.model))
-            or clean_float(float(r.log_loss) - float(r.delta), 4),
+    no_odds = read_link_eval_no_odds()
+    link_eval: list[LinkEvalRow] = []
+    for r in store.link_eval_summary.itertuples():
+        if (
+            "odds" in str(r.config).lower()
+            or "kèo" in str(r.label).lower()
+            or "bookmaker" in str(r.label).lower()
+        ):
+            continue
+        m_key = str(r.model)
+        pure = no_odds.get(m_key)
+        ll_val = clean_float(r.log_loss, 4) or 0.0
+        delta_val = clean_float(r.delta, 4) or 0.0
+        lo_val = clean_float(r.lo, 4) or 0.0
+        hi_val = clean_float(r.hi, 4) or 0.0
+        base_ll = baselines.get(m_key) or clean_float(float(r.log_loss) - float(r.delta), 4)
+        cfg_str = str(r.config)
+        if pure is not None:
+            pure_base = pure["ll_base"]
+            if str(r.kind) == "graph":
+                ll_val = round(pure["ll_new"], 4)
+                delta_val = round(pure["delta"], 4)
+                lo_val = round(pure["lo"], 4)
+                hi_val = round(pure["hi"], 4)
+                base_ll = round(pure_base, 4)
+                cfg_str = "82 đặc trưng thuần bóng đá + đồ thị"
+            elif base_ll is not None:
+                shift = base_ll - pure_base
+                base_ll = round(pure_base, 4)
+                delta_val = round(ll_val - pure_base, 4)
+                lo_val = round(lo_val + shift, 4)
+                hi_val = round(hi_val + shift, 4)
+        link_eval.append(
+            LinkEvalRow(
+                model=m_key,
+                config=cfg_str,
+                label=str(r.label),
+                kind=str(r.kind),
+                log_loss=ll_val,
+                delta=delta_val,
+                lo=lo_val,
+                hi=hi_val,
+                base_log_loss=base_ll,
+            )
         )
-        for r in store.link_eval_summary.itertuples()
-        if "odds" not in str(r.config).lower()
-        and "kèo" not in str(r.label).lower()
-        and "bookmaker" not in str(r.label).lower()
-    ]
 
     notable_seasons, full_seasons, champions_top = _notable_seasons(store.node_metrics_by_season)
     lopsided_pairs, balanced_pairs = _rivalry_extremes(store.notable_pairs)

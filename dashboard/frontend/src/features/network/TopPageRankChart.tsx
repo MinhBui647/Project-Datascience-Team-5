@@ -5,6 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
   getSmartTooltipPosition,
@@ -96,7 +97,7 @@ export function TopPageRankChart({
           const p = (params as Array<{ dataIndex: number }>)[0];
           const n = p ? rows[p.dataIndex] : undefined;
           if (!n) return "";
-          return `<div style="font-weight:700">${n.team}</div>
+          return `<div style="font-weight:700">${escapeHtml(n.team)}</div>
             <div>${isExpert ? "PageRank toàn giai đoạn" : "Chỉ số vị thế mạng lưới (cả giai đoạn)"}: <b>${n.pagerank_alltime.toFixed(2)}</b></div>
             <div>${isExpert ? "PageRank trung bình mỗi mùa" : "Trung bình mỗi mùa"}: <b>${n.mean_season_pagerank.toFixed(3)}</b></div>
             <div>${n.seasons_in_league} mùa · ${n.strength_matches} trận</div>`;

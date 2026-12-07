@@ -35,8 +35,16 @@ export async function GET(
     if (contentType) headers.set("content-type", contentType);
     return new Response(upstream.body, { status: upstream.status, headers });
   } catch (err) {
-    if (err instanceof Error && err.name === "TimeoutError") {
-      return Response.json({ detail: "Backend phản hồi quá lâu." }, { status: 504 });
+    if (err instanceof Error && (err.name === "AbortError" || err.name === "TimeoutError")) {
+      return Response.json(
+        {
+          detail:
+            err.name === "TimeoutError"
+              ? "Backend phản hồi quá lâu."
+              : "Yêu cầu đã bị hủy.",
+        },
+        { status: err.name === "TimeoutError" ? 504 : 499 },
+      );
     }
     return Response.json(
       { detail: "Không thể kết nối Backend FastAPI. Hãy khởi động backend trước." },

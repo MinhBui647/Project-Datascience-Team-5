@@ -424,7 +424,7 @@ export function TrueStrengthPanel({
           className="inline-block h-2.5 w-2.5 rounded-full"
           style={{ backgroundColor: palette.violetText }}
         />
-        Top 1–6 / Khớp thực lực
+        Khớp thực lực (±2 bậc)
       </span>
       <span className="inline-flex items-center gap-1.5">
         <span

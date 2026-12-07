@@ -5,6 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
   getSmartTooltipPosition,
@@ -57,7 +58,7 @@ export function DataCoveragePanel({
               : r.status === "in_progress"
                 ? `Đang diễn ra (vòng ${r.max_played}/38)`
                 : "Đủ 38 vòng";
-          return `<div style="font-weight:700">${r.season}</div><div>${r.matches} trận · ${note}</div>`;
+          return `<div style="font-weight:700">${escapeHtml(r.season)}</div><div>${r.matches} trận · ${note}</div>`;
         },
       },
       grid: { top: 24, left: 48, right: 24, bottom: 48 },

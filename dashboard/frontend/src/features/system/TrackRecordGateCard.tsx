@@ -257,6 +257,7 @@ export function TrackRecordGateCard({
           type: "line",
           symbol: "none",
           silent: true,
+          itemStyle: { color: palette.neutral },
           lineStyle: {
             width: 1.5,
             type: "dashed",

@@ -159,6 +159,10 @@ export function PredictorView({
     season ||
     meta?.latest_season ||
     "";
+  const isLatestSeason =
+    !meta?.latest_season ||
+    !effectiveSeason ||
+    effectiveSeason === meta.latest_season;
 
   const availableTeams = useMemo(
     () =>
@@ -246,14 +250,14 @@ export function PredictorView({
     homeTeam !== awayTeam &&
     Boolean(homeTeam && awayTeam);
 
-  // Official 4a system predictions (upcoming mode only)
+  // Official 4a system predictions (upcoming mode & latest season only)
   const systemQuery = useQuery({
     queryKey: ["system", "predictions", homeTeam, awayTeam],
     queryFn: () =>
       forecastApi.getSystemPredictions({ home: homeTeam, away: awayTeam }),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
-    enabled: canQuery && predictMode === "upcoming",
+    enabled: canQuery && predictMode === "upcoming" && isLatestSeason,
   });
 
   // Lazy-loaded TV6 prematch + fixtures + replay verification predictions
@@ -266,6 +270,13 @@ export function PredictorView({
       awayTeam,
       effectiveSeason,
       inspectMatchId,
+      selectedSystemMatchId: isLatestSeason
+        ? (systemQuery.data?.pair?.scheduled_match_id ??
+            systemQuery.data?.upcoming?.find(
+              (m) => m.home_team === homeTeam && m.away_team === awayTeam,
+            )?.match_id ??
+            null)
+        : null,
       openAccordions,
     });
 
@@ -417,7 +428,8 @@ export function PredictorView({
     );
   }, [predictMode, inspectMatchId, fixturesQuery.data, selectReplayMatch]);
 
-  // Lifecycle Guard: Upgrade "upcoming" -> "replay" if inspectMatchId is confirmed already played
+  // Lifecycle Guard: Upgrade "upcoming" -> "replay" if inspectMatchId is confirmed already played,
+  // and sync matchup teams if an upcoming match= deep link lacks home/away params.
   useEffect(() => {
     if (predictMode !== "upcoming" || !inspectMatchId) return;
     const playedMatch = fixturesQuery.data?.recent_played?.find(
@@ -432,21 +444,49 @@ export function PredictorView({
       );
       return;
     }
-    if (!prematchQuery.isPlaceholderData && prematchQuery.data?.match.mode === "verify") {
-      selectReplayMatch(
-        prematchQuery.data.match.match_id ?? inspectMatchId,
-        prematchQuery.data.match.home_team,
-        prematchQuery.data.match.away_team,
-        prematchQuery.data.match.season ?? inferSeasonFromMatchId(inspectMatchId),
-      );
+    const upcomingMatch = fixturesQuery.data?.upcoming?.find(
+      (m) => m.match_id === inspectMatchId,
+    );
+    if (upcomingMatch) {
+      if (
+        rawHomeTeam !== upcomingMatch.home_team ||
+        rawAwayTeam !== upcomingMatch.away_team
+      ) {
+        setMatchup(upcomingMatch.home_team, upcomingMatch.away_team);
+      }
+      return;
+    }
+    if (
+      !prematchQuery.isPlaceholderData &&
+      prematchQuery.data?.match.match_id === inspectMatchId
+    ) {
+      if (prematchQuery.data.match.mode === "verify") {
+        selectReplayMatch(
+          prematchQuery.data.match.match_id ?? inspectMatchId,
+          prematchQuery.data.match.home_team,
+          prematchQuery.data.match.away_team,
+          prematchQuery.data.match.season ?? inferSeasonFromMatchId(inspectMatchId),
+        );
+      } else if (
+        rawHomeTeam !== prematchQuery.data.match.home_team ||
+        rawAwayTeam !== prematchQuery.data.match.away_team
+      ) {
+        setMatchup(
+          prematchQuery.data.match.home_team,
+          prematchQuery.data.match.away_team,
+        );
+      }
     }
   }, [
     predictMode,
     inspectMatchId,
+    rawHomeTeam,
+    rawAwayTeam,
     fixturesQuery.data,
     prematchQuery.data,
     prematchQuery.isPlaceholderData,
     selectReplayMatch,
+    setMatchup,
   ]);
 
   // Lifecycle Guard: Sync homeTeam/awayTeam/season from prematchQuery if replay deep link omitted home/away
@@ -923,7 +963,7 @@ export function PredictorView({
         {/* Thin non-intrusive background fetch progress bar */}
         <div className="lab-top-progress">
           {query.isFetching ||
-          (predictMode === "upcoming" && systemQuery.isFetching) ||
+          (predictMode === "upcoming" && isLatestSeason && systemQuery.isFetching) ||
           (predictMode === "replay" &&
             (prematchQuery.isFetching || predictionsQuery.isFetching)) ? (
             <div className="lab-top-progress-bar" />
@@ -938,16 +978,19 @@ export function PredictorView({
         homeTeam={homeTeam}
         awayTeam={awayTeam}
         predictMode={predictMode}
+        isLatestSeason={isLatestSeason}
         whatIfDirty={whatIfDirty}
         whatIfOpen={whatIfOpen}
         onResetWhatIf={resetWhatIf}
         predictData={data}
         baselinePredictData={baseline}
         isPredictLoading={query.isLoading}
-        systemData={systemQuery.data}
-        isSystemLoading={systemQuery.isLoading}
-        isSystemError={systemQuery.isError}
-        systemError={systemQuery.error as Error | null}
+        systemData={isLatestSeason ? systemQuery.data : undefined}
+        isSystemLoading={isLatestSeason ? systemQuery.isLoading : false}
+        isSystemError={isLatestSeason ? systemQuery.isError : false}
+        systemError={
+          isLatestSeason ? (systemQuery.error as Error | null) : null
+        }
         onRetrySystem={() => void systemQuery.refetch()}
         verifiedPrediction={verifiedPrediction}
         isLoadingVerifiedPrediction={predictionsQuery.isLoading}
@@ -977,7 +1020,7 @@ export function PredictorView({
         awayTeam={awayTeam}
         whatIfDirty={whatIfDirty}
         predictData={data}
-        systemData={systemQuery.data}
+        systemData={isLatestSeason ? systemQuery.data : undefined}
         prematchData={prematchQuery.data}
         prematchLoading={prematchQuery.isLoading}
       />
@@ -1375,7 +1418,12 @@ export function PredictorView({
 
           {openAccordions.comparison ? (
             <div className="border-t border-hairline p-4 sm:p-5">
-              {query.isLoading && !data ? (
+              {query.isError ? (
+                <ErrorBanner
+                  message={(query.error as Error).message}
+                  onRetry={() => query.refetch()}
+                />
+              ) : query.isLoading && !data ? (
                 <LoadingSkeleton variant="cards" rows={2} />
               ) : data ? (
                 <TeamComparisonAccordion

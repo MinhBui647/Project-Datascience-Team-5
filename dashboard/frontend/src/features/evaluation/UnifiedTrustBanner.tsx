@@ -100,12 +100,16 @@ export function UnifiedTrustBanner({
       ? (accuracy * 100).toFixed(1).replace(".", ",")
       : "—";
 
+  const isFailedVerdict =
+    normalizedVerdict.includes("FAIL") || normalizedVerdict.includes("BLOCK");
   const isFullyPassed =
     normalizedVerdict === "PASS" && resolved >= minResolved;
 
   const headlineSentence = isFullyPassed
     ? "Đáng tin · Đủ kiểm chứng thực tế & dữ liệu đạt chuẩn"
-    : `Dùng tốt với lưu ý nhỏ · Kiểm định lịch sử ${nTestStr} trận đạt ${accPctStr}% (thực chiến mới đang tích lũy ${resolved}/${minResolved} trận)`;
+    : isFailedVerdict
+      ? `Chưa đạt chuẩn · Kiểm định lịch sử ${nTestStr} trận đạt ${accPctStr}% (cần xử lý cảnh báo dữ liệu · thực chiến ${resolved}/${minResolved} trận)`
+      : `Dùng tốt với lưu ý nhỏ · Kiểm định lịch sử ${nTestStr} trận đạt ${accPctStr}% (thực chiến mới đang tích lũy ${resolved}/${minResolved} trận)`;
 
   const modules = summary?.modules ?? [];
   const badgeText = formatVerdictLabel(rawVerdict, isExpert);

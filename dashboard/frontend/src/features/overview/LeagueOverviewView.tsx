@@ -31,7 +31,8 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
 
   const isExpert = audienceMode === "expert";
-  const isLatestSeason = !meta?.latest_season || season === meta.latest_season;
+  const isLatestSeason =
+    !meta?.latest_season || !season || season === meta.latest_season;
 
   const overviewQuery = useQuery({
     queryKey: ["league-overview", season],
@@ -61,7 +62,12 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   });
 
   useEffect(() => {
-    if (overviewQuery.isPlaceholderData || overviewQuery.data?.season !== season) return;
+    if (
+      overviewQuery.isPlaceholderData ||
+      (season && overviewQuery.data?.season !== season)
+    ) {
+      return;
+    }
     const standings = overviewQuery.data?.standings;
     if (!standings?.length) return;
     if (!standings.some((s) => s.team_name === selectedClub)) {

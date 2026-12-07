@@ -316,14 +316,16 @@ export function TacticalMatchupPanel({
       },
       xAxis: {
         type: "value",
-        min: -100,
-        max: 100,
-        interval: isNarrow ? 50 : 25,
+        min: -125,
+        max: 125,
+        interval: 25,
         axisLabel: {
           color: palette.textMuted,
           fontFamily: CHART_FONT_MONO,
           fontSize: 12,
-          formatter: (val: number) => String(Math.abs(val)),
+          hideOverlap: isNarrow,
+          formatter: (val: number) =>
+            Math.abs(val) > 100 ? "" : String(Math.abs(val)),
         },
         axisLine: { show: false },
         splitLine: { lineStyle: { color: palette.hairline } },

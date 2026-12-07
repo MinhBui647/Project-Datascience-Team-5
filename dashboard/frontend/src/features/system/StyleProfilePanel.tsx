@@ -51,7 +51,7 @@ function getNarrowMediaServerSnapshot() {
 
 function getConditionTone(condition: string | null | undefined, verdict: string | null | undefined) {
   const txt = `${condition ?? ""} ${verdict ?? ""}`.toLowerCase();
-  if (txt.includes("fail") || txt.includes("block") || txt.includes("khóa")) {
+  if (txt.includes("fail") || txt.includes("block")) {
     return "negative" as const;
   }
   if (

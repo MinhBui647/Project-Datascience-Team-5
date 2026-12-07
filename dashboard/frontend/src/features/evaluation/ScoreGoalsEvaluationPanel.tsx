@@ -36,7 +36,7 @@ function formatMethodMechanism(
     return `Luôn dự đoán tỷ số xuất hiện nhiều nhất (${modeScore})`;
   }
   if (key === "likeliest_score") {
-    return "Chọn tỷ số có xác suất cao nhất từ bảng phân phối 7×7";
+    return "Chọn tỷ số có xác suất cao nhất từ bảng phân phối 11×11 (0–10 bàn)";
   }
   if (key === "consistent_pair") {
     return "Chọn tỷ số khả dĩ nhất khớp với kết quả Thắng / Hòa / Thua";

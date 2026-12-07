@@ -296,8 +296,16 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
             else _diff_opt(home_elo, away_elo)
         )
 
-        home_xg5 = _apply_delta(_mf_float(mf_row, "home_xg5"), req.xg_delta_home, min_val=0.0, neutral=1.3)
-        away_xg5 = _apply_delta(_mf_float(mf_row, "away_xg5"), req.xg_delta_away, min_val=0.0, neutral=1.3)
+        xg_active = abs(req.xg_delta_home) > 1e-9 or abs(req.xg_delta_away) > 1e-9
+        home_xg5_raw = _mf_float(mf_row, "home_xg5")
+        away_xg5_raw = _mf_float(mf_row, "away_xg5")
+        home_xg5 = _apply_delta(home_xg5_raw, req.xg_delta_home, min_val=0.0, neutral=1.3)
+        away_xg5 = _apply_delta(away_xg5_raw, req.xg_delta_away, min_val=0.0, neutral=1.3)
+        if xg_active:
+            if home_xg5 is None:
+                home_xg5 = 1.3
+            if away_xg5 is None:
+                away_xg5 = 1.3
         diff_xg5_base = _mf_float(mf_row, "diff_xg5")
         if home_xg5 is not None and away_xg5 is not None:
             diff_xg5 = home_xg5 - away_xg5
@@ -327,8 +335,14 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         if diff_points5 is None:
             diff_points5 = _diff_opt(home_pts5, away_pts5)
 
+        goals_active = abs(req.goals_delta_home) > 1e-9 or abs(req.goals_delta_away) > 1e-9
         home_gf5 = _apply_delta(_mf_float(mf_row, "home_goals_for5"), req.goals_delta_home, min_val=0.0, neutral=1.3)
         away_gf5 = _apply_delta(_mf_float(mf_row, "away_goals_for5"), req.goals_delta_away, min_val=0.0, neutral=1.3)
+        if goals_active:
+            if home_gf5 is None:
+                home_gf5 = 1.3
+            if away_gf5 is None:
+                away_gf5 = 1.3
         diff_gf5_base = _mf_float(mf_row, "diff_goals_for5")
         if home_gf5 is not None and away_gf5 is not None:
             diff_goals_for5 = home_gf5 - away_gf5

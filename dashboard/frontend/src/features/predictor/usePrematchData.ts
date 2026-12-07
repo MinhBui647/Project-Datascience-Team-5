@@ -52,7 +52,11 @@ export function usePrematchData({
     queryKey: ["tv6", "fixtures"],
     queryFn: tv6Api.getFixtures,
     staleTime: 60_000,
-    enabled: predictMode === "replay" || anyTv6AccordionOpen || isExpert,
+    enabled:
+      predictMode === "replay" ||
+      Boolean(inspectMatchId) ||
+      anyTv6AccordionOpen ||
+      isExpert,
   });
 
   const prematchMatchId =
@@ -62,7 +66,10 @@ export function usePrematchData({
 
   const prematchEnabled =
     canQuery &&
-    (audienceMode === "expert" || predictMode === "replay" || anyTv6AccordionOpen);
+    (audienceMode === "expert" ||
+      predictMode === "replay" ||
+      Boolean(inspectMatchId) ||
+      anyTv6AccordionOpen);
 
   const prematchQuery = useQuery({
     queryKey: ["tv6", "prematch", prematchMatchId, homeTeam, awayTeam],

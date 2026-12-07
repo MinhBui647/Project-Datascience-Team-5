@@ -1,6 +1,7 @@
 """Service layer for Readiness Gate endpoints (/api/v1/readiness/*)."""
 from __future__ import annotations
 
+import hashlib
 import json
 import logging
 from pathlib import Path
@@ -9,7 +10,7 @@ from typing import Any, Callable, Literal, TypeVar
 
 import pandas as pd
 
-from ..core.config import READINESS_DIR, SYSTEM_OUTPUTS_DIR
+from ..core.config import CLEAN_DIR, READINESS_DIR, SYSTEM_OUTPUTS_DIR
 from ..core.store import clean_float, clean_int
 from ..schemas.readiness import (
     InfluenceTestItem,
@@ -233,7 +234,17 @@ def get_readiness_summary() -> ReadinessSummaryResponse:
         )
 
     output_csvs = sorted(SYSTEM_OUTPUTS_DIR.glob("*.csv")) if SYSTEM_OUTPUTS_DIR.exists() else []
-    watched = [report_path, READINESS_DIR / "issues.csv", *output_csvs]
+    features_path = CLEAN_DIR / "features.csv"
+    watched = [report_path, READINESS_DIR / "issues.csv", features_path, *output_csvs]
+
+    def _file_sha256(path: Path) -> str | None:
+        if not path.exists():
+            return None
+        h = hashlib.sha256()
+        with open(path, "rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 16), b""):
+                h.update(chunk)
+        return h.hexdigest()
 
     def _compute() -> ReadinessSummaryResponse:
         report = _read_json_safe(report_path)
@@ -242,10 +253,16 @@ def get_readiness_summary() -> ReadinessSummaryResponse:
 
         inputs = report.get("inputs", {})
         expected_sha = _clean_str(inputs.get("features_sha256")) or None
+        live_features_sha = _file_sha256(features_path)
+        report_matches_live = live_features_sha is None or expected_sha == live_features_sha
         file_hashes = _inspect_output_file_hashes(expected_sha)
         checked_count = len(file_hashes)
         matched_count = sum(1 for item in file_hashes if item.matches_report)
-        hash_consistent = checked_count > 0 and matched_count == checked_count
+        hash_consistent = (
+            checked_count > 0
+            and matched_count == checked_count
+            and report_matches_live
+        )
 
         modules: list[ReadinessModuleItem] = []
         counts_by_status: dict[str, int] = {}
@@ -278,6 +295,9 @@ def get_readiness_summary() -> ReadinessSummaryResponse:
 
         splits = {str(k): str(v) for k, v in report.get("splits", {}).items()}
         note = _clean_str(report.get("splits_config", {}).get("note")) or None
+        if not report_matches_live:
+            stale_msg = "Báo cáo Readiness và các file đầu ra 6 mô-đun đang dùng phiên bản features.csv cũ hơn dữ liệu hiện tại."
+            note = f"{note} · {stale_msg}" if note else stale_msg
 
         return ReadinessSummaryResponse(
             available=True,

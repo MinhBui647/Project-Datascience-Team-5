@@ -513,16 +513,12 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
     existing_gr = pd.DataFrame()
     if graph_csv_path.exists():
         old_graph = pd.read_csv(graph_csv_path, low_memory=False)
-        if {"match_id", *GRAPH_FEATURE_COLS}.issubset(old_graph.columns):
-            existing_gr = old_graph[[c for c in graph_out_cols if c in old_graph.columns]].drop_duplicates(
-                subset=["match_id"]
-            )
+        if set(graph_out_cols).issubset(old_graph.columns):
+            existing_gr = old_graph[graph_out_cols].drop_duplicates(subset=["match_id"])
     elif master_path.exists():
         old_master = pd.read_csv(master_path, low_memory=False)
-        if {"match_id", *GRAPH_FEATURE_COLS}.issubset(old_master.columns):
-            existing_gr = old_master[[c for c in graph_out_cols if c in old_master.columns]].drop_duplicates(
-                subset=["match_id"]
-            )
+        if set(graph_out_cols).issubset(old_master.columns):
+            existing_gr = old_master[graph_out_cols].drop_duplicates(subset=["match_id"])
 
     existing_ids = set(existing_gr["match_id"].astype(str)) if not existing_gr.empty else set()
     need_ids = (set(final_features["match_id"].astype(str)) - existing_ids) | set(changed_match_ids)

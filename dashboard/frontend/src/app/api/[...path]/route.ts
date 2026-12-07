@@ -74,8 +74,17 @@ async function proxyRequest(
   if (refreshToken) headers.set("x-refresh-token", refreshToken);
 
   try {
-    const body =
-      request.method === "POST" ? await request.text() : undefined;
+    let body: string | undefined;
+    if (request.method === "POST") {
+      const lenHeader = Number(request.headers.get("content-length") ?? "0");
+      if (Number.isFinite(lenHeader) && lenHeader > 65_536) {
+        return Response.json({ detail: "Payload vượt quá giới hạn 64 KB." }, { status: 413 });
+      }
+      body = await request.text();
+      if (body.length > 65_536) {
+        return Response.json({ detail: "Payload vượt quá giới hạn 64 KB." }, { status: 413 });
+      }
+    }
     const timeoutMs = normalizedPath === "v1/data/refresh" ? 90_000 : 45_000;
     const timeoutSignal = AbortSignal.timeout(timeoutMs);
     const signal =

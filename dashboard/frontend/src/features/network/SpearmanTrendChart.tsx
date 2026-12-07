@@ -5,6 +5,7 @@ import type { EChartsOption } from "echarts";
 import { EChartBase } from "@/components/charts/EChartBase";
 import {
   CHART_FONT_MONO,
+  escapeHtml,
   getLabPalette,
   getLabTooltipStyle,
   getSmartTooltipPosition,
@@ -56,7 +57,7 @@ export function SpearmanTrendChart({
           if (!r) return "";
           const note =
             r.status === "in_progress" ? " · mùa đang diễn ra" : r.status === "partial_source" ? " · nguồn thiếu trận" : "";
-          return `<div style="font-weight:700">${r.season}</div><div>${isExpert ? "Spearman" : "Mức tương đồng thứ hạng"}: <b>${(r.spearman ?? 0).toFixed(3)}</b>${note}</div>`;
+          return `<div style="font-weight:700">${escapeHtml(r.season)}</div><div>${isExpert ? "Spearman" : "Mức tương đồng thứ hạng"}: <b>${(r.spearman ?? 0).toFixed(3)}</b>${note}</div>`;
         },
       },
       grid: { top: 24, left: 48, right: 24, bottom: 48 },

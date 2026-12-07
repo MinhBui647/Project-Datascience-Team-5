@@ -485,7 +485,11 @@ def _build_post_processing(
                 draw_recall=_safe_float(d_r_w, 4),
                 draw_precision=_safe_float(d_p_w, 4),
                 n_draw_pred=n_d_w,
-                verdict=f"Tổng quát hóa tốt: Macro-F1 từ {mf1_b:.4f} lên {mf1_w:.4f} ({mf1_lift_pct:+.1f}%)",
+                verdict=(
+                    f"Tổng quát hóa tốt: Macro-F1 tăng từ {mf1_b:.4f} lên {mf1_w:.4f} ({mf1_lift_pct:+.1f}%)"
+                    if mf1_w > mf1_b
+                    else f"Macro-F1 thay đổi từ {mf1_b:.4f} thành {mf1_w:.4f} ({mf1_lift_pct:+.1f}%)"
+                ),
             )
         )
 

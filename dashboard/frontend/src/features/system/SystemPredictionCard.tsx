@@ -41,6 +41,7 @@ export interface SystemPredictionCardProps {
   homeTeam: string;
   awayTeam: string;
   predictMode?: PredictMode;
+  isLatestSeason?: boolean;
   whatIfDirty?: boolean;
   whatIfOpen?: boolean;
   onResetWhatIf?: () => void;
@@ -620,7 +621,10 @@ function MatchupTeamsHeader({
             </div>
             <Link
               href={`/?tab=overview&club=${encodeURIComponent(homeTeam)}`}
-              onClick={() => onInspectClub(homeTeam)}
+              onClick={(e) => {
+                e.preventDefault();
+                onInspectClub(homeTeam);
+              }}
               className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-sm font-bold text-ink hover:text-positive-ink hover:underline"
             >
               {homeTeam}
@@ -636,7 +640,10 @@ function MatchupTeamsHeader({
             </div>
             <Link
               href={`/?tab=overview&club=${encodeURIComponent(awayTeam)}`}
-              onClick={() => onInspectClub(awayTeam)}
+              onClick={(e) => {
+                e.preventDefault();
+                onInspectClub(awayTeam);
+              }}
               className="inline-flex min-h-[44px] min-w-[44px] md:min-h-[28px] md:min-w-0 items-center text-sm font-bold text-ink hover:text-info-ink hover:underline"
             >
               {awayTeam}
@@ -653,6 +660,7 @@ export function SystemPredictionCard({
   homeTeam,
   awayTeam,
   predictMode = "upcoming",
+  isLatestSeason = true,
   whatIfDirty = false,
   whatIfOpen = false,
   onResetWhatIf,
@@ -679,7 +687,12 @@ export function SystemPredictionCard({
       forecastApi.getSystemPredictions({ home: homeTeam, away: awayTeam }),
     placeholderData: keepPreviousData,
     staleTime: 60_000,
-    enabled: predictMode === "upcoming" && externalSystemData === undefined,
+    enabled:
+      predictMode === "upcoming" &&
+      isLatestSeason &&
+      Boolean(homeTeam && awayTeam) &&
+      homeTeam !== awayTeam &&
+      externalSystemData === undefined,
   });
 
   const data = externalSystemData ?? internalSystemQuery.data;
@@ -933,9 +946,9 @@ export function SystemPredictionCard({
   }
 
   // =========================================================================
-  // CASE B: UPCOMING + WHAT-IF DIRTY (Uses forecastApi.predict inside same Hero)
+  // CASE B: UPCOMING + (WHAT-IF DIRTY OR HISTORICAL SEASON) (Uses forecastApi.predict inside same Hero)
   // =========================================================================
-  if (whatIfDirty) {
+  if (whatIfDirty || !isLatestSeason) {
     if (!predictData && isPredictLoading) {
       return <LoadingSkeleton variant="cards" rows={2} />;
     }
@@ -969,29 +982,37 @@ export function SystemPredictionCard({
         }));
 
       const hasMatchingBaseline =
+        whatIfDirty &&
         baselinePredictData &&
         baselinePredictData.home_club.team_name === predictData.home_club.team_name &&
         baselinePredictData.away_club.team_name === predictData.away_club.team_name &&
         baselinePredictData.season === predictData.season;
 
       return (
-        <section className="rounded-xl border border-warning-border/80 bg-surface p-5 sm:p-6 space-y-5">
+        <section
+          className={cn(
+            "rounded-xl border bg-surface p-5 sm:p-6 space-y-5",
+            whatIfDirty ? "border-warning-border/80" : "border-hairline",
+          )}
+        >
           {/* Amber What-If active banner */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-border bg-warning-bg px-3.5 py-2.5 text-xs text-warning-ink">
-            <span className="font-semibold">
-              Đang xem kịch bản giả định — bấm Đặt lại gốc để về dự báo chính thức
-            </span>
-            {onResetWhatIf ? (
-              <button
-                type="button"
-                onClick={onResetWhatIf}
-                className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 rounded-md border border-warning-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
-              >
-                <RotateCcw size={12} />
-                <span>Đặt lại gốc</span>
-              </button>
-            ) : null}
-          </div>
+          {whatIfDirty ? (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-warning-border bg-warning-bg px-3.5 py-2.5 text-xs text-warning-ink">
+              <span className="font-semibold">
+                Đang xem kịch bản giả định — bấm Đặt lại gốc để về dự báo chính thức
+              </span>
+              {onResetWhatIf ? (
+                <button
+                  type="button"
+                  onClick={onResetWhatIf}
+                  className="inline-flex min-h-[44px] md:min-h-[28px] items-center gap-1 rounded-md border border-warning-border bg-surface px-2.5 py-1 text-xs font-semibold text-ink hover:bg-subtle cursor-pointer"
+                >
+                  <RotateCcw size={12} />
+                  <span>Đặt lại gốc</span>
+                </button>
+              ) : null}
+            </div>
+          ) : null}
 
           <MatchupTeamsHeader
             homeTeam={predictData.home_club.team_name}
@@ -999,7 +1020,11 @@ export function SystemPredictionCard({
             onInspectClub={inspectClubHistory}
             rightSlot={
               <>
-                <Badge tone="warning">Kịch bản giả định</Badge>
+                <Badge tone={whatIfDirty ? "warning" : "info"}>
+                  {whatIfDirty
+                    ? "Kịch bản giả định"
+                    : `Dự báo cặp đấu · Mùa ${predictData.season}`}
+                </Badge>
                 {predictData.snapshot_date ? (
                   <Badge tone="neutral">
                     Dữ liệu đến {formatDateVi(predictData.snapshot_date)}
@@ -1009,13 +1034,17 @@ export function SystemPredictionCard({
             }
           />
 
-          {/* Hero Verdict (What-If live) */}
+          {/* Hero Verdict (What-If / Historical pair) */}
           <div className="rounded-xl border border-hairline bg-subtle/50 p-4 sm:p-5">
             <div className="flex flex-wrap items-center justify-between gap-2 mb-2">
               <span className="text-xs font-semibold uppercase tracking-wider text-ink-muted">
-                {isExpert
-                  ? "Mô hình suy luận tương tác tại chỗ (What-If)"
-                  : "Kịch bản giả định (Tương tác tại chỗ)"}
+                {whatIfDirty
+                  ? isExpert
+                    ? "Mô hình suy luận tương tác tại chỗ (What-If)"
+                    : "Kịch bản giả định (Tương tác tại chỗ)"
+                  : isExpert
+                    ? `Mô hình dự báo lịch sử · Mùa ${predictData.season}`
+                    : `Dự báo cặp đấu lịch sử · Mùa ${predictData.season}`}
               </span>
               <div className="flex flex-wrap items-center gap-2">
                 <Badge tone={briefing.riskBadge.tone}>
@@ -1033,7 +1062,7 @@ export function SystemPredictionCard({
               {briefing.headline}
             </h3>
 
-            {isExpert ? (
+            {isExpert && whatIfDirty ? (
               <p className="mt-2 text-xs text-ink-muted max-w-[68ch] leading-relaxed">
                 Mô hình suy luận tương tác tại chỗ tính trực tiếp theo tham số giả lập What-If hiện tại (ở mốc gốc 0 có thể chênh ±1–3% so với bản 4a · M3 tổng hợp).
               </p>

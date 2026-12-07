@@ -108,6 +108,18 @@ export function H2HTimelineAccordion({
             },
           })),
         },
+        {
+          name: "Hòa",
+          type: "scatter",
+          symbolSize: 9,
+          z: 5,
+          itemStyle: {
+            color: palette.amber,
+            borderColor: palette.surface,
+            borderWidth: 1.5,
+          },
+          data: h2hTimeline.map((p) => (p.gd_home === 0 ? 0 : null)),
+        },
       ],
     };
   }, [h2hTimeline, theme, palette, homeShort]);

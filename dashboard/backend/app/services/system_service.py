@@ -9,7 +9,7 @@ from typing import Any, Literal
 import pandas as pd
 
 from ..core.config import READINESS_DIR, SYSTEM_MODELS_DIR, SYSTEM_OUTPUTS_DIR
-from ..core.store import clean_float, clean_int
+from ..core.store import clean_float, clean_int, get_club_meta
 from ..schemas.system import (
     CalibrationBinItem,
     ClubMatchPrep,
@@ -173,11 +173,22 @@ def _first_meta(df: pd.DataFrame) -> tuple[str | None, str | None, str | None]:
     return verdict, generated_at, features_sha256
 
 
+def _team_aliases(query: str) -> set[str]:
+    q = query.strip()
+    aliases = {q.lower()}
+    meta = get_club_meta(q)
+    for k in ("club_id", "name", "short"):
+        v = meta.get(k)
+        if v:
+            aliases.add(str(v).strip().lower())
+    return {a for a in aliases if a}
+
+
 def _match_team_mask(df: pd.DataFrame, team_col: str, club_col: str | None, query: str) -> pd.Series:
-    q = query.strip().lower()
-    mask = df[team_col].astype(str).str.strip().str.lower().eq(q)
+    aliases = _team_aliases(query)
+    mask = df[team_col].astype(str).str.strip().str.lower().isin(aliases)
     if club_col and club_col in df.columns:
-        mask = mask | df[club_col].astype(str).str.strip().str.lower().eq(q)
+        mask = mask | df[club_col].astype(str).str.strip().str.lower().isin(aliases)
     return mask
 
 

@@ -3,7 +3,8 @@ from __future__ import annotations
 
 import numpy as np
 import pandas as pd
-from scipy.stats import poisson
+
+from modeling.poisson_dc import score_matrix
 
 from ..core.store import DataStore, clean_float, clean_int, get_club_meta
 from ..schemas.models import (
@@ -23,7 +24,11 @@ from ..schemas.models import (
     SeasonBreakdownRow,
     TestMetricRow,
 )
-from .network_service import read_link_eval_baselines, read_link_eval_n_matches
+from .network_service import (
+    read_link_eval_baselines,
+    read_link_eval_n_matches,
+    read_link_eval_no_odds,
+)
 
 CLASSES = ["H", "D", "A"]
 CLASS_NAMES = {"H": "Chủ nhà thắng (H)", "D": "Hòa (D)", "A": "Đội khách thắng (A)"}
@@ -69,8 +74,8 @@ def _prepare_test_df(store: DataStore) -> pd.DataFrame:
     return df
 
 
-def _build_score_evaluation(df: pd.DataFrame) -> ScoreEvaluationSummary | None:
-    """Compute dynamic scoreline & goal-distribution evaluation metrics from predictions_test."""
+def _build_score_evaluation(df: pd.DataFrame, rho: float = 0.0) -> ScoreEvaluationSummary | None:
+    """Compute dynamic scoreline & goal-distribution evaluation metrics from predictions_test (11x11 Dixon-Coles)."""
     if df.empty:
         return None
 
@@ -172,8 +177,8 @@ def _build_score_evaluation(df: pd.DataFrame) -> ScoreEvaluationSummary | None:
         ),
         ExactScoreMethodRow(
             key="likeliest_score",
-            label="Tỷ số khả dĩ nhất (Poisson mode)",
-            mechanism="Chọn ô có xác suất cao nhất argmax P(i, j) trên ma trận 7×7",
+            label="Tỷ số khả dĩ nhất (Dixon–Coles mode)",
+            mechanism="Chọn ô có xác suất cao nhất argmax P(i, j) trên ma trận 11×11 (Dixon–Coles)",
             hits=likeliest_hits,
             n=n_valid,
             accuracy=round(likeliest_hits / n_valid, 4),
@@ -188,12 +193,16 @@ def _build_score_evaluation(df: pd.DataFrame) -> ScoreEvaluationSummary | None:
         ),
     ]
 
-    p_scores = poisson.pmf(th.astype(int), np.clip(eh, 1e-6, None)) * poisson.pmf(
-        ta.astype(int), np.clip(ea, 1e-6, None)
-    )
+    M = score_matrix(np.clip(eh, 1e-6, None), np.clip(ea, 1e-6, None), rho)
+    max_g_i = M.shape[1] - 1
+    max_g_j = M.shape[2] - 1
+    th_c = np.clip(th.astype(int), 0, max_g_i)
+    ta_c = np.clip(ta.astype(int), 0, max_g_j)
+    p_scores = M[np.arange(n_valid), th_c, ta_c]
     poisson_log_likelihood = round(float(np.mean(np.log(np.clip(p_scores, 1e-15, 1.0)))), 4)
 
-    p_over_2_5 = 1.0 - poisson.cdf(2, np.clip(etot, 1e-6, None))
+    ii, jj = np.meshgrid(np.arange(M.shape[1]), np.arange(M.shape[2]), indexing="ij")
+    p_over_2_5 = M[:, (ii + jj) >= 3].sum(axis=1)
     true_over_2_5 = (ttot > 2.5).astype(float)
     brier_over_2_5 = round(float(np.mean((p_over_2_5 - true_over_2_5) ** 2)), 4)
     actual_over_2_5_rate = round(float(true_over_2_5.mean()), 4)
@@ -277,12 +286,27 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         else pd.DataFrame()
     )
     if not h10_rows.empty:
-        # Main H10 result in link_analysis/README.md and the final report is Gradient Boosting (hgb)
+        # Main H10 result in link_analysis/README.md and the final report is Gradient Boosting (hgb), pure-football (no odds)
         hgb_h10 = h10_rows[h10_rows["model"].astype(str).str.lower() == "hgb"]
         r10 = hgb_h10.iloc[0] if not hgb_h10.empty else h10_rows.iloc[0]
-        delta_val = round(float(r10["delta"]), 4)
-        ci_lo = round(float(r10["lo"]), 4)
-        ci_hi = round(float(r10["hi"]), 4)
+        model_key = str(r10["model"])
+        no_odds_h10 = read_link_eval_no_odds().get(model_key)
+        if no_odds_h10 is not None:
+            ll_base = round(no_odds_h10["ll_base"], 4)
+            ll_new = round(no_odds_h10["ll_new"], 4)
+            delta_val = round(no_odds_h10["delta"], 4)
+            ci_lo = round(no_odds_h10["lo"], 4)
+            ci_hi = round(no_odds_h10["hi"], 4)
+            h10_desc = "Graph features (gr_*) add to 82 pure-football tabular features (Elo included)"
+        else:
+            delta_val = round(float(r10["delta"]), 4)
+            ci_lo = round(float(r10["lo"]), 4)
+            ci_hi = round(float(r10["hi"]), 4)
+            ll_base = read_link_eval_baselines().get(model_key) or round(
+                float(r10["log_loss"]) - float(r10["delta"]), 4
+            )
+            ll_new = round(float(r10["log_loss"]), 4)
+            h10_desc = "Graph features (gr_*) add to the tabular features (Elo included)"
         h10_verdict = (
             "USEFUL"
             if ci_hi < 0
@@ -299,12 +323,11 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         hypotheses.append(
             HypothesisRow(
                 H="H10",
-                hypothesis="Graph features (gr_*) add to the 85 tabular features (Elo included)",
+                hypothesis=h10_desc,
                 n_matches=n_h10_matches,
                 eval_seasons=h10_seasons,
-                ll_base=read_link_eval_baselines().get(str(r10["model"]))
-                or round(float(r10["log_loss"]) - float(r10["delta"]), 4),
-                ll_new=round(float(r10["log_loss"]), 4),
+                ll_base=ll_base,
+                ll_new=ll_new,
                 delta=delta_val,
                 ci_low=ci_lo,
                 ci_high=ci_hi,
@@ -474,7 +497,10 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
         season_breakdown=season_breakdown,
         rolling_accuracy=rolling_accuracy,
         goal_averages=goal_averages,
-        score_evaluation=_build_score_evaluation(df),
+        score_evaluation=_build_score_evaluation(
+            df,
+            rho=float(store.run_info.get("rho_dixon_coles_eval", store.model_bundle.get("rho", 0.0))),
+        ),
     )
 
 

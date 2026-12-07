@@ -97,7 +97,7 @@ export function EdaFeatureGroups({ season: seasonProp }: { season?: string } = {
           return `<strong>${escapeHtml(label(row))}</strong><br/>${escapeHtml(row.group)}<br/>Liên hệ với hiệu số bàn nhà−khách: ${signed(value(row))}<br/>${sample === "common" ? `Cùng mẫu n=${number(data.common_n)}` : `Mẫu riêng n=${number(row.n_valid)}`} / ${number(data.n_matches)} trận đang chọn<br/>Độ phủ trong phạm vi đang chọn: ${row.coverage_pct.toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 })}%${isExpert ? `<br/>${escapeHtml(row.feature)}` : ""}`;
         },
       },
-      grid: { top: isNarrow ? 26 : 12, left: isNarrow ? 32 : 156, right: isNarrow ? 42 : 48, bottom: 52 },
+      grid: { top: isNarrow ? 26 : 12, left: isNarrow ? 44 : 156, right: isNarrow ? 44 : 48, bottom: 52 },
       xAxis: {
         type: "value", min: -Number(maximum.toFixed(2)), max: Number(maximum.toFixed(2)), splitNumber: 4,
         name: isExpert ? "Spearman ρ với hiệu số bàn" : "Ngược chiều  ←  0  →  Cùng chiều", nameLocation: "middle", nameGap: 32,
@@ -151,7 +151,7 @@ export function EdaFeatureGroups({ season: seasonProp }: { season?: string } = {
               itemStyle: { color: v >= 0 ? palette.emerald : palette.violet, borderRadius: v >= 0 ? [0, 3, 3, 0] : [3, 0, 0, 3] },
               label: {
                 show: true,
-                position: "right" as const,
+                position: (v >= 0 ? "right" : "left") as "right" | "left",
                 distance: 6,
                 color: palette.textSecondary,
                 fontFamily: CHART_FONT_MONO,

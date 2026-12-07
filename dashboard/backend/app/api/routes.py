@@ -1,6 +1,7 @@
 """API v1 endpoints for KHDL Team 5 EPL Forecast Lab."""
 from __future__ import annotations
 
+import hmac
 import os
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
@@ -156,15 +157,16 @@ def refresh_data(
     live: bool = Query(True),
 ) -> DataRefreshResponse:
     expected_key = os.getenv("REFRESH_API_KEY", "").strip()
-    if sync_hf and expected_key:
+    if (sync_hf or live) and expected_key:
         provided = request.headers.get("X-Refresh-Token", "").strip()
-        if provided != expected_key:
+        if not hmac.compare_digest(provided, expected_key):
             raise HTTPException(status_code=403, detail="Thiếu hoặc sai X-Refresh-Token.")
 
     if not _REFRESH_LOCK.acquire(blocking=False):
         raise HTTPException(status_code=409, detail="Đang có tiến trình làm mới dữ liệu khác, vui lòng thử lại sau.")
 
-    synced = False
+    synced_from_hf = False
+    live_changed = False
     sync_failed = False
     live_res: dict | None = None
     msg = "Đã nạp lại dữ liệu mới nhất từ thư mục clean/."
@@ -175,7 +177,7 @@ def refresh_data(
                 from run_pipeline import stage0_sync_clean_from_hf
 
                 stage0_sync_clean_from_hf(force=True)
-                synced = True
+                synced_from_hf = True
                 msg = "Đã đồng bộ clean/ mới nhất từ Hugging Face và nạp lại dữ liệu."
             except Exception as exc:
                 sync_failed = True
@@ -187,7 +189,7 @@ def refresh_data(
             set_syncing(True)
             try:
                 live_res = sync_live_matches(force_rebuild=False)
-                synced = synced or (live_res.get("added_matches", 0) > 0 or live_res.get("updated_matches", 0) > 0)
+                live_changed = live_res.get("added_matches", 0) > 0 or live_res.get("updated_matches", 0) > 0
             except Exception as exc:
                 sync_failed = True
                 msg = f"Không kéo được dữ liệu trực tuyến ({type(exc).__name__}); đã nạp lại bản cục bộ."
@@ -208,10 +210,11 @@ def refresh_data(
         else:
             msg = f"Dữ liệu đã ở trạng thái mới nhất tới {latest_date} ({store.latest_season_matches} trận mùa {store.latest_season})."
 
-    status = "synced_and_reloaded" if synced else ("sync_failed_local_reloaded" if sync_failed else "reloaded")
+    any_synced = synced_from_hf or live_changed
+    status = "synced_and_reloaded" if any_synced else ("sync_failed_local_reloaded" if sync_failed else "reloaded")
     return DataRefreshResponse(
         status=status,
-        synced_from_hf=synced,
+        synced_from_hf=synced_from_hf,
         latest_season=store.latest_season,
         latest_match_date=latest_date,
         total_matches=len(store.matches),
@@ -236,8 +239,8 @@ def post_predict(
 
 @router.get("/predict", response_model=PredictResponse)
 def get_predict(
-    home_team: str = Query(...),
-    away_team: str = Query(...),
+    home_team: str = Query(..., min_length=1),
+    away_team: str = Query(..., min_length=1),
     season: str | None = Query(None),
     match_id: str | None = Query(None),
     elo_delta_home: float = Query(0.0, ge=-300.0, le=300.0),

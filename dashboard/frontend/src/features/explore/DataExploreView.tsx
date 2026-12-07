@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
@@ -191,7 +191,17 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
   const rawWarehouseCount = summary?.n_matches ?? 9970;
   const validDatasetCount =
     edaQuery.data?.total_matches ?? meta?.total_matches ?? 9920;
-  const networkGraphCount = 9870;
+  const networkGraphCount = meta?.total_matches ?? 9920;
+  const scrolledToIssuesRef = useRef(false);
+
+  useEffect(() => {
+    if (scrolledToIssuesRef.current || !summary) return;
+    if (typeof window === "undefined" || window.location.hash !== "#issues") return;
+    const el = document.getElementById("issues");
+    if (!el) return;
+    scrolledToIssuesRef.current = true;
+    el.scrollIntoView({ behavior: "smooth", block: "start" });
+  }, [summary]);
 
   return (
     <div className="space-y-6">

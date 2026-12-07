@@ -75,6 +75,10 @@ export function ModelComparisonChart({
         trigger: "axis",
         axisPointer: { type: "shadow" },
         position: getSmartTooltipPosition(16) as unknown as NonNullable<TooltipComponentOption["position"]>,
+        valueFormatter: (val) => {
+          const numVal = Array.isArray(val) ? Number(val[0]) : Number(val);
+          return isPct ? `${numVal.toFixed(1)}%` : numVal.toFixed(4);
+        },
       },
       grid: { top: 20, left: 16, right: 68, bottom: 26, containLabel: true },
       xAxis: {
