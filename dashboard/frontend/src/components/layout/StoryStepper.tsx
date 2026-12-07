@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
 import {
   useDashboardStore,
@@ -206,6 +206,10 @@ export function StoryStepper({ meta }: { meta?: MetaResponse }) {
 
   const isExpert = audienceMode === "expert";
   const stories = useMemo(() => buildStories(meta, isExpert), [meta, isExpert]);
+  const storiesRef = useRef(stories);
+  useEffect(() => {
+    storiesRef.current = stories;
+  }, [stories]);
   const activeStory = stories.find((s) => s.id === storyId) ?? stories[0]!;
   const safeStep = Math.max(0, Math.min(storyStep, activeStory.steps.length - 1));
   const stepData = activeStory.steps[safeStep]!;
@@ -219,10 +223,11 @@ export function StoryStepper({ meta }: { meta?: MetaResponse }) {
     });
   };
 
-  // Sync dashboard context whenever story opens, step changes, or meta refreshes
+  // Sync dashboard context whenever story opens or user steps through it (without clobbering manual edits on meta/audience change)
   useEffect(() => {
     if (!storyOpen) return;
-    const story = stories.find((s) => s.id === storyId) ?? stories[0]!;
+    const currentStories = storiesRef.current;
+    const story = currentStories.find((s) => s.id === storyId) ?? currentStories[0]!;
     const idx = Math.max(0, Math.min(storyStep, story.steps.length - 1));
     const st = story.steps[idx];
     if (!st) return;
@@ -242,7 +247,7 @@ export function StoryStepper({ meta }: { meta?: MetaResponse }) {
       ...(st.selectedClub ? { selectedClub: st.selectedClub } : {}),
       ...(st.testOutcomeFilter ? { testOutcomeFilter: st.testOutcomeFilter } : {}),
     });
-  }, [storyOpen, storyId, storyStep, stories, setStoryContext]);
+  }, [storyOpen, storyId, storyStep, setStoryContext]);
 
   if (!storyOpen) return null;
 

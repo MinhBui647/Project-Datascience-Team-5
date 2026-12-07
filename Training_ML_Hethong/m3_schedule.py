@@ -70,6 +70,8 @@ def train(data, gate, cfg) -> ModuleResult:
 def predict(model: dict, data) -> pd.DataFrame:
     h, adv = model["horizon"], model["home_adv"]
     up = data.features[data.features.status.eq("upcoming")].sort_values(["date", "kickoff_time"])
+    if up.empty:
+        return pd.DataFrame()
     rows = pd.concat([
         up.assign(team=up.home_team, opp=up.away_team, opp_elo=up.away_elo, is_home=True),
         up.assign(team=up.away_team, opp=up.home_team, opp_elo=up.home_elo, is_home=False)])
@@ -84,6 +86,8 @@ def predict(model: dict, data) -> pd.DataFrame:
                     "first_date": g.date.iloc[0], "last_date": g.date.iloc[-1],
                     "opponents": ", ".join(f"{o} ({'nhà' if hm else 'khách'})" for o, hm in zip(g.opp, g.is_home)),
                     "hardest_opponent": g.opp.iloc[int(np.argmax(eff.to_numpy()))]})
+    if not out:
+        return pd.DataFrame()
     d = pd.DataFrame(out)
     d["difficulty_rank"] = d.difficulty.rank(ascending=False, method="min").astype(int)      # 1 = hardest
     # the regression predicts the points of a FULL window of h matches; a club with fewer fixtures in the schedule

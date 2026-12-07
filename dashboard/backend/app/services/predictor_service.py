@@ -187,19 +187,31 @@ def _find_pre_match_row(
     store: DataStore,
     req: PredictRequest,
     requested_season: str,
-) -> tuple[pd.Series | None, str]:
-    """Locate an exact pre-match row in master_features for historical/match_id replay."""
+) -> tuple[pd.Series | None, str, bool]:
+    """Locate an exact pre-match row in master_features (or upcoming_features for upcoming match_id)."""
     if req.match_id:
         mf_match = store.master_features[store.master_features["match_id"] == req.match_id]
-        if mf_match.empty:
-            raise ValueError(f"Không tìm thấy trận đấu với match_id '{req.match_id}'.")
-        cand = mf_match.iloc[-1]
-        if str(cand["home_team"]) != req.home_team or str(cand["away_team"]) != req.away_team:
-            raise ValueError(
-                f"match_id '{req.match_id}' thuộc cặp đấu "
-                f"{cand['home_team']} vs {cand['away_team']}, không khớp {req.home_team} vs {req.away_team}."
-            )
-        return cand, str(cand["season"])
+        if not mf_match.empty:
+            cand = mf_match.iloc[-1]
+            if str(cand["home_team"]) != req.home_team or str(cand["away_team"]) != req.away_team:
+                raise ValueError(
+                    f"match_id '{req.match_id}' thuộc cặp đấu "
+                    f"{cand['home_team']} vs {cand['away_team']}, không khớp {req.home_team} vs {req.away_team}."
+                )
+            return cand, str(cand["season"]), False
+
+        if not store.upcoming_features.empty:
+            up_match = store.upcoming_features[store.upcoming_features["match_id"] == req.match_id]
+            if not up_match.empty:
+                cand = up_match.iloc[0]
+                if str(cand["home_team"]) != req.home_team or str(cand["away_team"]) != req.away_team:
+                    raise ValueError(
+                        f"match_id '{req.match_id}' thuộc cặp đấu "
+                        f"{cand['home_team']} vs {cand['away_team']}, không khớp {req.home_team} vs {req.away_team}."
+                    )
+                return cand, str(cand["season"]), True
+
+        raise ValueError(f"Không tìm thấy trận đấu với match_id '{req.match_id}'.")
 
     if requested_season != store.latest_season:
         mf_match = store.master_features[
@@ -208,13 +220,17 @@ def _find_pre_match_row(
             & (store.master_features["away_team"] == req.away_team)
         ]
         if not mf_match.empty:
-            return mf_match.iloc[-1], requested_season
+            return mf_match.iloc[-1], requested_season, False
 
-    return None, requested_season
+    return None, requested_season, False
 
 
 def _mf_float(mf_row: pd.Series, col: str) -> float | None:
     return clean_float(mf_row.get(col))
+
+
+def _val_or(val: float | None, default: float) -> float:
+    return default if val is None else val
 
 
 def _apply_delta(base_val: float | None, delta: float, min_val: float | None = None, neutral: float = 1.3) -> float | None:
@@ -238,10 +254,9 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         raise ValueError(f"Không tìm thấy CLB '{req.away_team}'.")
 
     requested_season = req.season if req.season and req.season in store.seasons else store.latest_season
-    mf_row, season = _find_pre_match_row(store, req, requested_season)
+    mf_row, season, is_upcoming_fixture = _find_pre_match_row(store, req, requested_season)
 
     # Check upcoming official fixtures when evaluating latest_season without match_id
-    is_upcoming_fixture = False
     if mf_row is None and season == store.latest_season and not store.upcoming_features.empty:
         up = store.upcoming_features[
             (store.upcoming_features["season"] == season)
@@ -284,11 +299,14 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         home_xg5 = _apply_delta(_mf_float(mf_row, "home_xg5"), req.xg_delta_home, min_val=0.0, neutral=1.3)
         away_xg5 = _apply_delta(_mf_float(mf_row, "away_xg5"), req.xg_delta_away, min_val=0.0, neutral=1.3)
         diff_xg5_base = _mf_float(mf_row, "diff_xg5")
-        diff_xg5 = (
-            (diff_xg5_base + (req.xg_delta_home - req.xg_delta_away))
-            if diff_xg5_base is not None
-            else _diff_opt(home_xg5, away_xg5)
-        )
+        if home_xg5 is not None and away_xg5 is not None:
+            diff_xg5 = home_xg5 - away_xg5
+        else:
+            diff_xg5 = (
+                (diff_xg5_base + (req.xg_delta_home - req.xg_delta_away))
+                if diff_xg5_base is not None
+                else None
+            )
         diff_xga5 = _mf_float(mf_row, "diff_xga5")
 
         home_pos = _mf_float(mf_row, "home_position")
@@ -312,11 +330,14 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         home_gf5 = _apply_delta(_mf_float(mf_row, "home_goals_for5"), req.goals_delta_home, min_val=0.0, neutral=1.3)
         away_gf5 = _apply_delta(_mf_float(mf_row, "away_goals_for5"), req.goals_delta_away, min_val=0.0, neutral=1.3)
         diff_gf5_base = _mf_float(mf_row, "diff_goals_for5")
-        diff_goals_for5 = (
-            (diff_gf5_base + (req.goals_delta_home - req.goals_delta_away))
-            if diff_gf5_base is not None
-            else _diff_opt(home_gf5, away_gf5)
-        )
+        if home_gf5 is not None and away_gf5 is not None:
+            diff_goals_for5 = home_gf5 - away_gf5
+        else:
+            diff_goals_for5 = (
+                (diff_gf5_base + (req.goals_delta_home - req.goals_delta_away))
+                if diff_gf5_base is not None
+                else None
+            )
         home_home_gf5 = _apply_delta(
             _mf_float(mf_row, "home_home_goals_for5"), req.goals_delta_home, min_val=0.0, neutral=1.4
         )
@@ -363,36 +384,36 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
         h_snap = _team_snapshot(store, req.home_team, season, standings_map, snapshot_date)
         a_snap = _team_snapshot(store, req.away_team, season, standings_map, snapshot_date)
 
-        home_elo = (h_snap["elo"] or 1500.0) + req.elo_delta_home
-        away_elo = (a_snap["elo"] or 1500.0) + req.elo_delta_away
+        home_elo = _val_or(h_snap["elo"], 1500.0) + req.elo_delta_home
+        away_elo = _val_or(a_snap["elo"], 1500.0) + req.elo_delta_away
         elo_diff = home_elo - away_elo
 
-        home_xg5 = max(0.0, (h_snap["xg5"] or 1.3) + req.xg_delta_home)
-        away_xg5 = max(0.0, (a_snap["xg5"] or 1.3) + req.xg_delta_away)
+        home_xg5 = max(0.0, _val_or(h_snap["xg5"], 1.3) + req.xg_delta_home)
+        away_xg5 = max(0.0, _val_or(a_snap["xg5"], 1.3) + req.xg_delta_away)
         diff_xg5 = home_xg5 - away_xg5
-        diff_xga5 = (h_snap["xga5"] or 1.3) - (a_snap["xga5"] or 1.3)
+        diff_xga5 = _val_or(h_snap["xga5"], 1.3) - _val_or(a_snap["xga5"], 1.3)
 
-        home_pos = h_snap["position"] or 10.0
-        away_pos = a_snap["position"] or 10.0
+        home_pos = _val_or(h_snap["position"], 10.0)
+        away_pos = _val_or(a_snap["position"], 10.0)
         position_diff = home_pos - away_pos
 
-        home_ppg = h_snap["ppg"] or 1.3
-        away_ppg = a_snap["ppg"] or 1.3
+        home_ppg = _val_or(h_snap["ppg"], 1.3)
+        away_ppg = _val_or(a_snap["ppg"], 1.3)
         diff_ppg = home_ppg - away_ppg
 
-        home_pts5 = h_snap["points5"] or 1.2
-        away_pts5 = a_snap["points5"] or 1.2
+        home_pts5 = _val_or(h_snap["points5"], 1.2)
+        away_pts5 = _val_or(a_snap["points5"], 1.2)
         diff_points5 = home_pts5 - away_pts5
 
-        home_gf5 = max(0.0, (h_snap["goals_for5"] or 1.3) + req.goals_delta_home)
-        away_gf5 = max(0.0, (a_snap["goals_for5"] or 1.3) + req.goals_delta_away)
+        home_gf5 = max(0.0, _val_or(h_snap["goals_for5"], 1.3) + req.goals_delta_home)
+        away_gf5 = max(0.0, _val_or(a_snap["goals_for5"], 1.3) + req.goals_delta_away)
         diff_goals_for5 = home_gf5 - away_gf5
-        home_home_gf5 = max(0.0, (h_snap["home_goals_for5"] or 1.4) + req.goals_delta_home)
+        home_home_gf5 = max(0.0, _val_or(h_snap["home_goals_for5"], 1.4) + req.goals_delta_home)
 
-        home_ga5 = h_snap["goals_against5"] or 1.3
-        away_ga5 = a_snap["goals_against5"] or 1.3
+        home_ga5 = _val_or(h_snap["goals_against5"], 1.3)
+        away_ga5 = _val_or(a_snap["goals_against5"], 1.3)
         diff_ga5 = home_ga5 - away_ga5
-        away_away_ga5 = a_snap["away_goals_against5"] or 1.4
+        away_away_ga5 = _val_or(a_snap["away_goals_against5"], 1.4)
 
         row_dict = {
             "elo_diff": elo_diff,

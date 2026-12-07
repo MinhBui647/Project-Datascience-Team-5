@@ -100,10 +100,13 @@ def _compute_window_metrics(
             lambda x: (x.shift(1) if shift_prior else x).ewm(span=6, min_periods=1).mean()
         )
 
-    def _roll_sum(col: str, win: int, min_p: int) -> pd.Series:
-        return long_df.groupby("team", group_keys=False)[col].transform(
+    def _roll_sum_series(series: pd.Series, win: int, min_p: int) -> pd.Series:
+        return series.groupby(long_df["team"], group_keys=False).transform(
             lambda x: (x.shift(1) if shift_prior else x).rolling(win, min_periods=min_p).sum()
         )
+
+    def _roll_sum(col: str, win: int, min_p: int) -> pd.Series:
+        return _roll_sum_series(long_df[col], win, min_p)
 
     def _roll_mean(col: str, win: int, min_p: int) -> pd.Series:
         return long_df.groupby("team", group_keys=False)[col].transform(
@@ -115,11 +118,12 @@ def _compute_window_metrics(
     dominance_pct = (dom_raw * 100.0).round(1)
     dominance_score_100 = _scale_series_to_100(dom_raw, 0.30, 0.70)
 
-    # 2. Second-half surge (Rolling 10)
+    # 2. Second-half surge (Rolling 10; mask denominator to rows with HT goals)
     h2_net = _roll_mean("gd2h", 10, 1).fillna(0.0)
     g2h_sum10 = _roll_sum("g2h", 10, 1).fillna(0.0)
     gf_sum10 = _roll_sum("gf", 10, 1).fillna(0.0)
-    h2_share = (g2h_sum10 + 3.0 * 0.55) / (gf_sum10 + 3.0)
+    gf_for_h2_sum10 = _roll_sum_series(long_df["gf"].where(long_df["g2h"].notna()), 10, 1).fillna(0.0)
+    h2_share = (g2h_sum10 + 3.0 * 0.55) / (gf_for_h2_sum10 + 3.0)
     second_half_net_goals = h2_net.round(2)
     second_half_goal_share_pct = (h2_share * 100.0).round(1)
     second_half_score_100 = _scale_series_to_100(h2_net, -1.0, 1.0)
@@ -137,16 +141,18 @@ def _compute_window_metrics(
     comeback_pct = (comeback * 100.0).round(1)
     resilience_score_100 = _scale_series_to_100(0.60 * lead_hold + 0.40 * comeback, 0.40, 0.78)
 
-    # 4. Chance quality & box penetration (Rolling 10, graceful fallback for NaNs/partial coverage)
+    # 4. Chance quality & box penetration (Rolling 10; aligned numerator/denominator coverage)
     shots_sum10 = _roll_sum("shots_for", 10, 1).fillna(0.0)
     sot_sum10 = _roll_sum("sot_for", 10, 1).fillna(0.0)
     bp_mean10 = _roll_mean("box_pressure_raw", 10, 1).fillna(7.5)
 
-    shot_acc = (sot_sum10 + 5.0 * 0.42) / (shots_sum10 + 5.0)
+    shots_for_sot_sum10 = _roll_sum_series(long_df["shots_for"].where(long_df["sot_for"].notna()), 10, 1).fillna(0.0)
+    shot_acc = (sot_sum10 + 5.0 * 0.42) / (shots_for_sot_sum10 + 5.0)
     box_proxy = 0.50 * shot_acc + 0.50 * np.minimum(bp_mean10 / 12.0, 1.0)
 
     box_shots_sum10 = _roll_sum("box_shots", 10, 3)
-    box_shots_ratio = (box_shots_sum10 + 5.0 * 0.65) / (shots_sum10 + 5.0)
+    shots_for_box_sum10 = _roll_sum_series(long_df["shots_for"].where(long_df["box_shots"].notna()), 10, 3)
+    box_shots_ratio = (box_shots_sum10 + 5.0 * 0.65) / (shots_for_box_sum10 + 5.0)
     box_touches_mean10 = _roll_mean("box_touches", 10, 3)
     box_touches_norm = np.minimum(box_touches_mean10 / 35.0, 1.0)
 
@@ -160,13 +166,19 @@ def _compute_window_metrics(
     )
 
     xg_sum10 = _roll_sum("xg", 10, 3)
+    shots_for_xg_sum10 = _roll_sum_series(long_df["shots_for"].where(long_df["xg"].notna()), 10, 3)
     xg_per_shot = pd.Series(
-        np.where(xg_sum10.notna(), (xg_sum10 / (shots_sum10 + 1.0)).round(3), np.nan),
+        np.where(
+            xg_sum10.notna() & shots_for_xg_sum10.notna(),
+            (xg_sum10 / (shots_for_xg_sum10 + 1.0)).round(3),
+            np.nan,
+        ),
         index=long_df.index,
     )
 
-    # 5. Finishing efficiency (Rolling 10)
-    fin_raw = (gf_sum10 + 10.0 * 0.25) / (sot_sum10 + 10.0)
+    # 5. Finishing efficiency (Rolling 10; mask gf to rows with SOT)
+    gf_for_sot_sum10 = _roll_sum_series(long_df["gf"].where(long_df["sot_for"].notna()), 10, 1).fillna(0.0)
+    fin_raw = (gf_for_sot_sum10 + 10.0 * 0.25) / (sot_sum10 + 10.0)
     finishing_conv_pct = (fin_raw * 100.0).round(1)
     finishing_score_100 = _scale_series_to_100(fin_raw, 0.16, 0.44)
     finishing_over_xg = _roll_mean("g_minus_xg", 10, 3).round(2)
@@ -519,15 +531,34 @@ def _locate_matchup_mode(
 
     if match_id:
         hit = store.matches[store.matches["match_id"] == match_id]
-        if hit.empty:
-            raise ValueError(f"Không tìm thấy trận đấu với match_id '{match_id}'.")
-        cand = hit.iloc[-1]
-        if str(cand["home_team"]) != home_team or str(cand["away_team"]) != away_team:
-            raise ValueError(
-                f"match_id '{match_id}' thuộc cặp đấu "
-                f"{cand['home_team']} vs {cand['away_team']}, không khớp {home_team} vs {away_team}."
-            )
-        return "pre_match_replay", str(cand["season"]), str(cand["date"]), str(cand["match_id"])
+        if not hit.empty:
+            cand = hit.iloc[-1]
+            if str(cand["home_team"]) != home_team or str(cand["away_team"]) != away_team:
+                raise ValueError(
+                    f"match_id '{match_id}' thuộc cặp đấu "
+                    f"{cand['home_team']} vs {cand['away_team']}, không khớp {home_team} vs {away_team}."
+                )
+            return "pre_match_replay", str(cand["season"]), str(cand["date"]), str(cand["match_id"])
+
+        if not store.upcoming_matches.empty:
+            up_hit = store.upcoming_matches[store.upcoming_matches["match_id"] == match_id]
+            if not up_hit.empty:
+                cand = up_hit.iloc[0]
+                if str(cand["home_team"]) != home_team or str(cand["away_team"]) != away_team:
+                    raise ValueError(
+                        f"match_id '{match_id}' thuộc cặp đấu "
+                        f"{cand['home_team']} vs {cand['away_team']}, không khớp {home_team} vs {away_team}."
+                    )
+                cand_season = str(cand["season"]) if pd.notna(cand.get("season")) else requested_season
+                m_season = store.matches[store.matches["season"] == cand_season]
+                snap = (
+                    str(cand["date"])
+                    if pd.notna(cand.get("date"))
+                    else (str(m_season["date"].max()) if not m_season.empty else str(store.matches["date"].max()))
+                )
+                return "season_latest", cand_season, snap, None
+
+        raise ValueError(f"Không tìm thấy trận đấu với match_id '{match_id}'.")
 
     if requested_season != store.latest_season:
         hit = store.matches[
@@ -758,8 +789,7 @@ def get_league_tactical_map(
 
     ordered_teams = sorted(
         table.items(),
-        key=lambda kv: (kv[1]["pts"], kv[1]["gf"] - kv[1]["ga"], kv[1]["gf"]),
-        reverse=True,
+        key=lambda kv: (-kv[1]["pts"], -(kv[1]["gf"] - kv[1]["ga"]), -kv[1]["gf"], kv[0]),
     )
     n_teams = len(ordered_teams)
 

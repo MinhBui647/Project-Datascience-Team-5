@@ -31,6 +31,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
 
   const isExpert = audienceMode === "expert";
+  const isLatestSeason = !meta?.latest_season || season === meta.latest_season;
 
   const overviewQuery = useQuery({
     queryKey: ["league-overview", season],
@@ -41,14 +42,14 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const seasonSimQuery = useQuery({
     queryKey: ["system", "season-simulation"],
     queryFn: () => forecastApi.getSystemSeasonSimulation(),
-    enabled: !clubProfileOpen,
+    enabled: !clubProfileOpen && isLatestSeason,
     staleTime: 60_000,
   });
 
   const clubIntelQuery = useQuery({
     queryKey: ["system", "club-intel"],
     queryFn: () => forecastApi.getSystemClubIntel(),
-    enabled: clubProfileOpen,
+    enabled: clubProfileOpen && isLatestSeason,
     staleTime: 60_000,
   });
 
@@ -60,12 +61,13 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   });
 
   useEffect(() => {
+    if (overviewQuery.isPlaceholderData || overviewQuery.data?.season !== season) return;
     const standings = overviewQuery.data?.standings;
     if (!standings?.length) return;
     if (!standings.some((s) => s.team_name === selectedClub)) {
       setSelectedClub(standings[0]!.team_name);
     }
-  }, [overviewQuery.data, selectedClub, setSelectedClub]);
+  }, [overviewQuery.isPlaceholderData, overviewQuery.data, season, selectedClub, setSelectedClub]);
 
   if (overviewQuery.isLoading && !overviewQuery.data) {
     return <LoadingSkeleton variant="overview" />;
@@ -166,15 +168,25 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             audienceMode={audienceMode}
           />
 
-          <SeasonOutcomePanel
-            data={seasonSimQuery.data}
-            isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
-            error={seasonSimQuery.error}
-            onRetry={() => void seasonSimQuery.refetch()}
-            selectedClub={selectedClub}
-            onSelectClub={setSelectedClub}
-            latestMatchDate={latestMatchDate}
-          />
+          {isLatestSeason ? (
+            <SeasonOutcomePanel
+              data={seasonSimQuery.data}
+              isLoading={seasonSimQuery.isLoading && !seasonSimQuery.data}
+              error={seasonSimQuery.error}
+              onRetry={() => void seasonSimQuery.refetch()}
+              selectedClub={selectedClub}
+              onSelectClub={setSelectedClub}
+              latestMatchDate={latestMatchDate}
+            />
+          ) : (
+            <div className="dash-card p-5 text-xs text-ink-secondary flex flex-wrap items-center justify-between gap-2">
+              <span>
+                Mô phỏng xác suất kết thúc mùa giải (Monte Carlo 20.000 lượt) chỉ áp dụng cho mùa đang diễn ra (
+                <strong className="font-mono text-ink">{meta?.latest_season}</strong>). Mùa{" "}
+                <strong className="font-mono text-ink">{data.season}</strong> đã kết thúc ở bảng xếp hạng phía trên.
+              </span>
+            </div>
+          )}
         </div>
       ) : (
         <div className="space-y-5">
@@ -216,66 +228,82 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
             </div>
           </div>
 
-          {clubIntelQuery.data?.available ? (
+          {isLatestSeason ? (
+            <>
+              {clubIntelQuery.data?.available ? (
+                <div
+                  role="status"
+                  className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary"
+                >
+                  <div className="flex items-center gap-2">
+                    <CalendarClock size={15} className="shrink-0 text-info-mark" />
+                    <span>
+                      Phân tích thực lực &amp; phong cách CLB đồng bộ theo dữ liệu giải đấu
+                      {latestMatchDate ? (
+                        <>
+                          {" "}tính đến <strong className="font-mono text-ink">{latestMatchDate}</strong>
+                        </>
+                      ) : null}
+                      {isExpert && clubIntelQuery.data.generated_at ? (
+                        <span className="text-ink-muted"> · Xuất lúc {clubIntelQuery.data.generated_at}</span>
+                      ) : null}
+                    </span>
+                  </div>
+                  {clubIntelQuery.data.readiness_verdict ? (
+                    <Badge
+                      tone={clubIntelQuery.data.readiness_verdict === "PASS" ? "positive" : "warning"}
+                      size="sm"
+                    >
+                      {formatVerdictLabel(clubIntelQuery.data.readiness_verdict, isExpert)}
+                    </Badge>
+                  ) : null}
+                </div>
+              ) : null}
+
+              {/* Block 1: Thực lực thật vs May mắn & Phong cách thi đấu */}
+              <div className="space-y-5">
+                <TrueStrengthPanel
+                  data={clubIntelQuery.data}
+                  isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+                  error={clubIntelQuery.error}
+                  onRetry={() => void clubIntelQuery.refetch()}
+                  selectedClub={selectedClub}
+                  onSelectClub={setSelectedClub}
+                />
+
+                <StyleProfilePanel
+                  data={clubIntelQuery.data}
+                  isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+                  error={clubIntelQuery.error}
+                  onRetry={() => void clubIntelQuery.refetch()}
+                  selectedClub={selectedClub}
+                  onSelectClub={setSelectedClub}
+                />
+              </div>
+
+              {/* Block 2: Độ khó lịch 5 vòng sắp tới */}
+              <ScheduleDifficultyPanel
+                data={clubIntelQuery.data}
+                isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
+                error={clubIntelQuery.error}
+                onRetry={() => void clubIntelQuery.refetch()}
+                selectedClub={selectedClub}
+                onSelectClub={setSelectedClub}
+              />
+            </>
+          ) : (
             <div
               role="status"
-              className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-hairline bg-subtle/60 px-4 py-2.5 text-xs text-ink-secondary"
+              className="rounded-xl border border-hairline bg-subtle/60 px-4 py-3 text-xs text-ink-secondary flex flex-wrap items-center justify-between gap-2"
             >
-              <div className="flex items-center gap-2">
-                <CalendarClock size={15} className="shrink-0 text-info-mark" />
-                <span>
-                  Phân tích thực lực &amp; phong cách CLB đồng bộ theo dữ liệu giải đấu
-                  {latestMatchDate ? (
-                    <>
-                      {" "}tính đến <strong className="font-mono text-ink">{latestMatchDate}</strong>
-                    </>
-                  ) : null}
-                  {isExpert && clubIntelQuery.data.generated_at ? (
-                    <span className="text-ink-muted"> · Xuất lúc {clubIntelQuery.data.generated_at}</span>
-                  ) : null}
-                </span>
-              </div>
-              {clubIntelQuery.data.readiness_verdict ? (
-                <Badge
-                  tone={clubIntelQuery.data.readiness_verdict === "PASS" ? "positive" : "warning"}
-                  size="sm"
-                >
-                  {formatVerdictLabel(clubIntelQuery.data.readiness_verdict, isExpert)}
-                </Badge>
-              ) : null}
+              <span>
+                3 bảng phân tích hiện tại (Thực lực thật, Phong cách thi đấu &amp; Độ khó lịch 5 vòng tới) chỉ áp dụng cho mùa đang diễn ra (
+                <strong className="font-mono text-ink">{meta?.latest_season}</strong>). Bên dưới là lịch sử Elo và hiệu suất đầy đủ của{" "}
+                <strong className="text-ink">{selectedClub}</strong> trong mùa{" "}
+                <strong className="font-mono text-ink">{data.season}</strong>.
+              </span>
             </div>
-          ) : null}
-
-          {/* Block 1: Thực lực thật vs May mắn & Phong cách thi đấu */}
-          <div className="space-y-5">
-            <TrueStrengthPanel
-              data={clubIntelQuery.data}
-              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
-              error={clubIntelQuery.error}
-              onRetry={() => void clubIntelQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-
-            <StyleProfilePanel
-              data={clubIntelQuery.data}
-              isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
-              error={clubIntelQuery.error}
-              onRetry={() => void clubIntelQuery.refetch()}
-              selectedClub={selectedClub}
-              onSelectClub={setSelectedClub}
-            />
-          </div>
-
-          {/* Block 2: Độ khó lịch 5 vòng sắp tới */}
-          <ScheduleDifficultyPanel
-            data={clubIntelQuery.data}
-            isLoading={clubIntelQuery.isLoading && !clubIntelQuery.data}
-            error={clubIntelQuery.error}
-            onRetry={() => void clubIntelQuery.refetch()}
-            selectedClub={selectedClub}
-            onSelectClub={setSelectedClub}
-          />
+          )}
 
           {/* Block 3: Lịch sử sức mạnh Elo 27 mùa & So sánh đa CLB hợp nhất */}
           {clubQuery.isError && !clubQuery.data ? (

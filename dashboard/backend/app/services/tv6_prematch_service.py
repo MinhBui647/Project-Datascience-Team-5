@@ -356,7 +356,7 @@ def _upcoming_fixtures(data: _Data) -> pd.DataFrame:
     fx = pd.concat(parts, ignore_index=True).drop_duplicates("match_id", keep="first")
     fx["dt"] = pd.to_datetime(fx["date"], errors="coerce")
     played_ids = set(data.played["match_id"])
-    fx = fx[fx["dt"].notna() & (fx["dt"] > last) & ~fx["match_id"].isin(played_ids)]
+    fx = fx[fx["dt"].notna() & (fx["dt"] >= last) & ~fx["match_id"].isin(played_ids)]
     return fx.sort_values(["dt", "match_id"]).reset_index(drop=True)
 
 
@@ -534,15 +534,21 @@ def _chances_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6ChancesPanel:
         if means[cf].notna().sum() < 4:
             continue
 
-        def val(team: str, col: str) -> float | None:
-            return _f(means.at[team, col], 2) if team in means.index else None
+        def raw_val(team: str, col: str) -> float | None:
+            if team not in means.index:
+                return None
+            v = means.at[team, col]
+            return float(v) if pd.notna(v) and math.isfinite(float(v)) else None
 
-        hf, ha, af, aa = val(ctx.home, cf), val(ctx.home, ca), val(ctx.away, cf), val(ctx.away, ca)
+        hf_raw, ha_raw = raw_val(ctx.home, cf), raw_val(ctx.home, ca)
+        af_raw, aa_raw = raw_val(ctx.away, cf), raw_val(ctx.away, ca)
         metrics.append(Tv6ChanceMetric(
-            key=key, label=label, home_for=hf, home_against=ha, away_for=af, away_against=aa,
+            key=key, label=label,
+            home_for=_f(hf_raw, 2), home_against=_f(ha_raw, 2),
+            away_for=_f(af_raw, 2), away_against=_f(aa_raw, 2),
             league_avg=_f(means[cf].mean(), 2),
-            home_for_pct=_pct_rank(means[cf], hf), home_against_pct=_pct_rank(means[ca], ha),
-            away_for_pct=_pct_rank(means[cf], af), away_against_pct=_pct_rank(means[ca], aa),
+            home_for_pct=_pct_rank(means[cf], hf_raw), home_against_pct=_pct_rank(means[ca], ha_raw),
+            away_for_pct=_pct_rank(means[cf], af_raw), away_against_pct=_pct_rank(means[ca], aa_raw),
         ))
     if not metrics:
         return Tv6ChancesPanel(status=Tv6PanelStatus(
@@ -621,7 +627,7 @@ def _team_absence(data: _Data, ctx: _Ctx, team: str, absent: pd.DataFrame, seaso
         if season is not None and "season" in lc.columns and (lc["season"] == season).any():
             lc = lc[lc["season"] == season]
         elif not lc.empty:
-            lc = lc[lc["season"] == lc["season"].iloc[-1]] if "season" in lc.columns else lc
+            lc = lc[lc["season"] == lc["season"].max()] if "season" in lc.columns else lc
         order = lc.drop_duplicates("match_id").sort_values("dt")["match_id"]
         last_ids = list(order.tail(ABSENCE_WINDOW))
         window_n = len(last_ids)
@@ -804,6 +810,8 @@ def _h2h_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6H2HPanel:
             seasons = sorted(lb["season"].unique())[-5:]
             g = lb[lb["season"].isin(seasons) & (lb["formation_shape"].astype(str) == hs)
                    & (lb["opp_formation_shape"].astype(str) == as_)]
+            if hs == as_ and "venue" in g.columns:
+                g = g[g["venue"] == "H"]
             n = len(g)
             panel.formation = Tv6FormationMatchup(
                 home_shape=hs, away_shape=as_, n=n,

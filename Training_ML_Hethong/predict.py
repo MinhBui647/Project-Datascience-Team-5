@@ -85,7 +85,11 @@ def main() -> int:
     if ready("style"):
         _write(m2_style.predict(models["style"], data), "style_profiles.csv", stamp)
     if ready("schedule"):
-        _write(m3_schedule.predict(models["schedule"], data), "schedule_difficulty.csv", stamp)
+        sched = m3_schedule.predict(models["schedule"], data)
+        if sched.empty:
+            print("[serve] schedule: không có trận sắp đá trong features.csv -> bỏ qua ghi schedule_difficulty.csv.")
+        else:
+            _write(sched, "schedule_difficulty.csv", stamp)
     if ready("match"):
         out = m4a_match.predict(models["match"], data, gate, mf["modules"]["match"]["features"])
         if out.empty:
@@ -106,14 +110,20 @@ def main() -> int:
     lineup = None
     if ready("lineup") and data.players is not None:
         lineup = m4b_lineup.predict(models["lineup"], data)
-        _write(lineup, "lineup_predictions.csv", stamp, "lineup_history.csv")
+        if lineup.empty:
+            print("[serve] lineup: không có trận sắp đá -> bỏ qua ghi lineup_predictions.csv.")
+        else:
+            _write(lineup, "lineup_predictions.csv", stamp, "lineup_history.csv")
     if ready("lineup") and "tactics" in models and data.players is not None:
         tac = m4c_tactics.predict(models["tactics"], data, lineup)
-        _write(tac, "tactics_recommendations.csv", stamp)
-        changed = tac[tac.formation_changed]
-        print(f"[serve] chiến thuật: {len(changed)}/{len(tac)} đội nên đổi sơ đồ")
-        for r in tac.head(6).itertuples():
-            print(f"   {r.team:18s} vs {r.opponent:18s} {r.usual_formation} -> {r.recommended_formation}: {r.explanation[:160]}")
+        if tac.empty:
+            print("[serve] tactics: không có trận sắp đá -> bỏ qua ghi tactics_recommendations.csv.")
+        else:
+            _write(tac, "tactics_recommendations.csv", stamp)
+            changed = tac[tac.formation_changed]
+            print(f"[serve] chiến thuật: {len(changed)}/{len(tac)} đội nên đổi sơ đồ")
+            for r in tac.head(6).itertuples():
+                print(f"   {r.team:18s} vs {r.opponent:18s} {r.usual_formation} -> {r.recommended_formation}: {r.explanation[:160]}")
     if ready("track"):
         tr = m5_track.summary(data.matches, data.players, cfg.get("track", {}).get("min_resolved", 30))
         _write(tr, "track_record.csv", stamp)

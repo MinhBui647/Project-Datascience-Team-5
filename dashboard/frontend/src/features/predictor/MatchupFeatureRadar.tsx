@@ -42,8 +42,25 @@ const GENERAL_LABELS: Record<string, string> = {
 };
 
 function computeBarWidths(item: FeatureComparisonItem): { hPct: number; aPct: number } {
-  const hv = item.home_value ?? 0;
-  const av = item.away_value ?? 0;
+  const hv = item.home_value;
+  const av = item.away_value;
+
+  if (hv == null && av == null) {
+    return { hPct: 0, aPct: 0 };
+  }
+  if (hv == null || av == null) {
+    if (!item.higher_is_better && item.key === "position") {
+      const rankPct = (v: number) => Math.max(8, Math.round(((21 - Math.min(20, Math.max(1, v))) / 20) * 100));
+      return {
+        hPct: hv != null ? rankPct(hv) : 0,
+        aPct: av != null ? rankPct(av) : 0,
+      };
+    }
+    return {
+      hPct: hv != null ? 50 : 0,
+      aPct: av != null ? 50 : 0,
+    };
+  }
 
   if (!item.higher_is_better) {
     if (item.key === "position") {
@@ -69,6 +86,11 @@ function computeBarWidths(item: FeatureComparisonItem): { hPct: number; aPct: nu
     hPct: Math.max(6, Math.min(100, Math.round((Math.abs(hv) / maxAbs) * 100))),
     aPct: Math.max(6, Math.min(100, Math.round((Math.abs(av) / maxAbs) * 100))),
   };
+}
+
+function formatFeatureVal(val: number | null, unit: string): string {
+  if (val == null || !Number.isFinite(val)) return "—";
+  return unit === "#" ? `#${val}` : `${val} ${unit}`.trim();
 }
 
 export function MatchupFeatureRadar({
@@ -192,11 +214,12 @@ export function MatchupFeatureRadar({
         {/* Side-by-side Feature Bars */}
         <div className="space-y-3">
           {features.map((item) => {
-            const hv = item.home_value ?? 0;
-            const av = item.away_value ?? 0;
+            const hv = item.home_value;
+            const av = item.away_value;
+            const bothPresent = hv != null && av != null;
             const { hPct, aPct } = computeBarWidths(item);
-            const homeBetter = item.higher_is_better ? hv > av : hv < av;
-            const awayBetter = item.higher_is_better ? av > hv : av < hv;
+            const homeBetter = bothPresent && (item.higher_is_better ? hv > av : hv < av);
+            const awayBetter = bothPresent && (item.higher_is_better ? av > hv : av < hv);
             const displayLabel = isExpert
               ? item.label
               : (GENERAL_LABELS[item.key] ?? item.label);
@@ -209,7 +232,7 @@ export function MatchupFeatureRadar({
                       homeBetter ? "text-positive-ink font-semibold" : "text-ink-secondary"
                     }`}
                   >
-                    {item.unit === "#" ? `#${hv}` : `${hv} ${item.unit}`.trim()}
+                    {formatFeatureVal(hv, item.unit)}
                   </span>
                   <span className="text-ink-muted font-medium text-center truncate">
                     {displayLabel}
@@ -219,7 +242,7 @@ export function MatchupFeatureRadar({
                       awayBetter ? "text-info-ink font-semibold" : "text-ink-secondary"
                     }`}
                   >
-                    {item.unit === "#" ? `#${av}` : `${av} ${item.unit}`.trim()}
+                    {formatFeatureVal(av, item.unit)}
                   </span>
                 </div>
                 <div className="grid grid-cols-2 gap-1.5 h-1.5">

@@ -18,7 +18,7 @@ import numpy as np
 import pandas as pd
 
 from ..core.config import CLEAN_DIR, REPO_ROOT
-from ..core.store import reload_store, set_syncing
+from ..core.store import _REFRESH_LOCK, _STORE_LOCK, reload_store, set_syncing
 
 logger = logging.getLogger(__name__)
 
@@ -116,9 +116,35 @@ def _atomic_write_csv(df: pd.DataFrame, dest: Path) -> None:
         raise
 
 
-def _mirror_to_data_clean(df: pd.DataFrame, filename: str) -> None:
+def _stage_csv(df: pd.DataFrame, dest: Path) -> tuple[Path, Path]:
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    tmp = dest.with_name(dest.name + ".tmp")
+    try:
+        df.to_csv(tmp, index=False)
+        return tmp, dest
+    except Exception:
+        if tmp.exists():
+            tmp.unlink(missing_ok=True)
+        raise
+
+
+def _commit_staged(staged: list[tuple[Path, Path]]) -> None:
+    with _STORE_LOCK:
+        try:
+            for tmp, dest in staged:
+                os.replace(tmp, dest)
+        except Exception:
+            for tmp, _ in staged:
+                if tmp.exists():
+                    tmp.unlink(missing_ok=True)
+            raise
+
+
+def _mirror_staged(df: pd.DataFrame, filename: str) -> list[tuple[Path, Path]]:
+    staged: list[tuple[Path, Path]] = []
     if DATA_CLEAN_DIR.exists():
-        _atomic_write_csv(df, DATA_CLEAN_DIR / filename)
+        staged.append(_stage_csv(df, DATA_CLEAN_DIR / filename))
+    return staged
 
 
 def _load_club_mappings() -> dict[str, dict[str, str]]:
@@ -472,24 +498,41 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
         kind="stable",
     ).reset_index(drop=True)
 
-    _atomic_write_csv(final_features, CLEAN_DIR / "features.csv")
-    _mirror_to_data_clean(final_features, "features.csv")
+    staged: list[tuple[Path, Path]] = [_stage_csv(final_features, CLEAN_DIR / "features.csv")]
+    staged.extend(_mirror_staged(final_features, "features.csv"))
 
-    # Compute graph features (gr_*) incrementally for new/changed match_ids
+    # Compute graph features (gr_*) incrementally for new/changed match_ids AND any later dates
     graph_mod = _load_module_from_path(
         "khdl_build_graph_features",
         REPO_ROOT / "link_analysis" / "src" / "build_graph_features.py",
     )
 
+    graph_csv_path = REPO_ROOT / "link_analysis" / "results" / "graph_features_matches.csv"
     master_path = CLEAN_DIR / "master_features.csv"
+    graph_out_cols = ["match_id", "season", "date", "home_team", "away_team", *GRAPH_FEATURE_COLS]
     existing_gr = pd.DataFrame()
-    if master_path.exists():
+    if graph_csv_path.exists():
+        old_graph = pd.read_csv(graph_csv_path, low_memory=False)
+        if {"match_id", *GRAPH_FEATURE_COLS}.issubset(old_graph.columns):
+            existing_gr = old_graph[[c for c in graph_out_cols if c in old_graph.columns]].drop_duplicates(
+                subset=["match_id"]
+            )
+    elif master_path.exists():
         old_master = pd.read_csv(master_path, low_memory=False)
         if {"match_id", *GRAPH_FEATURE_COLS}.issubset(old_master.columns):
-            existing_gr = old_master[["match_id", *GRAPH_FEATURE_COLS]].drop_duplicates(subset=["match_id"])
+            existing_gr = old_master[[c for c in graph_out_cols if c in old_master.columns]].drop_duplicates(
+                subset=["match_id"]
+            )
 
     existing_ids = set(existing_gr["match_id"].astype(str)) if not existing_gr.empty else set()
-    need_ids = (set(final_features["match_id"].astype(str)) - existing_ids) | changed_match_ids
+    need_ids = (set(final_features["match_id"].astype(str)) - existing_ids) | set(changed_match_ids)
+    if changed_match_ids:
+        match_dates = pd.to_datetime(matches_df["date"], errors="coerce")
+        changed_mask = matches_df["match_id"].astype(str).isin(changed_match_ids)
+        min_changed_date = match_dates[changed_mask].min()
+        if pd.notna(min_changed_date):
+            later_ids = set(matches_df.loc[match_dates > min_changed_date, "match_id"].astype(str))
+            need_ids |= later_ids
 
     if need_ids:
         played_df = matches_df[
@@ -498,7 +541,7 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
             & matches_df["away_goals"].notna()
         ].copy()
         targets_df = matches_df[matches_df["match_id"].astype(str).isin(need_ids)].copy()
-        new_gr = graph_mod.build(played_df, targets_df)[["match_id", *GRAPH_FEATURE_COLS]]
+        new_gr = graph_mod.build(played_df, targets_df)[graph_out_cols]
         if not existing_gr.empty:
             kept_gr = existing_gr[~existing_gr["match_id"].astype(str).isin(need_ids)]
             all_gr = pd.concat([kept_gr, new_gr], ignore_index=True)
@@ -507,13 +550,17 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
     else:
         all_gr = existing_gr
 
-    if all_gr.empty or len(all_gr) < len(final_features):
+    all_gr = all_gr.drop_duplicates(subset=["match_id"], keep="last")
+    if all_gr.empty or len(all_gr) < len(final_features) or not set(graph_out_cols).issubset(all_gr.columns):
         played_df = matches_df[
             (matches_df["status"].astype(str).str.lower() == "played")
             & matches_df["home_goals"].notna()
             & matches_df["away_goals"].notna()
         ].copy()
-        all_gr = graph_mod.build(played_df, matches_df)[["match_id", *GRAPH_FEATURE_COLS]]
+        all_gr = graph_mod.build(played_df, matches_df)[graph_out_cols]
+
+    # Align graph_features_matches.csv rows with matches_df order
+    all_gr = matches_df[["match_id"]].merge(all_gr[graph_out_cols], on="match_id", how="inner", validate="one_to_one")
 
     target_cols = ["home_goals", "away_goals", "result"]
     base_cols = [c for c in final_features.columns if c not in target_cols]
@@ -523,8 +570,10 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
         .merge(final_features[["match_id", *target_cols]], on="match_id", how="inner", validate="one_to_one")
     )
 
-    _atomic_write_csv(master_df, master_path)
-    _mirror_to_data_clean(master_df, "master_features.csv")
+    staged.append(_stage_csv(all_gr, graph_csv_path))
+    staged.append(_stage_csv(master_df, master_path))
+    staged.extend(_mirror_staged(master_df, "master_features.csv"))
+    return staged
 
 
 def sync_live_matches(force_rebuild: bool = False) -> dict[str, Any]:
@@ -651,9 +700,10 @@ def sync_live_matches(force_rebuild: bool = False) -> dict[str, Any]:
                 kind="stable",
             ).reset_index(drop=True)
 
-            _atomic_write_csv(out_matches, matches_path)
-            _mirror_to_data_clean(out_matches, "matches.csv")
-            _rebuild_features_and_master(out_matches, changed_ids)
+            staged: list[tuple[Path, Path]] = [_stage_csv(out_matches, matches_path)]
+            staged.extend(_mirror_staged(out_matches, "matches.csv"))
+            staged.extend(_rebuild_features_and_master(out_matches, changed_ids))
+            _commit_staged(staged)
 
         played = out_matches[out_matches["status"].astype(str).str.lower() == "played"]
         latest_date = str(played["date"].max()) if not played.empty else ""
@@ -704,22 +754,24 @@ def start_background_sync_loop(interval_sec: int | None = None) -> threading.Eve
         if stop_event.wait(1.0):
             return
         while not stop_event.is_set():
-            try:
-                set_syncing(True)
-                res = sync_live_matches(force_rebuild=False)
-                if res["added_matches"] > 0 or res["updated_matches"] > 0:
-                    reload_store()
-            except Exception as exc:
-                logger.warning("Background live sync error: %s", exc)
-                _set_sync_status(
-                    last_sync_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
-                    sync_source="error",
-                    last_sync_status=f"error:{type(exc).__name__}",
-                    last_added_matches=0,
-                    last_updated_matches=0,
-                )
-            finally:
-                set_syncing(False)
+            if _REFRESH_LOCK.acquire(blocking=False):
+                try:
+                    set_syncing(True)
+                    res = sync_live_matches(force_rebuild=False)
+                    if res["added_matches"] > 0 or res["updated_matches"] > 0:
+                        reload_store()
+                except Exception as exc:
+                    logger.warning("Background live sync error: %s", exc)
+                    _set_sync_status(
+                        last_sync_at=datetime.now().strftime("%Y-%m-%d %H:%M:%S"),
+                        sync_source="error",
+                        last_sync_status=f"error:{type(exc).__name__}",
+                        last_added_matches=0,
+                        last_updated_matches=0,
+                    )
+                finally:
+                    set_syncing(False)
+                    _REFRESH_LOCK.release()
             if stop_event.wait(float(interval_sec)):
                 break
 

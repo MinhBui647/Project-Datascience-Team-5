@@ -385,8 +385,20 @@ export function TrueStrengthPanel({
     data.readiness_verdict,
     isExpert,
   );
-  const selectedRow =
-    sortedRows.find((r) => r.team === selectedClub) ?? sortedRows[0];
+  const selectedRow = selectedClub
+    ? sortedRows.find((r) => r.team === selectedClub)
+    : sortedRows[0];
+
+  if (selectedClub && !selectedRow) {
+    return (
+      <div className="dash-card">
+        <EmptyState
+          title={`${selectedClub} không thuộc nhóm 20 CLB mùa hiện tại`}
+          description="Bảng Thực lực thật (Mô-đun 1) chỉ đánh giá 20 đội đang thi đấu ở mùa giải mới nhất."
+        />
+      </div>
+    );
+  }
 
   const dumbbellLegend = (
     <div className="flex flex-wrap items-center justify-end gap-x-4 gap-y-1.5 text-xs text-ink-secondary">

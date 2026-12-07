@@ -732,7 +732,18 @@ export function PredictorView({
                     if (val.startsWith("featured:")) {
                       const rest = val.slice("featured:".length);
                       const [h, a] = rest.split("::");
-                      if (h && a) setMatchup(h, a);
+                      if (h && a) {
+                        useDashboardStore.setState({
+                          activeTab: "predict",
+                          predictMode: "upcoming",
+                          ...(meta?.latest_season ? { season: meta.latest_season } : {}),
+                          homeTeam: h,
+                          awayTeam: a,
+                          whatIf: ZERO_WHAT_IF,
+                          inspectMatchId: null,
+                          returnContext: null,
+                        });
+                      }
                       return;
                     }
                     if (val.startsWith("upcoming:")) {
@@ -751,9 +762,14 @@ export function PredictorView({
                       }
                       const m = systemUpcoming.find((u) => u.match_id === matchId);
                       if (m) {
+                        const targetSeason =
+                          m.season ||
+                          inferSeasonFromMatchId(m.match_id) ||
+                          meta?.latest_season;
                         useDashboardStore.setState({
                           activeTab: "predict",
                           predictMode: "upcoming",
+                          ...(targetSeason ? { season: targetSeason } : {}),
                           homeTeam: m.home_team,
                           awayTeam: m.away_team,
                           inspectMatchId: m.match_id,
@@ -937,7 +953,13 @@ export function PredictorView({
         isLoadingVerifiedPrediction={predictionsQuery.isLoading}
         prematchData={prematchQuery.data}
         matrixTopScores={
-          data?.top_scores
+          !query.isPlaceholderData &&
+          data?.top_scores &&
+          data.home_club.team_name === homeTeam &&
+          data.away_club.team_name === awayTeam &&
+          (predictMode === "replay" ||
+            !meta?.latest_season ||
+            data.season === meta.latest_season)
             ? data.top_scores.slice(0, 3).map((s) => ({
                 score: s.score,
                 probability_pct: Number((s.probability * 100).toFixed(1)),

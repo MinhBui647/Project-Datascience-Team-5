@@ -127,7 +127,8 @@ export function StyleProfilePanel({
   }, [data?.style_rows]);
 
   const activeRow = useMemo<StyleProfileRow | undefined>(() => {
-    return styleRows.find((r) => r.team === selectedClub) ?? styleRows[0];
+    if (!selectedClub) return styleRows[0];
+    return styleRows.find((r) => r.team === selectedClub);
   }, [styleRows, selectedClub]);
 
   const axis1Rows = useMemo(() => {
@@ -473,17 +474,26 @@ export function StyleProfilePanel({
   }
 
   if (!data || !data.available || styleRows.length === 0 || !activeRow) {
+    const missingClub = Boolean(data?.available && styleRows.length > 0 && selectedClub && !activeRow);
     return (
       <div className="dash-card">
         <EmptyState
-          title={isExpert ? "Chưa có dữ liệu phong cách thi đấu (Mô-đun 2)" : "Chưa có dữ liệu phong cách thi đấu"}
-          description={
-            isExpert
-              ? "Kiểm tra file style_profiles.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
-              : "Chưa ghi nhận dữ liệu phong cách thi đấu. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          title={
+            missingClub
+              ? `${selectedClub} không thuộc nhóm 20 CLB mùa hiện tại`
+              : isExpert
+                ? "Chưa có dữ liệu phong cách thi đấu (Mô-đun 2)"
+                : "Chưa có dữ liệu phong cách thi đấu"
           }
-          onReset={() => openDataQuality()}
-          resetLabel="Mở Chất lượng dữ liệu"
+          description={
+            missingClub
+              ? "Hồ sơ phong cách thi đấu (Mô-đun 2) chỉ tổng hợp cho 20 đội ở mùa giải mới nhất."
+              : isExpert
+                ? "Kiểm tra file style_profiles.csv hoặc trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+                : "Chưa ghi nhận dữ liệu phong cách thi đấu. Kiểm tra trạng thái dữ liệu tại tab Chất lượng dữ liệu."
+          }
+          onReset={missingClub ? undefined : () => openDataQuality()}
+          resetLabel={missingClub ? undefined : "Mở Chất lượng dữ liệu"}
         />
       </div>
     );

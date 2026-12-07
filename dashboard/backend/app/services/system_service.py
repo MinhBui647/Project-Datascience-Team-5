@@ -385,6 +385,7 @@ def _build_club_match_prep(
     match_id: str | None,
     lineup_df: pd.DataFrame,
     tactics_df: pd.DataFrame,
+    strict_match_id: bool = False,
 ) -> ClubMatchPrep | None:
     sub_lineup = pd.DataFrame()
     if not lineup_df.empty:
@@ -392,9 +393,9 @@ def _build_club_match_prep(
         if match_id and "match_id" in lineup_df.columns:
             m_mask = mask & lineup_df["match_id"].astype(str).str.strip().eq(match_id.strip())
             sub_lineup = lineup_df[m_mask]
-            if sub_lineup.empty:
+            if sub_lineup.empty and not strict_match_id:
                 sub_lineup = lineup_df[mask]
-        else:
+        elif not strict_match_id:
             sub_lineup = lineup_df[mask]
 
     sub_tactics = pd.DataFrame()
@@ -403,10 +404,21 @@ def _build_club_match_prep(
         if match_id and "match_id" in tactics_df.columns:
             m_mask = mask & tactics_df["match_id"].astype(str).str.strip().eq(match_id.strip())
             sub_tactics = tactics_df[m_mask]
-            if sub_tactics.empty:
+            if sub_tactics.empty and not strict_match_id:
                 sub_tactics = tactics_df[mask]
-        else:
+        elif not strict_match_id:
             sub_tactics = tactics_df[mask]
+
+    if not match_id and not strict_match_id and not sub_lineup.empty and "match_id" in sub_lineup.columns:
+        chosen_mid = None
+        if not sub_tactics.empty and "match_id" in sub_tactics.columns:
+            chosen_mid = _clean_str(sub_tactics.iloc[0].get("match_id")) or None
+        if not chosen_mid:
+            chosen_mid = _clean_str(sub_lineup.iloc[0].get("match_id")) or None
+        if chosen_mid:
+            sub_lineup = sub_lineup[sub_lineup["match_id"].astype(str).str.strip().eq(chosen_mid)]
+            if not sub_tactics.empty and "match_id" in sub_tactics.columns:
+                sub_tactics = sub_tactics[sub_tactics["match_id"].astype(str).str.strip().eq(chosen_mid)]
 
     if sub_lineup.empty and sub_tactics.empty:
         return None
@@ -537,8 +549,44 @@ def get_system_match_prep(
                 away_q = _clean_str(r0.get("opponent")) or None
                 mid_q = _clean_str(r0.get("match_id")) or None
 
-    home_prep = _build_club_match_prep(home_q, mid_q, lineup_df, tactics_df) if home_q else None
-    away_prep = _build_club_match_prep(away_q, mid_q, lineup_df, tactics_df) if away_q else None
+    strict_pair = False
+    if mid_q is None and home_q is not None and away_q is not None:
+        strict_pair = True
+        if not pred_df.empty and {"match_id", "home_team", "away_team"}.issubset(pred_df.columns):
+            pm = (
+                _match_team_mask(pred_df, "home_team", "home_club_id", home_q)
+                & _match_team_mask(pred_df, "away_team", "away_club_id", away_q)
+            )
+            if pm.any():
+                mid_q = _clean_str(pred_df.loc[pm].iloc[0].get("match_id")) or None
+        if mid_q is None and not tactics_df.empty and {"match_id", "team", "opponent"}.issubset(tactics_df.columns):
+            tm = (
+                _match_team_mask(tactics_df, "team", "club_id", home_q)
+                & _match_team_mask(tactics_df, "opponent", None, away_q)
+            )
+            if "home" in tactics_df.columns:
+                tm = tm & tactics_df["home"].apply(lambda v: _parse_bool(v))
+            if tm.any():
+                mid_q = _clean_str(tactics_df.loc[tm].iloc[0].get("match_id")) or None
+        if mid_q is None and not lineup_df.empty and {"match_id", "team", "opp"}.issubset(lineup_df.columns):
+            lm = (
+                _match_team_mask(lineup_df, "team", "club_id", home_q)
+                & _match_team_mask(lineup_df, "opp", None, away_q)
+            )
+            if lm.any():
+                mid_q = _clean_str(lineup_df.loc[lm].iloc[0].get("match_id")) or None
+
+    strict_match = bool(mid_q is not None or strict_pair)
+    home_prep = (
+        _build_club_match_prep(home_q, mid_q, lineup_df, tactics_df, strict_match_id=strict_match)
+        if home_q
+        else None
+    )
+    away_prep = (
+        _build_club_match_prep(away_q, mid_q, lineup_df, tactics_df, strict_match_id=strict_match)
+        if away_q
+        else None
+    )
 
     return SystemMatchPrepResponse(
         available=True,
@@ -769,10 +817,16 @@ def get_system_track_record() -> SystemTrackRecordResponse:
             generated_at = _clean_str(report.get("created_at")) or None
 
         track_ev = report.get("modules", {}).get("track", {}).get("evidence", {})
-        resolved = clean_int(track_ev.get("resolved"))
         min_resolved = clean_int(track_ev.get("min_resolved")) or 30
+        resolved: int | None = None
+        if not tr_df.empty:
+            resolved_rows = tr_df[
+                tr_df["what"].astype(str).str.contains("trận đã có kết quả", case=False, na=False)
+            ]
+            target_row = resolved_rows.iloc[0] if not resolved_rows.empty else tr_df.iloc[0]
+            resolved = clean_int(target_row.get("n"))
         if resolved is None:
-            resolved = clean_int(tr_df.iloc[0].get("n")) if not tr_df.empty else 0
+            resolved = clean_int(track_ev.get("resolved"))
         resolved = resolved or 0
 
         rows: list[TrackRecordItem] = []

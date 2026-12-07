@@ -293,11 +293,15 @@ def train(data, gate, cfg) -> ModuleResult:
 
 def predict(model: dict, data) -> pd.DataFrame:
     """Next match of every club: the squad of its latest match, ranked by the probability to start."""
+    if data.players is None:
+        return pd.DataFrame()
     pm, m = data.players.copy(), data.matches
     cur = pm[pm.season.eq(data.current_season)]
     if cur.empty:
         return pd.DataFrame()
     up = m[m.status.eq("upcoming")].sort_values(["date", "kickoff_time"])
+    if up.empty:
+        return pd.DataFrame()
     nxt = pd.concat([up.assign(club_id=up.home_club_id, opp=up.away_team, was_home=True, team=up.home_team),
                      up.assign(club_id=up.away_club_id, opp=up.home_team, was_home=False, team=up.away_team)]) \
         .sort_values("date").drop_duplicates("club_id")
@@ -305,9 +309,13 @@ def predict(model: dict, data) -> pd.DataFrame:
     squad = cur[cur.match_id.eq(cur.club_id.map(last))]        # each club: its own latest match only
     future = squad.merge(nxt[["club_id", "match_id", "date", "opp", "was_home", "team"]], on="club_id",
                          suffixes=("_old", ""))
+    if future.empty:
+        return pd.DataFrame()
     future = future.assign(starts=np.nan, minutes=np.nan, fixture=-1)[pm.columns.tolist() + ["opp"]]
     d = build_features(pd.concat([pm, future.drop(columns="opp")], ignore_index=True))
     rows = d[d.fixture.eq(-1)].copy()
+    if rows.empty:
+        return pd.DataFrame()
     rows["p_start"] = model["pipe"].predict_proba(rows[model["features"]])[:, 1]
     av = data.extra.get("availability")
     rows = apply_availability(rows, None if av is None else av[av.bucket.eq("upcoming")],

@@ -28,6 +28,28 @@ import { ErrorBanner } from "@/components/ui/ErrorBanner";
 import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
 import type { CalibrationBinItem } from "@/types/system";
 
+function formatTrackRecordValue(what: string, value: number): string {
+  if (/trận đã có kết quả/i.test(what)) {
+    return Math.round(value).toLocaleString("vi-VN");
+  }
+  if (/\/\s*11|số cầu thủ/i.test(what)) {
+    return `${value.toFixed(2)} / 11`;
+  }
+  if (/log[ _-]?loss|brier|rps|mae|rmse|ece/i.test(what)) {
+    return value.toFixed(3);
+  }
+  if (
+    value >= 0 &&
+    value <= 1 &&
+    /đúng|tỷ lệ|tỉ lệ|rate|acc|precision|recall|hit/i.test(what)
+  ) {
+    return `${(value * 100).toFixed(1)}%`;
+  }
+  return Number.isInteger(value)
+    ? value.toLocaleString("vi-VN")
+    : value.toFixed(3);
+}
+
 function isRecord(val: unknown): val is Record<string, unknown> {
   return typeof val === "object" && val !== null && !Array.isArray(val);
 }
@@ -415,9 +437,7 @@ export function TrackRecordGateCard({
                 </div>
                 <div className="font-mono text-2xl font-bold tabular-nums text-positive-ink">
                   {row.publish && row.value !== null
-                    ? row.value <= 1
-                      ? `${(row.value * 100).toFixed(1)}%`
-                      : row.value.toFixed(3)
+                    ? formatTrackRecordValue(row.what, row.value)
                     : "Đang chờ đủ mẫu"}
                 </div>
                 <div className="text-xs text-ink-muted">

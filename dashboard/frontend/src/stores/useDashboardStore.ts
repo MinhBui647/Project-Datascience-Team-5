@@ -240,6 +240,14 @@ export const useDashboardStore = create<DashboardState>()(
         set((s) => ({
           homeTeam: s.awayTeam,
           awayTeam: s.homeTeam,
+          whatIf: {
+            eloHome: s.whatIf.eloAway,
+            eloAway: s.whatIf.eloHome,
+            xgHome: s.whatIf.xgAway,
+            xgAway: s.whatIf.xgHome,
+            goalsHome: s.whatIf.goalsAway,
+            goalsAway: s.whatIf.goalsHome,
+          },
           inspectMatchId: null,
           returnContext: null,
         })),

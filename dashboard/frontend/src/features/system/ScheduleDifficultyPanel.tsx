@@ -109,9 +109,8 @@ export function ScheduleDifficultyPanel({
   }, [data?.schedule_rows]);
 
   const activeRow = useMemo<ScheduleRow | undefined>(() => {
-    return (
-      sortedRows.find((r) => r.team === selectedClub) ?? sortedRows[0]
-    );
+    if (!selectedClub) return sortedRows[0];
+    return sortedRows.find((r) => r.team === selectedClub);
   }, [sortedRows, selectedClub]);
 
   const option = useMemo<EChartsOption | null>(() => {
@@ -391,6 +390,17 @@ export function ScheduleDifficultyPanel({
           }
           onReset={() => openDataQuality()}
           resetLabel="Mở Chất lượng dữ liệu"
+        />
+      </div>
+    );
+  }
+
+  if (selectedClub && !activeRow) {
+    return (
+      <div className="dash-card">
+        <EmptyState
+          title={`${selectedClub} không thuộc nhóm 20 CLB mùa hiện tại`}
+          description="Bảng độ khó lịch 5 trận tới (Mô-đun 3) chỉ thống kê cho 20 đội ở mùa giải mới nhất."
         />
       </div>
     );
