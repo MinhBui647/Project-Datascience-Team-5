@@ -40,6 +40,24 @@ NOTABLE_GAPS_PER_SIDE = 3
 RIVALRY_MIN_MEETINGS = 20
 RIVALRY_ROWS = 5
 
+NODE_COLUMNS = ["club_id", "team", "community", "pagerank_alltime", "degree_opponents", "strength_matches", "seasons_in_league", "first_season", "last_season", "mean_season_pagerank"]
+SEASON_COLUMNS = ["team", "club_id", "season", "played", "pts", "gd", "pagerank", "rank_points", "rank_pagerank", "rank_gap"]
+PAIR_COLUMNS = ["club_id_a", "club_id_b", "team_a", "team_b", "meetings", "wins_a", "wins_b", "draws", "points_share_a", "lopsidedness"]
+
+
+def _finite_frame(df: pd.DataFrame, required: list[str], numeric: tuple[str, ...] = ()) -> pd.DataFrame:
+    """Treat unavailable artifacts as empty and omit non-finite numeric rows."""
+    if not set(required).issubset(df.columns):
+        return pd.DataFrame(columns=required)
+    work = df.dropna(subset=required).copy()
+    for col in numeric:
+        work[col] = pd.to_numeric(work[col], errors="coerce")
+    return work[np.isfinite(work[list(numeric)]).all(axis=1)] if numeric else work
+
+
+def _season_frame(df: pd.DataFrame) -> pd.DataFrame:
+    return _finite_frame(df, SEASON_COLUMNS, tuple(SEASON_COLUMNS[3:]))
+
 
 def read_link_eval_n_matches() -> int | None:
     """Number of matches in the rolling-origin evaluation (from link_analysis/results/evaluation.txt)."""
@@ -131,10 +149,10 @@ def _describe_communities(store: DataStore) -> list[NetworkCommunity]:
     (clubs that coexisted play each other most), so the label states the
     interquartile range of the seasons its members played.
     """
-    nodes = store.node_metrics_alltime
+    nodes = _finite_frame(store.node_metrics_alltime, NODE_COLUMNS, ("community", "seasons_in_league"))
     if nodes.empty:
         return []
-    by_season = store.node_metrics_by_season
+    by_season = _season_frame(store.node_metrics_by_season)
     out: list[NetworkCommunity] = []
     for cid, grp in nodes.groupby("community"):
         first_years = [y for y in (_season_year(s) for s in grp["first_season"]) if y is not None]
@@ -168,7 +186,7 @@ def _describe_communities(store: DataStore) -> list[NetworkCommunity]:
 
 def _pair_records(store: DataStore) -> dict[tuple[str, str], tuple[int, int, int, float | None]]:
     """(club_a, club_b) -> (wins_a, wins_b, draws, points_share_a), stored for both orientations."""
-    pairs = store.notable_pairs
+    pairs = _finite_frame(store.notable_pairs, PAIR_COLUMNS, ("points_share_a", "lopsidedness"))
     records: dict[tuple[str, str], tuple[int, int, int, float | None]] = {}
     if pairs.empty:
         return records
@@ -188,6 +206,7 @@ def _notable_seasons(by_season: pd.DataFrame) -> tuple[list[NotableSeasonRow], i
     rank_gap = rank_points - rank_pagerank, so a positive gap means PageRank ranks the
     club higher than the table does.
     """
+    by_season = _season_frame(by_season)
     if by_season.empty:
         return [], 0, 0
     max_played = by_season.groupby("season")["played"].max()
@@ -265,6 +284,7 @@ def _season_story(by_season: pd.DataFrame) -> list[SeasonStoryRow]:
 
 def _rivalry_extremes(pairs: pd.DataFrame) -> tuple[list[RivalryRow], list[RivalryRow]]:
     """Most one-sided and most balanced head-to-heads among pairs that met often."""
+    pairs = _finite_frame(pairs, PAIR_COLUMNS, ("meetings", "points_share_a", "lopsidedness"))
     if pairs.empty:
         return [], []
     df = pairs[pairs["meetings"] >= RIVALRY_MIN_MEETINGS].copy()
@@ -300,7 +320,7 @@ def get_network_graph(
     min_meetings: int = 10,
 ) -> NetworkGraphResponse:
     nodes: list[NetworkNode] = []
-    for r in store.node_metrics_alltime.itertuples():
+    for r in _finite_frame(store.node_metrics_alltime, NODE_COLUMNS).itertuples():
         meta = get_club_meta(str(r.team))
         nodes.append(
             NetworkNode(
@@ -319,11 +339,8 @@ def get_network_graph(
             )
         )
 
-    edges_df = (
-        store.edges_alltime[store.edges_alltime["meetings"] >= min_meetings]
-        if not store.edges_alltime.empty
-        else store.edges_alltime
-    )
+    edges_df = _finite_frame(store.edges_alltime, ["club_id_a", "club_id_b", "team_a", "team_b", "meetings"], ("meetings",))
+    edges_df = edges_df[edges_df["meetings"] >= min_meetings]
     pair_records = _pair_records(store)
     edges: list[NetworkEdge] = []
     for r in edges_df.itertuples():
@@ -343,16 +360,17 @@ def get_network_graph(
             )
         )
 
-    if store.node_metrics_by_season.empty:
+    season_df = _season_frame(store.node_metrics_by_season)
+    if season_df.empty:
         available_seasons: list[str] = []
         selected_season = ""
         season_comparison: list[SeasonPageRankRow] = []
     else:
         available_seasons = sorted(
-            store.node_metrics_by_season["season"].dropna().unique().tolist(), reverse=True
+            season_df["season"].dropna().unique().tolist(), reverse=True
         )
         season_max_played = (
-            store.node_metrics_by_season.groupby("season")["played"].max().to_dict()
+            season_df.groupby("season")["played"].max().to_dict()
         )
         default_season = (
             next(
@@ -364,8 +382,8 @@ def get_network_graph(
         )
         selected_season = season if season in available_seasons else default_season
 
-        s_df = store.node_metrics_by_season[
-            store.node_metrics_by_season["season"] == selected_season
+        s_df = season_df[
+            season_df["season"] == selected_season
         ].sort_values("rank_points")
 
         season_comparison = [
@@ -387,7 +405,7 @@ def get_network_graph(
     baselines = read_link_eval_baselines()
     no_odds = read_link_eval_no_odds()
     link_eval: list[LinkEvalRow] = []
-    for r in store.link_eval_summary.itertuples():
+    for r in _finite_frame(store.link_eval_summary, ["model", "config", "label", "kind", "log_loss", "delta", "lo", "hi"], ("log_loss", "delta", "lo", "hi")).itertuples():
         if (
             "odds" in str(r.config).lower()
             or "kèo" in str(r.label).lower()
@@ -412,16 +430,16 @@ def get_network_graph(
                 base_ll = round(pure_base, 4)
                 cfg_str = "82 đặc trưng thuần bóng đá + đồ thị"
             elif base_ll is not None:
-                shift = base_ll - pure_base
                 base_ll = round(pure_base, 4)
                 delta_val = round(ll_val - pure_base, 4)
-                lo_val = round(lo_val + shift, 4)
-                hi_val = round(hi_val + shift, 4)
+                # Paired bootstrap intervals cannot be translated to a new
+                # baseline without the underlying per-match paired losses.
+                lo_val = hi_val = None
         link_eval.append(
             LinkEvalRow(
                 model=m_key,
-                config=cfg_str,
-                label=str(r.label),
+                config=cfg_str.replace("85", "82") if pure is not None else cfg_str,
+                label=str(r.label).replace("85", "82") if pure is not None else str(r.label),
                 kind=str(r.kind),
                 log_loss=ll_val,
                 delta=delta_val,
@@ -431,9 +449,9 @@ def get_network_graph(
             )
         )
 
-    notable_seasons, full_seasons, champions_top = _notable_seasons(store.node_metrics_by_season)
+    notable_seasons, full_seasons, champions_top = _notable_seasons(season_df)
     lopsided_pairs, balanced_pairs = _rivalry_extremes(store.notable_pairs)
-    season_story = _season_story(store.node_metrics_by_season)
+    season_story = _season_story(season_df)
 
     return NetworkGraphResponse(
         summary=store.network_summary,

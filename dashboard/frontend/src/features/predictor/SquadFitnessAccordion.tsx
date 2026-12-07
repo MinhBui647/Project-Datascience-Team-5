@@ -10,6 +10,7 @@ import type { Tv6PrematchResponse } from "@/types/tv6";
 
 export interface SquadFitnessAccordionProps {
   predictMode: PredictMode;
+  isLatestSeason?: boolean;
   homeTeam: string;
   awayTeam: string;
   matchId?: string | null;
@@ -22,6 +23,7 @@ export interface SquadFitnessAccordionProps {
 
 export function SquadFitnessAccordion({
   predictMode,
+  isLatestSeason = true,
   homeTeam,
   awayTeam,
   matchId,
@@ -36,7 +38,7 @@ export function SquadFitnessAccordion({
   return (
     <div className="space-y-5">
       {/* Replay safety (P-02): NEVER mount or query 4b/4c LineupTacticsPanel on historical replay matches */}
-      {predictMode === "upcoming" ? (
+      {predictMode === "upcoming" && isLatestSeason ? (
         <LineupTacticsPanel
           homeTeam={homeTeam}
           awayTeam={awayTeam}

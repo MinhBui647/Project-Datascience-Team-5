@@ -91,7 +91,7 @@ function TeamFormChart({
             hasXg && m.xg !== null
               ? `<div>xG: <b style="font-family:${CHART_FONT_MONO}">${num(m.xg, 2)} – ${num(m.xga, 2)}</b></div>`
               : "";
-          return `<div style="font-weight:700;margin-bottom:4px">${shortDate(m.date)} · ${m.venue === "H" ? "Sân nhà" : "Sân khách"}</div>
+          return `<div style="font-weight:700;margin-bottom:4px">${escapeHtml(shortDate(m.date))} · ${m.venue === "H" ? "Sân nhà" : "Sân khách"}</div>
             <div>${escapeHtml(data.team)} <b style="font-family:${CHART_FONT_MONO}">${m.gf}–${m.ga}</b> ${escapeHtml(m.opponent)}</div>
             ${xg}<div style="color:${palette.textMuted}">${RESULT_VI[m.result]}</div>`;
         },

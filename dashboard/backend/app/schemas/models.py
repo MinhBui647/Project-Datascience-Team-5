@@ -69,10 +69,10 @@ class DataRefreshResponse(BaseModel):
 
 
 class PredictRequest(BaseModel):
-    home_team: str = Field(..., min_length=1)
-    away_team: str = Field(..., min_length=1)
-    season: str | None = None
-    match_id: str | None = None
+    home_team: str = Field(..., min_length=1, max_length=100)
+    away_team: str = Field(..., min_length=1, max_length=100)
+    season: str | None = Field(None, max_length=16)
+    match_id: str | None = Field(None, max_length=128)
     elo_delta_home: float = Field(0.0, ge=-300.0, le=300.0)
     elo_delta_away: float = Field(0.0, ge=-300.0, le=300.0)
     xg_delta_home: float = Field(0.0, ge=-1.5, le=1.5)
@@ -586,8 +586,8 @@ class LinkEvalRow(BaseModel):
     kind: str
     log_loss: float
     delta: float
-    lo: float
-    hi: float
+    lo: float | None = None
+    hi: float | None = None
     base_log_loss: float | None = None
 
 

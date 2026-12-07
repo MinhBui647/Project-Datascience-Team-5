@@ -221,7 +221,7 @@ def _build_long(m: pd.DataFrame) -> pd.DataFrame:
                 d[f"{base}_for"] = pd.to_numeric(m[f"{side}_{base}"], errors="coerce").values
                 d[f"{base}_against"] = pd.to_numeric(m[f"{opp}_{base}"], errors="coerce").values
         for col in ("manager", "formation_shape"):
-            if f"{side}_{col}" in m.columns:
+            if {f"{side}_{col}", f"{opp}_{col}"}.issubset(m.columns):
                 d[col] = m[f"{side}_{col}"].values
                 d[f"opp_{col}"] = m[f"{opp}_{col}"].values
         if "referee" in m.columns:
@@ -240,7 +240,7 @@ def _build_long(m: pd.DataFrame) -> pd.DataFrame:
             t[f"xg_any_{suffix}"] = fm
     t["pts"] = np.select([t["gf"] > t["ga"], t["gf"] == t["ga"]], [3, 1], 0)
     t["res"] = np.select([t["gf"] > t["ga"], t["gf"] == t["ga"]], ["W", "D"], "L")
-    return t.sort_values(["date", "match_id"]).reset_index(drop=True)
+    return t.replace([np.inf, -np.inf], np.nan).sort_values(["date", "match_id"]).reset_index(drop=True)
 
 
 def _load() -> _Data:
@@ -256,7 +256,9 @@ def _load() -> _Data:
 
     raw["dt"] = pd.to_datetime(raw["date"], errors="coerce")
     raw["season"] = raw.get("season", pd.Series(index=raw.index, dtype=object)).astype(str)
-    goals_ok = raw["home_goals"].notna() & raw["away_goals"].notna() if "home_goals" in raw else False
+    for goal_col in ("home_goals", "away_goals"):
+        raw[goal_col] = pd.to_numeric(raw.get(goal_col, pd.Series(index=raw.index, dtype=float)), errors="coerce").replace([np.inf, -np.inf], np.nan)
+    goals_ok = raw["home_goals"].notna() & raw["away_goals"].notna()
     status_ok = (raw["status"].astype(str).str.lower().eq("played") if "status" in raw.columns
                  else pd.Series(True, index=raw.index))
     played_mask = goals_ok & status_ok & raw["dt"].notna()
@@ -276,11 +278,13 @@ def _load() -> _Data:
     lineup_hist = _read_csv(p["clean_player_matches"])
     if lineup_hist.empty or "minutes" not in lineup_hist.columns:
         lineup_hist = _read_csv(p["repo_lineup"])
-    if not lineup_hist.empty:
+    if not lineup_hist.empty and {"date", "minutes", "name"}.issubset(lineup_hist.columns):
         lineup_hist["dt"] = pd.to_datetime(lineup_hist["date"], errors="coerce")
         lineup_hist["minutes"] = pd.to_numeric(lineup_hist["minutes"], errors="coerce").fillna(0)
         lineup_hist["starts"] = pd.to_numeric(lineup_hist.get("starts"), errors="coerce")
         lineup_hist["_name"] = lineup_hist["name"].astype(str).str.strip().str.lower()
+    else:
+        lineup_hist = pd.DataFrame()
 
     def has(col: str) -> bool:
         return col in played.columns and played[col].notna().any()
@@ -353,10 +357,13 @@ def _upcoming_fixtures(data: _Data) -> pd.DataFrame:
         parts.append(up)
     if not parts:
         return pd.DataFrame(columns=["match_id", "date", "home_team", "away_team", "season", "dt"])
-    fx = pd.concat(parts, ignore_index=True).drop_duplicates("match_id", keep="first")
+    fx = pd.concat(parts, ignore_index=True).drop_duplicates("match_id", keep="last")
     fx["dt"] = pd.to_datetime(fx["date"], errors="coerce")
     played_ids = set(data.played["match_id"])
-    fx = fx[fx["dt"].notna() & (fx["dt"] >= last) & ~fx["match_id"].isin(played_ids)]
+    # Explicit unplayed fixtures remain resolvable even when their scheduled
+    # date precedes the most recent played match (postponed/overdue fixtures).
+    explicit_upcoming = set(data.upcoming["match_id"]) if not data.upcoming.empty else set()
+    fx = fx[fx["dt"].notna() & ((fx["dt"] >= last) | fx["match_id"].isin(explicit_upcoming)) & ~fx["match_id"].isin(played_ids)]
     return fx.sort_values(["dt", "match_id"]).reset_index(drop=True)
 
 
@@ -522,7 +529,12 @@ def _chances_panel(data: _Data, ctx: _Ctx, lb: pd.DataFrame) -> Tv6ChancesPanel:
             reason="Cần clean/matches.csv (xG, sút trong vòng cấm, cơ hội lớn theo từng trận)."),
             window=CHANCE_WINDOW, season=season)
 
-    league_teams = sorted(set(lb.loc[lb["season"] == season, "team"]) | {ctx.home, ctx.away})
+    # Rank against the season's clubs, while each club's rolling window may
+    # cross seasons. A hypothetical historical club is not part of this cohort.
+    league_teams = sorted(set(lb.loc[lb["season"] == season, "team"]))
+    if not data.upcoming.empty and "season" in data.upcoming:
+        fixtures = data.upcoming[data.upcoming["season"] == season]
+        league_teams = sorted(set(league_teams) | set(fixtures["home_team"]) | set(fixtures["away_team"]))
     recent = lb[lb["team"].isin(league_teams)].groupby("team", sort=False).tail(CHANCE_WINDOW)
     cols = [f"{k}_{s}" for k, _ in avail for s in ("for", "against")]
     counts = recent.groupby("team")[cols].count()

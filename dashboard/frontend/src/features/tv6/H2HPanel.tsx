@@ -60,7 +60,7 @@ export function H2HPanel({ data, theme, home, away }: { data: Tv6H2HPanel; theme
         formatter: (p: unknown) => {
           const m = pts[(p as { dataIndex: number }).dataIndex];
           if (!m) return "";
-          return `<div style="font-weight:700">${shortDate(m.date)} · ${escapeHtml(m.season ?? "")}</div>
+          return `<div style="font-weight:700">${escapeHtml(shortDate(m.date))} · ${escapeHtml(m.season ?? "")}</div>
             <div>${escapeHtml(m.home_team)} <b style="font-family:${CHART_FONT_MONO}">${m.home_goals}–${m.away_goals}</b> ${escapeHtml(m.away_team)}</div>
             <div>xG: <b style="font-family:${CHART_FONT_MONO}">${num(m.home_xg, 2)} – ${num(m.away_xg, 2)}</b></div>
             ${m.home_manager ? `<div style="color:${palette.textMuted}">${escapeHtml(m.home_manager)} vs ${escapeHtml(m.away_manager ?? "?")}</div>` : ""}`;

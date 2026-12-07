@@ -1,3 +1,4 @@
+import { apiErrorDetailMessage } from "@/lib/apiErrors";
 import type { EdaExplorerResponse, EdaDiagnosticsResponse, EdaFeaturesResponse } from "@/types/eda";
 import type {
   ReadinessEvidenceResponse,
@@ -53,8 +54,8 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await res.json()) as { detail?: unknown };
+      detail = apiErrorDetailMessage(body?.detail) ?? detail;
     } catch {
       // keep status message
     }

@@ -2,7 +2,7 @@
 
 import { useMemo, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { CheckCircle2, ChevronDown, ChevronUp, Search, X } from "lucide-react";
+import { CheckCircle2, ChevronDown, ChevronUp, Search, X, XCircle } from "lucide-react";
 import { forecastApi } from "@/lib/api";
 import { formatQaCheck } from "@/lib/briefing";
 import { useDashboardStore } from "@/stores/useDashboardStore";
@@ -110,7 +110,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
             label: "Số lỗi phát hiện",
             value: data.failed.length,
             sublabel: "Theo phạm vi kiểm tra tự động hiện có",
-            tone: "emerald",
+            tone: data.failed.length > 0 ? "rose" : "emerald",
           },
           {
             label: "Lưu ý nguồn dữ liệu thô",
@@ -215,7 +215,7 @@ export function DataQualityView({ meta }: { meta?: MetaResponse }) {
                         </div>
                       </div>
                       <Badge tone={item.passed ? "positive" : "negative"} size="sm">
-                        <CheckCircle2 size={12} />
+                        {item.passed ? <CheckCircle2 size={12} /> : <XCircle size={12} />}
                         {item.passed ? "Đạt" : "Lỗi"}
                       </Badge>
                     </div>

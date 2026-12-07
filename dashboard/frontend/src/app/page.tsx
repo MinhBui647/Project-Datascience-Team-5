@@ -17,6 +17,8 @@ import { PredictorView } from "@/features/predictor/PredictorView";
 import { LeagueOverviewView } from "@/features/overview/LeagueOverviewView";
 import { ModelTrustView } from "@/features/evaluation/ModelTrustView";
 import { DataExploreView } from "@/features/explore/DataExploreView";
+import { LoadingSkeleton } from "@/components/ui/LoadingSkeleton";
+import { canonicalSearch } from "@/stores/dashboardNavigation";
 
 const VALID_TABS = new Set<LabTab>([
   "predict",
@@ -39,7 +41,7 @@ function inferSeasonFromMatchId(matchId: string | null): string | null {
 function HomePageContent() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
-  const searchKey = searchParams.toString();
+  const searchKey = canonicalSearch(searchParams.toString());
 
   const theme = useDashboardStore((s) => s.theme);
   const activeTab = useDashboardStore((s) => s.activeTab);
@@ -56,6 +58,7 @@ function HomePageContent() {
   const awayTeam = useDashboardStore((s) => s.awayTeam);
   const inspectMatchId = useDashboardStore((s) => s.inspectMatchId);
 
+  const [preferencesReady, setPreferencesReady] = useState(false);
   const [hydratedKey, setHydratedKey] = useState<string | null>(null);
   const [liveNotice, setLiveNotice] = useState<string | null>(null);
   const lastVersionRef = useRef<string | null>(null);
@@ -71,7 +74,15 @@ function HomePageContent() {
     predictMode: PredictMode;
   } | null>(null);
 
-  const urlReady = hydratedKey !== null;
+  const urlReady = preferencesReady && hydratedKey !== null;
+
+  useEffect(() => {
+    let cancelled = false;
+    void Promise.resolve(useDashboardStore.persist?.rehydrate()).then(() => {
+      if (!cancelled) setPreferencesReady(true);
+    });
+    return () => { cancelled = true; };
+  }, []);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", theme);
@@ -248,6 +259,7 @@ function HomePageContent() {
 
   // Hydrate state from URL query params on mount AND whenever Next.js <Link> updates searchParams
   useEffect(() => {
+    if (!preferencesReady) return;
     if (!isInitialHydrationRef.current && lastWrittenQueryRef.current === searchKey) {
       lastWrittenQueryRef.current = null;
       setHydratedKey(searchKey);
@@ -258,7 +270,7 @@ function HomePageContent() {
       !isInitialHydrationRef.current &&
       typeof window !== "undefined" &&
       lastWrittenQueryRef.current !== null &&
-      searchKey !== window.location.search.replace(/^\?/, "")
+      searchKey !== canonicalSearch(window.location.search)
     ) {
       return;
     }
@@ -286,7 +298,7 @@ function HomePageContent() {
       predictMode: snap.predictMode,
     };
     setHydratedKey(searchKey);
-  }, [searchKey, applySearch]);
+  }, [preferencesReady, searchKey, applySearch]);
 
   // Keep URL query params synchronized with store state (only after current searchKey has hydrated)
   useEffect(() => {
@@ -345,9 +357,9 @@ function HomePageContent() {
     };
 
     const preservedHash = navChanged ? "" : window.location.hash;
-    const nextSearch = params.toString();
+    const nextSearch = canonicalSearch(params.toString());
     const nextUrl = `${window.location.pathname}?${nextSearch}${preservedHash}`;
-    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+    const currentUrl = `${window.location.pathname}?${canonicalSearch(window.location.search)}${window.location.hash}`;
 
     if (isPopStateRef.current) {
       isPopStateRef.current = false;
@@ -358,7 +370,10 @@ function HomePageContent() {
       return;
     }
 
-    if (nextUrl === currentUrl) return;
+    if (nextUrl === currentUrl) {
+      lastWrittenQueryRef.current = null;
+      return;
+    }
 
     lastWrittenQueryRef.current = nextSearch;
     if (navChanged) {
@@ -496,6 +511,8 @@ function HomePageContent() {
   const effectiveLastSyncAt = versionQuery.data?.last_sync_at || metaQuery.data?.last_sync_at;
   const effectiveSyncSource = versionQuery.data?.sync_source || metaQuery.data?.sync_source;
 
+  if (!urlReady) return <LoadingSkeleton variant="predictor" />;
+
   return (
     <div className="lab-shell">
       <AppHeader
@@ -531,7 +548,7 @@ function HomePageContent() {
 
 export default function HomePage() {
   return (
-    <Suspense fallback={null}>
+    <Suspense fallback={<LoadingSkeleton variant="predictor" />}>
       <HomePageContent />
     </Suspense>
   );

@@ -86,7 +86,7 @@ def _prepare_eval_df(store: DataStore) -> tuple[pd.DataFrame, np.ndarray, np.nda
     valid_mask = df["true_result"].isin(CLASSES) & df["pred_result"].isin(CLASSES)
     for col in ("p_home", "p_draw", "p_away"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
-        valid_mask &= df[col].notna()
+        valid_mask &= np.isfinite(df[col]) & df[col].between(0.0, 1.0)
     df = df[valid_mask].copy()
     if df.empty:
         return pd.DataFrame(), np.empty((0, 3), dtype=float), np.empty((0,), dtype=int)
@@ -563,7 +563,8 @@ def _paired_bootstrap(
     boot_idx = rng.integers(0, n, size=(b_iter, n))
     boot_diffs = diff[boot_idx].mean(axis=1)
     ci_low, ci_high = np.percentile(boot_diffs, [2.5, 97.5])
-    p_val = float(np.mean(boot_diffs >= 0.0) if delta_mean < 0.0 else np.mean(boot_diffs <= 0.0))
+    # Two-sided equal-tail p-value, consistent with the 95% percentile CI.
+    p_val = min(1.0, 2.0 * min(float(np.mean(boot_diffs >= 0.0)), float(np.mean(boot_diffs <= 0.0))))
     return delta_mean, float(ci_low), float(ci_high), p_val
 
 
@@ -801,9 +802,7 @@ def get_deep_evaluation(store: DataStore) -> DeepEvaluationResponse:
     global _CACHED_VERSION, _CACHED_RESPONSE
 
     version = store.version
-    if _CACHED_VERSION == version and _CACHED_RESPONSE is not None:
-        return _CACHED_RESPONSE
-
+    # Readers and writers synchronize the complete version/response pair.
     with _CACHE_LOCK:
         if _CACHED_VERSION == version and _CACHED_RESPONSE is not None:
             return _CACHED_RESPONSE

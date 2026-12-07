@@ -31,8 +31,9 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const predictWithClub = useDashboardStore((s) => s.predictWithClub);
 
   const isExpert = audienceMode === "expert";
-  const isLatestSeason =
-    !meta?.latest_season || !season || season === meta.latest_season;
+  const isLatestSeason = Boolean(
+    meta?.latest_season && season === meta.latest_season,
+  );
 
   const overviewQuery = useQuery({
     queryKey: ["league-overview", season],
@@ -57,12 +58,12 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
   const clubQuery = useQuery({
     queryKey: ["club-detail", selectedClub, season],
     queryFn: () => forecastApi.getClubDetail(selectedClub, season),
-    placeholderData: keepPreviousData,
     enabled: Boolean(selectedClub) && clubProfileOpen,
   });
 
   useEffect(() => {
     if (
+      clubProfileOpen ||
       overviewQuery.isPlaceholderData ||
       (season && overviewQuery.data?.season !== season)
     ) {
@@ -73,7 +74,7 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
     if (!standings.some((s) => s.team_name === selectedClub)) {
       setSelectedClub(standings[0]!.team_name);
     }
-  }, [overviewQuery.isPlaceholderData, overviewQuery.data, season, selectedClub, setSelectedClub]);
+  }, [clubProfileOpen, overviewQuery.isPlaceholderData, overviewQuery.data, season, selectedClub, setSelectedClub]);
 
   if (overviewQuery.isLoading && !overviewQuery.data) {
     return <LoadingSkeleton variant="overview" />;
@@ -208,6 +209,9 @@ export function LeagueOverviewView({ meta }: { meta?: MetaResponse }) {
                 onChange={(e) => setSelectedClub(e.target.value)}
                 className="min-h-[44px] md:min-h-[32px] rounded-lg border border-hairline-strong bg-subtle px-3 py-1.5 text-xs font-semibold text-ink outline-none focus:border-positive-mark cursor-pointer"
               >
+                {!data.standings.some((row) => row.team_name === selectedClub) ? (
+                  <option value={selectedClub}>{selectedClub} · CLB lịch sử</option>
+                ) : null}
                 {data.standings.map((row) => (
                   <option key={row.team_name} value={row.team_name}>
                     #{row.rank} {row.team_name}

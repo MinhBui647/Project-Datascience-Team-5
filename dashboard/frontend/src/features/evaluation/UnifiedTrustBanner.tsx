@@ -121,7 +121,7 @@ export function UnifiedTrustBanner({
       className={`dash-card p-5 space-y-4 border-l-4 ${
         isFullyPassed
           ? "border-l-positive-mark"
-          : normalizedVerdict.includes("FAIL")
+          : isFailedVerdict
             ? "border-l-negative-mark"
             : "border-l-warning-mark"
       }`}
@@ -139,7 +139,7 @@ export function UnifiedTrustBanner({
             <ShieldAlert
               size={20}
               aria-hidden="true"
-              className="text-warning-ink shrink-0 mt-0.5"
+              className={`${isFailedVerdict ? "text-negative-ink" : "text-warning-ink"} shrink-0 mt-0.5`}
             />
           )}
           <div className="space-y-1 min-w-0">
@@ -221,7 +221,7 @@ export function UnifiedTrustBanner({
           onClick={() => openDataQuality()}
           className="inline-flex min-h-[44px] md:min-h-[32px] items-center gap-1.5 rounded-lg border border-hairline-strong bg-subtle px-3.5 py-1.5 text-xs font-semibold text-ink hover:bg-elevated focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ink transition-colors cursor-pointer shrink-0"
         >
-          <span>Xem chi tiết chất lượng dữ liệu &amp; 7 lưu ý kỹ thuật</span>
+          <span>Xem chi tiết chất lượng dữ liệu &amp; các lưu ý kỹ thuật</span>
           <ArrowRight size={13} aria-hidden="true" />
         </button>
       </div>

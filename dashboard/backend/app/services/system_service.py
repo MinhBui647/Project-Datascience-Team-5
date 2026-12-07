@@ -177,7 +177,8 @@ def _team_aliases(query: str) -> set[str]:
     q = query.strip()
     aliases = {q.lower()}
     meta = get_club_meta(q)
-    for k in ("club_id", "name", "short"):
+    # A fallback display abbreviation is not a registered team alias.
+    for k in ("club_id", "name"):
         v = meta.get(k)
         if v:
             aliases.add(str(v).strip().lower())
@@ -186,7 +187,9 @@ def _team_aliases(query: str) -> set[str]:
 
 def _match_team_mask(df: pd.DataFrame, team_col: str, club_col: str | None, query: str) -> pd.Series:
     aliases = _team_aliases(query)
-    mask = df[team_col].astype(str).str.strip().str.lower().isin(aliases)
+    mask = pd.Series(False, index=df.index)
+    if team_col in df.columns:
+        mask = df[team_col].astype(str).str.strip().str.lower().isin(aliases)
     if club_col and club_col in df.columns:
         mask = mask | df[club_col].astype(str).str.strip().str.lower().isin(aliases)
     return mask
@@ -463,8 +466,8 @@ def _build_club_match_prep(
 
     if not sub_lineup.empty:
         work = sub_lineup.copy()
-        work["_rank"] = pd.to_numeric(work.get("rank_in_club"), errors="coerce").fillna(999)
-        work["_pstart"] = pd.to_numeric(work.get("p_start"), errors="coerce").fillna(0.0)
+        work["_rank"] = pd.to_numeric(work.get("rank_in_club", pd.Series(index=work.index, dtype=float)), errors="coerce").fillna(999)
+        work["_pstart"] = pd.to_numeric(work.get("p_start", pd.Series(index=work.index, dtype=float)), errors="coerce").fillna(0.0)
         work = work.sort_values(["_rank", "_pstart"], ascending=[True, False])
 
         for row in work.to_dict(orient="records"):
@@ -584,6 +587,15 @@ def get_system_match_prep(
                 _match_team_mask(lineup_df, "team", "club_id", home_q)
                 & _match_team_mask(lineup_df, "opp", None, away_q)
             )
+            if "home" in lineup_df.columns:
+                lm &= lineup_df["home"].apply(_parse_bool)
+            else:
+                home_codes = lineup_df["match_id"].astype(str).str.extract(
+                    r"^EPL_\d{4}_\d{4}_([^_]+)_[^_]+$", expand=False
+                )
+                # Match IDs encode the official home club when no side column
+                # exists. Unknown ID formats cannot prove the orientation.
+                lm &= home_codes.str.casefold().isin(_team_aliases(home_q))
             if lm.any():
                 mid_q = _clean_str(lineup_df.loc[lm].iloc[0].get("match_id")) or None
 

@@ -100,7 +100,7 @@ function buildStories(meta?: MetaResponse, isExpert = false): StoryDefinition[] 
         {
           title: "Vì sao lịch sử đối đầu không đủ để đoán thắng thua?",
           narration: isExpert
-            ? "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ (H4: Δ=+0,0002; H10: Δ=+0,0011)."
+            ? "Kiểm định (H4 & H10) chưa thấy bằng chứng việc thêm đối đầu H2H hay đặc trưng mạng lưới giúp giảm Log Loss ngoài Elo và phong độ; xem mức thay đổi và khoảng tin cậy trong biểu đồ kiểm định."
             : "Kiểm định thực nghiệm chưa thấy bằng chứng việc thêm lịch sử đối đầu trực tiếp hay mạng lưới đối đầu giúp tăng độ chuẩn xác ngoài sức mạnh tích lũy và phong độ gần đây.",
           tab: "trust",
           deepDiagnosticsOpen: true,

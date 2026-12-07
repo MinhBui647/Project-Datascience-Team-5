@@ -1,3 +1,4 @@
+import { apiErrorDetailMessage } from "@/lib/apiErrors";
 import type { Tv6FixturesResponse, Tv6PrematchResponse } from "@/types/tv6";
 
 export class Tv6ApiError extends Error {
@@ -14,8 +15,8 @@ async function tv6Fetch<T>(path: string): Promise<T> {
   if (!res.ok) {
     let detail = `HTTP ${res.status}`;
     try {
-      const body = (await res.json()) as { detail?: string };
-      if (body.detail) detail = body.detail;
+      const body = (await res.json()) as { detail?: unknown };
+      detail = apiErrorDetailMessage(body?.detail) ?? detail;
     } catch {
       // giữ thông báo theo mã lỗi
     }

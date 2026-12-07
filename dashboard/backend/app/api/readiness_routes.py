@@ -24,9 +24,9 @@ def readiness_summary() -> ReadinessSummaryResponse:
 
 @router.get("/readiness/issues", response_model=ReadinessIssuesResponse)
 def readiness_issues(
-    severity: str | None = Query(None),
-    owner: str | None = Query(None),
-    module: str | None = Query(None),
+    severity: str | None = Query(None, max_length=32),
+    owner: str | None = Query(None, max_length=100),
+    module: str | None = Query(None, max_length=64),
 ) -> ReadinessIssuesResponse:
     return get_readiness_issues(severity=severity, owner=owner, module=module)
 

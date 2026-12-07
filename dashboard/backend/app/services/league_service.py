@@ -4,7 +4,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
-from ..core.store import DataStore, clean_float, get_club_meta
+from ..core.store import DataStore, clean_float, get_club_meta, resolve_team_name
 from ..schemas.models import (
     ClubCompareResponse,
     ClubCompareSeries,
@@ -98,8 +98,8 @@ def get_league_overview(store: DataStore, season: str | None = None) -> LeagueOv
             elo_val = None
             xg5_val = None
             if mf_row is not None:
-                elo_val = clean_float(mf_row["home_elo"] if is_home else mf_row["away_elo"], 1)
-                xg5_val = clean_float(mf_row["home_xg5"] if is_home else mf_row["away_xg5"], 2)
+                elo_val = clean_float(mf_row.get("home_elo" if is_home else "away_elo"), 1)
+                xg5_val = clean_float(mf_row.get("home_xg5" if is_home else "away_xg5"), 2)
                 if elo_val is not None:
                     st["elo"] = elo_val
                 if xg5_val is not None:
@@ -211,10 +211,10 @@ def get_league_overview(store: DataStore, season: str | None = None) -> LeagueOv
 def get_eda_summary(store: DataStore) -> EdaResponse:
     df = store.matches
     total = len(df)
-    h_all = float((df["result"] == "H").mean() * 100.0)
-    d_all = float((df["result"] == "D").mean() * 100.0)
-    a_all = float((df["result"] == "A").mean() * 100.0)
-    g_all = float((df["home_goals"] + df["away_goals"]).mean())
+    h_all = clean_float((df["result"] == "H").mean() * 100.0) or 0.0
+    d_all = clean_float((df["result"] == "D").mean() * 100.0) or 0.0
+    a_all = clean_float((df["result"] == "A").mean() * 100.0) or 0.0
+    g_all = clean_float((df["home_goals"] + df["away_goals"]).mean()) or 0.0
 
     rows: list[SeasonEdaRow] = []
     for season in sorted(df["season"].dropna().unique()):
@@ -253,6 +253,7 @@ def get_eda_summary(store: DataStore) -> EdaResponse:
 
 
 def get_club_detail(store: DataStore, team: str, season: str | None = None) -> ClubDetailResponse:
+    team = resolve_team_name(team, store.all_teams)
     if team not in store.all_teams:
         raise ValueError(f"Không tìm thấy CLB '{team}'.")
     sel_season = season if season and season in store.seasons else store.latest_season
@@ -299,8 +300,8 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
             mr = mf_idx.loc[mid]
             if isinstance(mr, pd.DataFrame):
                 mr = mr.iloc[0]
-            elo_pre = clean_float(mr["home_elo"] if is_home else mr["away_elo"], 1)
-            xg5 = clean_float(mr["home_xg5"] if is_home else mr["away_xg5"], 2)
+            elo_pre = clean_float(mr.get("home_elo" if is_home else "away_elo"), 1)
+            xg5 = clean_float(mr.get("home_xg5" if is_home else "away_xg5"), 2)
             if elo_pre is not None:
                 latest_elo = elo_pre
 
@@ -340,7 +341,7 @@ def get_club_detail(store: DataStore, team: str, season: str | None = None) -> C
         end_elo: float | None = None
         if not s_mf.empty:
             for last_r in s_mf.iloc[::-1].itertuples():
-                raw_v = last_r.home_elo if str(last_r.home_team) == team else last_r.away_elo
+                raw_v = getattr(last_r, "home_elo" if str(last_r.home_team) == team else "away_elo", None)
                 v = clean_float(raw_v, 1)
                 if v is not None:
                     end_elo = v
@@ -442,7 +443,7 @@ def get_clubs_compare(
     valid_set = set(store.all_teams)
     picked: list[str] = []
     for t in teams:
-        name = t.strip()
+        name = resolve_team_name(t, store.all_teams)
         if name in valid_set and name not in picked:
             picked.append(name)
         if len(picked) == 4:
@@ -493,7 +494,7 @@ def get_clubs_compare(
         mf_sub = mf_team[(mf_team["season"] >= s_from) & (mf_team["season"] <= s_to)]
         elo_pts: list[ClubTimeSeriesPoint] = []
         for r in mf_sub.itertuples():
-            val = clean_float(r.home_elo if str(r.home_team) == team else r.away_elo, 1)
+            val = clean_float(getattr(r, "home_elo" if str(r.home_team) == team else "away_elo", None), 1)
             if val is not None:
                 elo_pts.append(
                     ClubTimeSeriesPoint(date=str(r.date), season=str(r.season), value=val)

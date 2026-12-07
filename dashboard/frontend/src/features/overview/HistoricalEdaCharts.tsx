@@ -154,13 +154,13 @@ export function HistoricalEdaCharts({
     }
     const xAxisSeasons = [...seasonSet].sort();
 
-    const teamDetails: Array<{ team: string; detail: ClubDetailResponse }> = [
-      { team: clubDetail.club.team_name, detail: clubDetail },
+    const teamDetails: Array<{ team: string; detail: ClubDetailResponse; color: string }> = [
+      { team: clubDetail.club.team_name, detail: clubDetail, color: palette.emerald },
     ];
     effectiveCompareTeams.forEach((team, idx) => {
       const detail = compareQueries[idx]?.data;
       if (detail) {
-        teamDetails.push({ team, detail });
+        teamDetails.push({ team, detail, color: SERIES_PALETTE[(idx + 1) % SERIES_PALETTE.length]! });
       }
     });
 
@@ -199,9 +199,8 @@ export function HistoricalEdaCharts({
         axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
         splitLine: { lineStyle: { color: palette.hairline } },
       },
-      series: teamDetails.map(({ team, detail }, idx) => {
+      series: teamDetails.map(({ team, detail, color }, idx) => {
         const eloMap = new Map(detail.elo_history.map((h) => [h.season, h.end_elo]));
-        const color = idx === 0 ? palette.emerald : SERIES_PALETTE[idx % SERIES_PALETTE.length]!;
         return {
           name: team,
           type: "line" as const,

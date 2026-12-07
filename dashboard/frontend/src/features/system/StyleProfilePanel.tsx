@@ -569,8 +569,7 @@ export function StyleProfilePanel({
                     Chỉ hiển thị 1 trục duy nhất (axis1) — Trục 2 đã bị khóa
                   </div>
                   <p className="opacity-90 mt-0.5">
-                    Kiểm định độ ổn định liên mùa của Trục 2 đạt{" "}
-                    <strong className="font-mono">0.505 &lt; 0.7</strong> (dưới ngưỡng tin cậy tối thiểu), do đó hệ thống chủ động khóa biểu đồ 2D để tránh diễn giải sai lệch lối chơi.
+                    Độ ổn định liên mùa của Trục 2 chưa đạt ngưỡng công bố, do đó hệ thống chủ động khóa biểu đồ 2D để tránh diễn giải sai lệch lối chơi. Xem giá trị kiểm định và ngưỡng hiện hành tại Chất lượng dữ liệu.
                   </p>
                 </div>
               ) : (

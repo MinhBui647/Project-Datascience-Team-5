@@ -23,17 +23,17 @@ router = APIRouter(tags=["System"])
 
 @router.get("/system/predictions", response_model=SystemPredictionsResponse)
 def system_predictions(
-    home: str | None = Query(None),
-    away: str | None = Query(None),
+    home: str | None = Query(None, max_length=100),
+    away: str | None = Query(None, max_length=100),
 ) -> SystemPredictionsResponse:
     return get_system_predictions(home=home, away=away)
 
 
 @router.get("/system/match-prep", response_model=SystemMatchPrepResponse)
 def system_match_prep(
-    home: str | None = Query(None),
-    away: str | None = Query(None),
-    match_id: str | None = Query(None),
+    home: str | None = Query(None, max_length=100),
+    away: str | None = Query(None, max_length=100),
+    match_id: str | None = Query(None, max_length=128),
 ) -> SystemMatchPrepResponse:
     return get_system_match_prep(home=home, away=away, match_id=match_id)
 

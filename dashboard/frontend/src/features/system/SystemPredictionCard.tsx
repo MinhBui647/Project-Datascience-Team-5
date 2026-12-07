@@ -2,7 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Calendar,
@@ -48,6 +48,9 @@ export interface SystemPredictionCardProps {
   predictData?: PredictResponse;
   baselinePredictData?: PredictResponse;
   isPredictLoading?: boolean;
+  isPredictError?: boolean;
+  predictError?: Error | null;
+  onRetryPredict?: () => void;
   systemData?: SystemPredictionsResponse;
   isSystemLoading?: boolean;
   isSystemError?: boolean;
@@ -61,6 +64,7 @@ export interface SystemPredictionCardProps {
 
 export interface WhyPredictionCardProps {
   predictMode: PredictMode;
+  isLatestSeason?: boolean;
   homeTeam: string;
   awayTeam: string;
   whatIfDirty: boolean;
@@ -664,35 +668,52 @@ export function SystemPredictionCard({
   whatIfDirty = false,
   whatIfOpen = false,
   onResetWhatIf,
-  predictData,
+  predictData: suppliedPredictData,
   baselinePredictData,
   isPredictLoading = false,
+  isPredictError = false,
+  predictError,
+  onRetryPredict,
   systemData: externalSystemData,
   isSystemLoading: externalSystemLoading,
   isSystemError: externalSystemError,
   systemError: externalSystemErrObj,
   onRetrySystem,
-  verifiedPrediction,
+  verifiedPrediction: suppliedVerifiedPrediction,
   isLoadingVerifiedPrediction = false,
-  prematchData,
+  prematchData: suppliedPrematchData,
   matrixTopScores,
 }: SystemPredictionCardProps) {
   const audienceMode = useDashboardStore((s) => s.audienceMode);
   const inspectClubHistory = useDashboardStore((s) => s.inspectClubHistory);
+  const inspectMatchId = useDashboardStore((s) => s.inspectMatchId);
   const isExpert = audienceMode === "expert";
+
+  // Each source must describe the selected fixture before it can enter the Hero.
+  const predictData = suppliedPredictData &&
+    isSameMatchup(suppliedPredictData.home_club.team_name, suppliedPredictData.away_club.team_name, homeTeam, awayTeam) &&
+    (predictMode !== "replay" || !inspectMatchId || suppliedPredictData.actual_match?.match_id === inspectMatchId)
+      ? suppliedPredictData : undefined;
+  const prematchData = suppliedPrematchData &&
+    isSameMatchup(suppliedPrematchData.match.home_team, suppliedPrematchData.match.away_team, homeTeam, awayTeam) &&
+    (!inspectMatchId || suppliedPrematchData.match.match_id === inspectMatchId)
+      ? suppliedPrematchData : undefined;
+  const verifiedPrediction = suppliedVerifiedPrediction &&
+    isSameMatchup(suppliedVerifiedPrediction.home_team, suppliedVerifiedPrediction.away_team, homeTeam, awayTeam) &&
+    (!inspectMatchId || suppliedVerifiedPrediction.match_id === inspectMatchId)
+      ? suppliedVerifiedPrediction : null;
 
   const internalSystemQuery = useQuery({
     queryKey: ["system", "predictions", homeTeam, awayTeam],
     queryFn: () =>
       forecastApi.getSystemPredictions({ home: homeTeam, away: awayTeam }),
-    placeholderData: keepPreviousData,
     staleTime: 60_000,
     enabled:
       predictMode === "upcoming" &&
       isLatestSeason &&
       Boolean(homeTeam && awayTeam) &&
       homeTeam !== awayTeam &&
-      externalSystemData === undefined,
+      externalSystemData === undefined && externalSystemLoading === undefined,
   });
 
   const data = externalSystemData ?? internalSystemQuery.data;
@@ -709,6 +730,16 @@ export function SystemPredictionCard({
       ) ?? null
     );
   }, [data, homeTeam, awayTeam]);
+
+  if ((predictMode === "replay" || whatIfDirty || !isLatestSeason) && isPredictError) {
+    return (
+      <ErrorBanner
+        title="Không thể tải dự đoán trận đấu"
+        message={predictError?.message ?? "Lỗi kết nối máy chủ."}
+        onRetry={onRetryPredict}
+      />
+    );
+  }
 
   // =========================================================================
   // CASE C: REPLAY MODE (NEVER calls/displays 4a)
@@ -1166,13 +1197,19 @@ export function SystemPredictionCard({
         </section>
       );
     }
+    return (
+      <EmptyState
+        title="Chưa có dữ liệu dự đoán cho cặp đấu này"
+        description="Hãy thử tải lại dự đoán hoặc chọn cặp đội khác."
+      />
+    );
   }
 
   // =========================================================================
   // CASE A: UPCOMING + !whatIfDirty (Official 4a prediction)
   // =========================================================================
   const active: SystemPredictionRow | SystemPairPredictionRow | null =
-    matchedUpcoming ?? data?.pair ?? null;
+    matchedUpcoming ?? (data?.pair && isSameMatchup(data.pair.home_team, data.pair.away_team, homeTeam, awayTeam) ? data.pair : null);
   const isScheduled = matchedUpcoming !== null;
   const pairData = !isScheduled ? (data?.pair ?? null) : null;
 
@@ -1231,6 +1268,8 @@ export function SystemPredictionCard({
   const hasQualityWarning =
     active.data_quality_flag !== "ok" || active.model_variant === "fallback";
   const effectiveTopScores = (
+    predictData &&
+    isSameMatchup(predictData.home_club.team_name, predictData.away_club.team_name, active.home_team, active.away_team) &&
     matrixTopScores && matrixTopScores.length > 0
       ? matrixTopScores
       : active.top_scores
@@ -1538,6 +1577,7 @@ function buildPrematchSignalChecks(d: Tv6PrematchResponse): SignalCheck[] {
 
 export function WhyPredictionCard({
   predictMode,
+  isLatestSeason = true,
   homeTeam,
   awayTeam,
   whatIfDirty,
@@ -1562,6 +1602,8 @@ export function WhyPredictionCard({
     () => (whatIfDirty && predictData ? buildMatchBriefing(predictData, isExpert) : null),
     [whatIfDirty, predictData, isExpert],
   );
+
+  if (predictMode !== "replay" && !isLatestSeason) return null;
 
   if (predictMode === "replay") {
     if (prematchLoading && !prematchData) {
@@ -1604,7 +1646,7 @@ export function WhyPredictionCard({
 
   // UPCOMING MODE
   const active: SystemPredictionRow | SystemPairPredictionRow | null =
-    matchedUpcoming ?? systemData?.pair ?? null;
+    matchedUpcoming ?? (systemData?.pair && isSameMatchup(systemData.pair.home_team, systemData.pair.away_team, homeTeam, awayTeam) ? systemData.pair : null);
 
   if (!active && !briefing) return null;
 

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import {
   AlertCircle,
   ArrowLeft,
@@ -43,6 +43,7 @@ import type { MetaResponse } from "@/types/forecast";
 import { H2HTimelineAccordion } from "./H2HTimelineAccordion";
 import { ScoreMatrixHeatmap } from "./ScoreMatrixHeatmap";
 import { SquadFitnessAccordion } from "./SquadFitnessAccordion";
+import { keepFixtureData } from "./queryContext";
 import { TeamComparisonAccordion } from "./TeamComparisonAccordion";
 import {
   inferSeasonFromMatchId,
@@ -114,6 +115,7 @@ export function PredictorView({
   const setPredictMode = useDashboardStore((s) => s.setPredictMode);
   const selectReplayMatch = useDashboardStore((s) => s.selectReplayMatch);
   const setMatchup = useDashboardStore((s) => s.setMatchup);
+  const syncMatchupForMatch = useDashboardStore((s) => s.syncMatchupForMatch);
   const swapMatchup = useDashboardStore((s) => s.swapMatchup);
   const setWhatIfOpen = useDashboardStore((s) => s.setWhatIfOpen);
   const setWhatIf = useDashboardStore((s) => s.setWhatIf);
@@ -159,10 +161,9 @@ export function PredictorView({
     season ||
     meta?.latest_season ||
     "";
-  const isLatestSeason =
-    !meta?.latest_season ||
-    !effectiveSeason ||
-    effectiveSeason === meta.latest_season;
+  const isLatestSeason = Boolean(
+    meta?.latest_season && effectiveSeason === meta.latest_season,
+  );
 
   const availableTeams = useMemo(
     () =>
@@ -255,7 +256,6 @@ export function PredictorView({
     queryKey: ["system", "predictions", homeTeam, awayTeam],
     queryFn: () =>
       forecastApi.getSystemPredictions({ home: homeTeam, away: awayTeam }),
-    placeholderData: keepPreviousData,
     staleTime: 60_000,
     enabled: canQuery && predictMode === "upcoming" && isLatestSeason,
   });
@@ -269,6 +269,7 @@ export function PredictorView({
       homeTeam,
       awayTeam,
       effectiveSeason,
+      isLatestSeason,
       inspectMatchId,
       selectedSystemMatchId: isLatestSeason
         ? (systemQuery.data?.pair?.scheduled_match_id ??
@@ -356,7 +357,9 @@ export function PredictorView({
         goals_delta_home: debouncedWhatIf.goalsHome,
         goals_delta_away: debouncedWhatIf.goalsAway,
       }),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) => keepFixtureData(
+      previousData, previousQuery, [homeTeam, awayTeam, effectiveSeason, replayMatchKey],
+    ),
     enabled: canQuery && matchTeamsConfirmed,
   });
 
@@ -388,7 +391,9 @@ export function PredictorView({
         goals_delta_home: 0,
         goals_delta_away: 0,
       }),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) => keepFixtureData(
+      previousData, previousQuery, [homeTeam, awayTeam, effectiveSeason, replayMatchKey],
+    ),
     enabled: canQuery && predictMode === "upcoming" && matchTeamsConfirmed,
   });
 
@@ -408,7 +413,9 @@ export function PredictorView({
         season: effectiveSeason || undefined,
         match_id: replayMatchId,
       }),
-    placeholderData: keepPreviousData,
+    placeholderData: (previousData, previousQuery) => keepFixtureData(
+      previousData, previousQuery, [homeTeam, awayTeam, effectiveSeason, replayMatchKey],
+    ),
     enabled:
       canQuery &&
       matchTeamsConfirmed &&
@@ -418,7 +425,9 @@ export function PredictorView({
   // Lifecycle Guard: Auto-select recent_played[0] when entering replay without inspectMatchId
   useEffect(() => {
     if (predictMode !== "replay" || inspectMatchId !== null) return;
-    const firstPlayed = fixturesQuery.data?.recent_played?.[0];
+    const firstPlayed = fixturesQuery.data?.recent_played?.find(
+      (match) => (match.season ?? inferSeasonFromMatchId(match.match_id)) === effectiveSeason,
+    );
     if (!firstPlayed) return;
     selectReplayMatch(
       firstPlayed.match_id,
@@ -426,7 +435,7 @@ export function PredictorView({
       firstPlayed.away_team,
       firstPlayed.season ?? inferSeasonFromMatchId(firstPlayed.match_id),
     );
-  }, [predictMode, inspectMatchId, fixturesQuery.data, selectReplayMatch]);
+  }, [predictMode, inspectMatchId, effectiveSeason, fixturesQuery.data, selectReplayMatch]);
 
   // Lifecycle Guard: Upgrade "upcoming" -> "replay" if inspectMatchId is confirmed already played,
   // and sync matchup teams if an upcoming match= deep link lacks home/away params.
@@ -452,7 +461,7 @@ export function PredictorView({
         rawHomeTeam !== upcomingMatch.home_team ||
         rawAwayTeam !== upcomingMatch.away_team
       ) {
-        setMatchup(upcomingMatch.home_team, upcomingMatch.away_team);
+        syncMatchupForMatch(inspectMatchId, upcomingMatch.home_team, upcomingMatch.away_team, upcomingMatch.season);
       }
       return;
     }
@@ -471,9 +480,11 @@ export function PredictorView({
         rawHomeTeam !== prematchQuery.data.match.home_team ||
         rawAwayTeam !== prematchQuery.data.match.away_team
       ) {
-        setMatchup(
+        syncMatchupForMatch(
+          inspectMatchId,
           prematchQuery.data.match.home_team,
           prematchQuery.data.match.away_team,
+          prematchQuery.data.match.season,
         );
       }
     }
@@ -486,7 +497,7 @@ export function PredictorView({
     prematchQuery.data,
     prematchQuery.isPlaceholderData,
     selectReplayMatch,
-    setMatchup,
+    syncMatchupForMatch,
   ]);
 
   // Lifecycle Guard: Sync homeTeam/awayTeam/season from prematchQuery if replay deep link omitted home/away
@@ -985,6 +996,9 @@ export function PredictorView({
         predictData={data}
         baselinePredictData={baseline}
         isPredictLoading={query.isLoading}
+        isPredictError={query.isError}
+        predictError={query.error as Error | null}
+        onRetryPredict={() => void query.refetch()}
         systemData={isLatestSeason ? systemQuery.data : undefined}
         isSystemLoading={isLatestSeason ? systemQuery.isLoading : false}
         isSystemError={isLatestSeason ? systemQuery.isError : false}
@@ -1016,6 +1030,7 @@ export function PredictorView({
       {/* ================================================================= */}
       <WhyPredictionCard
         predictMode={predictMode}
+        isLatestSeason={isLatestSeason}
         homeTeam={homeTeam}
         awayTeam={awayTeam}
         whatIfDirty={whatIfDirty}
@@ -1481,6 +1496,7 @@ export function PredictorView({
               ) : (
                 <SquadFitnessAccordion
                   predictMode={predictMode}
+                  isLatestSeason={isLatestSeason}
                   homeTeam={homeTeam}
                   awayTeam={awayTeam}
                   matchId={effectiveMatchIdForSquad}

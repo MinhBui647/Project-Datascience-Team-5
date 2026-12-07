@@ -7,7 +7,7 @@ import pandas as pd
 from modeling.models import proba_HDA
 from modeling.poisson_dc import matrix_to_hda, predict_lams, score_matrix
 
-from ..core.store import DataStore, clean_float, get_club_meta
+from ..core.store import DataStore, clean_float, get_club_meta, resolve_team_name
 from ..schemas.models import (
     ActualMatchResult,
     ClubInfo,
@@ -57,8 +57,10 @@ def _post_match_elo(last_mf: pd.Series, team: str, target_season: str) -> float 
         )
         delta = 20.0 * _elo_multiplier(int(hg - ag)) * surprise
         elo_val = (rh + delta) if is_home_mf else (ra - delta)
-    if str(last_mf.get("season", "")) != target_season:
-        elo_val = 1500.0 + 0.8 * (elo_val - 1500.0)
+    previous_season = str(last_mf.get("season", ""))
+    if previous_season != target_season:
+        gap = max(0, int(target_season.split("/")[0]) - int(previous_season.split("/")[0]))
+        elo_val = 1500.0 + 0.8 ** gap * (elo_val - 1500.0)
     return elo_val
 
 
@@ -162,10 +164,10 @@ def _team_snapshot(
             elo = post_elo
         if xg5 is None:
             is_home_mf = str(last_mf["home_team"]) == team
-            xg5 = clean_float(last_mf["home_xg5"] if is_home_mf else last_mf["away_xg5"])
+            xg5 = clean_float(last_mf.get("home_xg5" if is_home_mf else "away_xg5"))
         if xga5 is None:
             is_home_mf = str(last_mf["home_team"]) == team
-            xga5 = clean_float(last_mf["home_xga5"] if is_home_mf else last_mf["away_xga5"])
+            xga5 = clean_float(last_mf.get("home_xga5" if is_home_mf else "away_xga5"))
 
     st = standings_map.get(team, {"position": 10.0, "played": float(len(m_team)), "ppg": 1.3})
 
@@ -246,6 +248,10 @@ def _diff_opt(a: float | None, b: float | None) -> float | None:
 
 
 def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
+    req = req.model_copy(update={
+        "home_team": resolve_team_name(req.home_team, store.all_teams),
+        "away_team": resolve_team_name(req.away_team, store.all_teams),
+    })
     if req.home_team == req.away_team:
         raise ValueError("Đội chủ nhà và đội khách phải khác nhau.")
     if req.home_team not in store.all_teams:
@@ -453,7 +459,7 @@ def predict_matchup(store: DataStore, req: PredictRequest) -> PredictResponse:
     final_spec = bundle.get("final_spec", {})
     final_kind = final_spec.get("kind", "lr")
     rho = float(bundle["rho"])
-    w_blend = float(bundle.get("blend_weight", 0.25))
+    w_blend = float(final_spec.get("w", bundle.get("blend_weight", 0.25)))
 
     lam_h_arr, lam_a_arr = predict_lams(bundle["poisson_models"], row_df, poi_feats)
     lam_h = float(lam_h_arr[0])

@@ -460,9 +460,10 @@ def get_readiness_evidence() -> ReadinessEvidenceResponse:
                 for st, cnt in reg_df["status"].dropna().astype(str).value_counts().items():
                     feature_status_counts[str(st)] = int(cnt)
 
-            psi_col = pd.to_numeric(reg_df.get("psi_train_current"), errors="coerce")
+            psi_col = pd.to_numeric(reg_df.get("psi_train_current", pd.Series(index=reg_df.index, dtype=float)), errors="coerce")
+            psi_col = psi_col.where(psi_col.map(lambda value: clean_float(value) is not None))
             drifted = reg_df[psi_col.notna() & (psi_col >= 0.05)].copy()
-            drifted["_psi_sort"] = pd.to_numeric(drifted["psi_train_current"], errors="coerce")
+            drifted["_psi_sort"] = psi_col.loc[drifted.index]
             drifted = drifted.sort_values("_psi_sort", ascending=False).head(15)
             for row in drifted.to_dict(orient="records"):
                 psi_drift.append(

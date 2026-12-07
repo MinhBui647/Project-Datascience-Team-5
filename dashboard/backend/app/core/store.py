@@ -105,13 +105,25 @@ def clean_int(val: Any) -> int | None:
 
 
 def get_club_meta(team_or_id: str) -> dict[str, str | None]:
-    if team_or_id in CLUB_META:
-        return {"club_id": team_or_id, **CLUB_META[team_or_id]}
-    cid = NAME_TO_CLUB_ID.get(team_or_id)
+    value = team_or_id.strip()
+    cid = next((key for key in CLUB_META if key.casefold() == value.casefold()), None)
     if cid:
         return {"club_id": cid, **CLUB_META[cid]}
-    short = team_or_id[:3].upper()
-    return {"club_id": short, "name": team_or_id, "short": short, "logo_slug": None}
+    cid = next((key for name, key in NAME_TO_CLUB_ID.items() if name.casefold() == value.casefold()), None)
+    if cid:
+        return {"club_id": cid, **CLUB_META[cid]}
+    short = value[:3].upper()
+    return {"club_id": value, "name": value, "short": short, "logo_slug": None}
+
+
+def resolve_team_name(value: str, teams: list[str]) -> str:
+    """Resolve exact names or registered club codes; never guess from a prefix."""
+    key = value.strip().casefold()
+    direct = next((team for team in teams if team.casefold() == key), None)
+    if direct is not None:
+        return direct
+    canonical = str(get_club_meta(value)["name"])
+    return next((team for team in teams if team.casefold() == canonical.casefold()), value.strip())
 
 
 logger = logging.getLogger(__name__)

@@ -17,7 +17,7 @@ from zoneinfo import ZoneInfo
 import numpy as np
 import pandas as pd
 
-from ..core.config import CLEAN_DIR, REPO_ROOT
+from ..core.config import CLEAN_DIR, LINK_DIR, REPO_ROOT
 from ..core.store import _REFRESH_LOCK, _STORE_LOCK, reload_store, set_syncing
 
 logger = logging.getLogger(__name__)
@@ -198,7 +198,7 @@ def _parse_fd_dates(series: pd.Series) -> pd.Series:
 
 
 def _fetch_fd_matches(mappings: dict[str, dict[str, str]]) -> tuple[dict[str, dict[str, Any]], str]:
-    raw_bytes: bytes | None = None
+    raw: pd.DataFrame | None = None
     source_name = ""
     for url, label in (
         (FD_LIVE_URL, "football-data.co.uk"),
@@ -206,18 +206,19 @@ def _fetch_fd_matches(mappings: dict[str, dict[str, str]]) -> tuple[dict[str, di
     ):
         try:
             payload = _http_get_bytes(url, timeout=15.0)
-            if len(payload) > 100:
-                raw_bytes = payload
-                source_name = label
-                break
+            candidate = pd.read_csv(io.BytesIO(payload), encoding="latin-1", on_bad_lines="skip", low_memory=False)
+            candidate.columns = candidate.columns.str.replace("ï»¿", "", regex=False).str.replace("\ufeff", "", regex=False).str.strip()
+            if not {"Date", "HomeTeam", "AwayTeam", "FTHG", "FTAG"}.issubset(candidate.columns):
+                raise ValueError("football-data response is missing required CSV columns")
+            raw = candidate
+            source_name = label
+            break
         except Exception as exc:
             logger.warning("Live sync %s failed: %s", label, exc)
 
-    if raw_bytes is None:
+    if raw is None:
         return {}, ""
 
-    raw = pd.read_csv(io.BytesIO(raw_bytes), encoding="latin-1", on_bad_lines="skip", low_memory=False)
-    raw.columns = raw.columns.str.replace("ï»¿", "", regex=False).str.replace("\ufeff", "", regex=False).str.strip()
     raw = raw.dropna(subset=["HomeTeam", "AwayTeam", "FTHG", "FTAG"]).copy()
     if raw.empty:
         return {}, source_name
@@ -507,7 +508,7 @@ def _rebuild_features_and_master(matches_df: pd.DataFrame, changed_match_ids: se
         REPO_ROOT / "link_analysis" / "src" / "build_graph_features.py",
     )
 
-    graph_csv_path = REPO_ROOT / "link_analysis" / "results" / "graph_features_matches.csv"
+    graph_csv_path = LINK_DIR / "graph_features_matches.csv"
     master_path = CLEAN_DIR / "master_features.csv"
     graph_out_cols = ["match_id", "season", "date", "home_team", "away_team", *GRAPH_FEATURE_COLS]
     existing_gr = pd.DataFrame()

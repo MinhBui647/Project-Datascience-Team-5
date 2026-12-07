@@ -579,8 +579,8 @@ export interface LinkEvalRow {
   kind: string;
   log_loss: number;
   delta: number;
-  lo: number;
-  hi: number;
+  lo: number | null;
+  hi: number | null;
   base_log_loss: number | null;
 }
 

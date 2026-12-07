@@ -35,8 +35,22 @@ CLASS_NAMES = {"H": "Chủ nhà thắng (H)", "D": "Hòa (D)", "A": "Đội khá
 PROB_COL = {"H": "p_home", "D": "p_draw", "A": "p_away"}
 
 
+def _valid_numeric_rows(df: pd.DataFrame, numeric: list[str], other: list[str]) -> pd.DataFrame:
+    if not set(numeric + other).issubset(df.columns):
+        return pd.DataFrame(columns=numeric + other)
+    work = df.copy()
+    for col in numeric:
+        work[col] = pd.to_numeric(work[col], errors="coerce")
+    return work[np.isfinite(work[numeric]).all(axis=1)].dropna(subset=other)
+
+
 def _prepare_test_df(store: DataStore) -> pd.DataFrame:
-    if store.predictions_test.empty:
+    required = {
+        "match_id", "season", "date", "home_team", "away_team", "p_home", "p_draw", "p_away",
+        "pred_result", "true_result", "true_score", "pred_home_goals", "pred_away_goals",
+        "likeliest_score", "exp_home_goals", "exp_away_goals",
+    }
+    if store.predictions_test.empty or not required.issubset(store.predictions_test.columns):
         return pd.DataFrame(
             columns=[
                 "match_id", "season", "date", "home_team", "away_team",
@@ -50,7 +64,11 @@ def _prepare_test_df(store: DataStore) -> pd.DataFrame:
     valid_mask = df["true_result"].isin(CLASSES) & df["pred_result"].isin(CLASSES)
     for col in ("p_home", "p_draw", "p_away"):
         df[col] = pd.to_numeric(df[col], errors="coerce")
-        valid_mask &= df[col].notna()
+        valid_mask &= np.isfinite(df[col]) & df[col].between(0.0, 1.0)
+    valid_mask &= df[["p_home", "p_draw", "p_away"]].sum(axis=1).gt(0.0)
+    for col in ("pred_home_goals", "pred_away_goals", "exp_home_goals", "exp_away_goals"):
+        df[col] = pd.to_numeric(df[col], errors="coerce")
+        valid_mask &= np.isfinite(df[col]) & df[col].ge(0.0)
     df = df[valid_mask].copy()
 
     # Parse true_score "hg-ag" strictly without fabricating 0-0 for malformed entries
@@ -251,12 +269,15 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
             brier=round(float(r.brier), 4),
             accuracy=round(float(r.accuracy), 4),
         )
-        for r in store.test_metrics.itertuples()
+        for r in _valid_numeric_rows(store.test_metrics, ["n", "log_loss", "rps", "brier", "accuracy"], ["model"]).itertuples()
     ]
 
     # Pure-football hypotheses H1-H8 + H10 from Link Analysis (exclude H9/bookmaker)
     hypotheses: list[HypothesisRow] = []
-    for r in store.hypothesis_tests.itertuples():
+    for r in _valid_numeric_rows(
+        store.hypothesis_tests, ["n_matches", "delta", "CI_low", "CI_high"],
+        ["H", "hypothesis", "eval_seasons", "LL_base", "LL_new", "verdict"],
+    ).itertuples():
         h_code = str(r.H)
         h_text = str(r.hypothesis).lower()
         verdict_text = str(r.verdict).lower()
@@ -278,12 +299,10 @@ def get_evaluation_summary(store: DataStore) -> EvaluationSummaryResponse:
             )
         )
 
+    link_eval = _valid_numeric_rows(store.link_eval_summary, ["log_loss", "delta", "lo", "hi"], ["config", "model"])
     h10_rows = (
-        store.link_eval_summary[
-            store.link_eval_summary["config"].astype(str).str.contains("85", regex=False, na=False)
-        ]
-        if not store.link_eval_summary.empty
-        else pd.DataFrame()
+        link_eval[link_eval["config"].astype(str).str.contains("85", regex=False, na=False)]
+        if not link_eval.empty else pd.DataFrame()
     )
     if not h10_rows.empty:
         # Main H10 result in link_analysis/README.md and the final report is Gradient Boosting (hgb), pure-football (no odds)

@@ -145,6 +145,12 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
     enabled: isQuality,
   });
 
+  const networkQuery = useQuery({
+    queryKey: ["network-graph", "all", 14],
+    queryFn: () => forecastApi.getNetworkGraph("all", 14),
+    enabled: isQuality,
+  });
+
   const explorerQuery = useQuery({
     queryKey: ["eda-explorer", edaSeason, validClub, venue],
     queryFn: () =>
@@ -188,10 +194,10 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
 
   const totalSeasons = edaQuery.data?.total_seasons ?? meta?.total_seasons ?? 27;
   const totalClubs = meta?.total_clubs ?? 46;
-  const rawWarehouseCount = summary?.n_matches ?? 9970;
+  const rawWarehouseCount = summary?.n_matches;
   const validDatasetCount =
-    edaQuery.data?.total_matches ?? meta?.total_matches ?? 9920;
-  const networkGraphCount = meta?.total_matches ?? 9920;
+    edaQuery.data?.total_matches ?? meta?.total_matches;
+  const networkGraphCount = networkQuery.data?.summary.n_matches;
   const scrolledToIssuesRef = useRef(false);
 
   useEffect(() => {
@@ -214,13 +220,13 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
         description={
           exploreSub === "network"
             ? `Đồ thị đối đầu ${totalClubs} CLB qua ${totalSeasons} mùa giải Ngoại hạng Anh, xếp hạng PageRank và cấu trúc cụm đối thủ.`
-            : "Kiểm định tính sẵn sàng dữ liệu, 7 lưu ý kỹ thuật và toàn bộ phân tích khám phá lịch sử Ngoại hạng Anh."
+            : "Kiểm định tính sẵn sàng dữ liệu, các lưu ý kỹ thuật và toàn bộ phân tích khám phá lịch sử Ngoại hạng Anh."
         }
         badges={
           <Badge tone="info">
             {exploreSub === "network"
               ? `Đồ thị ${totalClubs} CLB`
-              : `${totalSeasons} mùa · ${validDatasetCount.toLocaleString("vi-VN")} trận`}
+              : `${totalSeasons} mùa · ${(validDatasetCount?.toLocaleString("vi-VN") ?? "—")} trận`}
           </Badge>
         }
         rightSlot={
@@ -376,17 +382,17 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
                   <strong className="text-ink">Ghi chú phạm vi mẫu:</strong> Kho
                   đối soát thô có{" "}
                   <strong className="font-mono tabular-nums text-ink">
-                    {rawWarehouseCount.toLocaleString("vi-VN")}
+                    {(rawWarehouseCount?.toLocaleString("vi-VN") ?? "—")}
                   </strong>{" "}
                   trận (gồm một số trận chưa chốt/trùng biên), tập hợp lệ{" "}
                   {totalSeasons} mùa giải gồm{" "}
                   <strong className="font-mono tabular-nums text-ink">
-                    {validDatasetCount.toLocaleString("vi-VN")}
+                    {(validDatasetCount?.toLocaleString("vi-VN") ?? "—")}
                   </strong>{" "}
                   trận (dùng cho EDA &amp; mô hình), và đồ thị mạng lưới đối
                   đầu dùng{" "}
                   <strong className="font-mono tabular-nums text-ink">
-                    {networkGraphCount.toLocaleString("vi-VN")}
+                    {(networkGraphCount?.toLocaleString("vi-VN") ?? "—")}
                   </strong>{" "}
                   trận có đầy đủ cặp định danh.
                 </p>
@@ -397,19 +403,19 @@ export function DataExploreView({ meta }: { meta?: MetaResponse }) {
                 items={[
                   {
                     label: `Toàn mẫu ${totalSeasons} mùa`,
-                    value: `${validDatasetCount.toLocaleString("vi-VN")} trận`,
+                    value: `${(validDatasetCount?.toLocaleString("vi-VN") ?? "—")} trận`,
                     sublabel: "Tập dữ liệu hợp lệ dùng cho EDA & huấn luyện",
                     tone: "violet",
                   },
                   {
                     label: "Kho đối soát thô",
-                    value: `${rawWarehouseCount.toLocaleString("vi-VN")} trận`,
+                    value: `${(rawWarehouseCount?.toLocaleString("vi-VN") ?? "—")} trận`,
                     sublabel: "Bao gồm các bản ghi đối soát ban đầu",
                     tone: "default",
                   },
                   {
                     label: "Đồ thị đối đầu",
-                    value: `${networkGraphCount.toLocaleString("vi-VN")} trận`,
+                    value: `${(networkGraphCount?.toLocaleString("vi-VN") ?? "—")} trận`,
                     sublabel: `${totalClubs} CLB có đủ cặp định danh`,
                     tone: "emerald",
                   },

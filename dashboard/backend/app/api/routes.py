@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import hmac
 import os
+import secrets
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
@@ -157,7 +158,7 @@ def refresh_data(
     live: bool = Query(True),
 ) -> DataRefreshResponse:
     expected_key = os.getenv("REFRESH_API_KEY", "").strip()
-    if (sync_hf or live) and expected_key:
+    if expected_key:
         provided = request.headers.get("X-Refresh-Token", "").strip()
         if not hmac.compare_digest(provided, expected_key):
             raise HTTPException(status_code=403, detail="Thiếu hoặc sai X-Refresh-Token.")
@@ -239,10 +240,10 @@ def post_predict(
 
 @router.get("/predict", response_model=PredictResponse)
 def get_predict(
-    home_team: str = Query(..., min_length=1),
-    away_team: str = Query(..., min_length=1),
-    season: str | None = Query(None),
-    match_id: str | None = Query(None),
+    home_team: str = Query(..., min_length=1, max_length=100),
+    away_team: str = Query(..., min_length=1, max_length=100),
+    season: str | None = Query(None, max_length=16),
+    match_id: str | None = Query(None, max_length=128),
     elo_delta_home: float = Query(0.0, ge=-300.0, le=300.0),
     elo_delta_away: float = Query(0.0, ge=-300.0, le=300.0),
     xg_delta_home: float = Query(0.0, ge=-1.5, le=1.5),
@@ -268,7 +269,7 @@ def get_predict(
 
 @router.get("/league/overview", response_model=LeagueOverviewResponse)
 def league_overview(
-    season: str | None = Query(None),
+    season: str | None = Query(None, max_length=16),
     store: DataStore = Depends(get_store),
 ) -> LeagueOverviewResponse:
     return get_league_overview(store, season)
@@ -281,8 +282,8 @@ def league_eda(store: DataStore = Depends(get_store)) -> EdaResponse:
 
 @router.get("/club/detail", response_model=ClubDetailResponse)
 def club_detail(
-    team: str = Query(...),
-    season: str | None = Query(None),
+    team: str = Query(..., max_length=100),
+    season: str | None = Query(None, max_length=16),
     store: DataStore = Depends(get_store),
 ) -> ClubDetailResponse:
     return get_club_detail(store, team, season)
@@ -290,12 +291,14 @@ def club_detail(
 
 @router.get("/clubs/compare", response_model=ClubCompareResponse)
 def clubs_compare(
-    teams: str = Query("Arsenal,Liverpool,Manchester City"),
-    season_from: str | None = Query(None),
-    season_to: str | None = Query(None),
+    teams: str = Query("Arsenal,Liverpool,Manchester City", max_length=403),
+    season_from: str | None = Query(None, max_length=16),
+    season_to: str | None = Query(None, max_length=16),
     store: DataStore = Depends(get_store),
 ) -> ClubCompareResponse:
     team_list = [t.strip() for t in teams.split(",") if t.strip()]
+    if len(team_list) > 4:
+        raise HTTPException(status_code=422, detail="Chỉ được so sánh tối đa 4 CLB.")
     return get_clubs_compare(store, team_list, season_from=season_from, season_to=season_to)
 
 
@@ -311,10 +314,10 @@ def evaluation_deep(store: DataStore = Depends(get_store)) -> DeepEvaluationResp
 
 @router.get("/tactical/matchup", response_model=TacticalMatchupResponse)
 def tactical_matchup(
-    home_team: str = Query(..., min_length=1),
-    away_team: str = Query(..., min_length=1),
-    season: str | None = Query(None),
-    match_id: str | None = Query(None),
+    home_team: str = Query(..., min_length=1, max_length=100),
+    away_team: str = Query(..., min_length=1, max_length=100),
+    season: str | None = Query(None, max_length=16),
+    match_id: str | None = Query(None, max_length=128),
     store: DataStore = Depends(get_store),
 ) -> TacticalMatchupResponse:
     return get_tactical_matchup(
@@ -328,7 +331,7 @@ def tactical_matchup(
 
 @router.get("/tactical/league-map", response_model=LeagueTacticalMapResponse)
 def tactical_league_map(
-    season: str | None = Query(None),
+    season: str | None = Query(None, max_length=16),
     store: DataStore = Depends(get_store),
 ) -> LeagueTacticalMapResponse:
     return get_league_tactical_map(store, season=season)
@@ -336,10 +339,10 @@ def tactical_league_map(
 
 @router.get("/evaluation/predictions", response_model=PredictionsPageResponse)
 def evaluation_predictions(
-    season: str = Query("all"),
-    team: str = Query(""),
-    outcome: str = Query("all"),
-    sort: str = Query("log_loss_desc"),
+    season: str = Query("all", max_length=16),
+    team: str = Query("", max_length=100),
+    outcome: str = Query("all", max_length=32),
+    sort: str = Query("log_loss_desc", max_length=32),
     limit: int = Query(30, ge=1, le=200),
     offset: int = Query(0, ge=0),
     store: DataStore = Depends(get_store),
@@ -357,7 +360,7 @@ def evaluation_predictions(
 
 @router.get("/network/graph", response_model=NetworkGraphResponse)
 def network_graph(
-    season: str = Query("all"),
+    season: str = Query("all", max_length=16),
     min_meetings: int = Query(10, ge=1, le=200),
     store: DataStore = Depends(get_store),
 ) -> NetworkGraphResponse:
@@ -366,7 +369,7 @@ def network_graph(
 
 @router.get("/network/elo-overlap", response_model=GraphEloOverlapResponse)
 def network_elo_overlap(
-    team: str = Query("Arsenal"),
+    team: str = Query("Arsenal", max_length=100),
     store: DataStore = Depends(get_store),
 ) -> GraphEloOverlapResponse:
     return get_graph_elo_overlap(store, team=team)

@@ -84,6 +84,7 @@ interface DashboardState {
   setNetworkView: (view: string) => void;
   setPrSeason: (prSeason: string) => void;
   setMatchup: (home: string, away: string) => void;
+  syncMatchupForMatch: (matchId: string, home: string, away: string, season?: string | null) => void;
   swapMatchup: () => void;
   setWhatIfOpen: (open: boolean) => void;
   setWhatIf: (patch: Partial<WhatIfState>) => void;
@@ -236,6 +237,13 @@ export const useDashboardStore = create<DashboardState>()(
           inspectMatchId: null,
           returnContext: null,
         }),
+      // Resolving a deep link is not a manual matchup change: retain its match ID.
+      syncMatchupForMatch: (matchId, homeTeam, awayTeam, season) =>
+        set((s) => s.inspectMatchId === matchId ? {
+          homeTeam,
+          awayTeam,
+          ...(season ? { season } : {}),
+        } : {}),
       swapMatchup: () =>
         set((s) => ({
           homeTeam: s.awayTeam,
@@ -322,6 +330,7 @@ export const useDashboardStore = create<DashboardState>()(
     }),
     {
       name: "khdl-epl-forecast-lab-v2",
+      skipHydration: true,
       partialize: (s) => ({
         theme: s.theme,
         audienceMode: s.audienceMode,

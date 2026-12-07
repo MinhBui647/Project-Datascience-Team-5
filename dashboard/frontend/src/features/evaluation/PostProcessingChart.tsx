@@ -294,7 +294,7 @@ export function PostProcessingChart({
                     </div>
                     <div className="grid grid-cols-2 gap-x-2 gap-y-0.5 font-mono text-xs text-ink-muted tabular-nums">
                       <span>
-                        {isExpert ? "LL" : "Độ chính xác"}:{" "}
+                        {isExpert ? "LL" : "Sai số xác suất"}:{" "}
                         <strong className="text-ink">{row.log_loss.toFixed(4)}</strong>
                       </span>
                       <span>

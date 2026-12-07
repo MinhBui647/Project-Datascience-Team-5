@@ -13,10 +13,10 @@ router = APIRouter()
 
 @router.get("/eda/explorer", response_model=EdaExplorerResponse)
 def eda_explorer(
-    season: str | None = Query(None),
-    team: str | None = Query(None),
+    season: str | None = Query(None, max_length=16),
+    team: str | None = Query(None, max_length=100),
     venue: Literal["all", "home", "away"] = Query("all"),
-    snapshot_date: str | None = Query(None),
+    snapshot_date: str | None = Query(None, max_length=10),
     store: DataStore = Depends(get_store),
 ) -> EdaExplorerResponse:
     return get_eda_explorer(store, season, team, venue, snapshot_date)
@@ -24,8 +24,8 @@ def eda_explorer(
 
 @router.get("/eda/diagnostics", response_model=EdaDiagnosticsResponse)
 def eda_diagnostics(
-    season: str | None = Query(None),
-    snapshot_date: str | None = Query(None),
+    season: str | None = Query(None, max_length=16),
+    snapshot_date: str | None = Query(None, max_length=10),
     store: DataStore = Depends(get_store),
 ) -> EdaDiagnosticsResponse:
     return get_eda_diagnostics(store, season, snapshot_date)
@@ -33,8 +33,8 @@ def eda_diagnostics(
 
 @router.get("/eda/features", response_model=EdaFeaturesResponse)
 def eda_features(
-    season: str | None = Query(None),
-    snapshot_date: str | None = Query(None),
+    season: str | None = Query(None, max_length=16),
+    snapshot_date: str | None = Query(None, max_length=10),
     store: DataStore = Depends(get_store),
 ) -> EdaFeaturesResponse:
     return get_eda_features(store, season, snapshot_date)

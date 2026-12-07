@@ -26,7 +26,9 @@ export function SpearmanTrendChart({
 }) {
   const palette = getLabPalette(theme);
   const isExpert = audienceMode === "expert";
-  const rows = useMemo(() => seasons.filter((s) => s.spearman !== null), [seasons]);
+  const rows = useMemo(() => seasons.filter((s) => s.spearman !== null && Number.isFinite(s.spearman)), [seasons]);
+
+  const axisMin = Math.max(-1, Math.floor(Math.min(0.7, ...rows.map((s) => s.spearman!), ...(Number.isFinite(spearmanMean) ? [spearmanMean] : [])) * 10) / 10);
 
   const full = rows.filter((s) => s.status === "full");
   const worst = full.reduce<SeasonStoryRow | null>(
@@ -70,7 +72,7 @@ export function SpearmanTrendChart({
       },
       yAxis: {
         type: "value",
-        min: 0.7,
+        min: axisMin,
         max: 1,
         splitNumber: 3,
         axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 },
@@ -103,7 +105,7 @@ export function SpearmanTrendChart({
         },
       ],
     }),
-    [rows, theme, palette, isExpert, spearmanMean],
+    [rows, theme, palette, isExpert, spearmanMean, axisMin],
   );
 
   return (
@@ -114,7 +116,7 @@ export function SpearmanTrendChart({
           <p className="dash-card-subtitle">
             {isExpert
               ? "Spearman giữa hạng PageRank mùa và hạng điểm"
-              : "Mức tương đồng thứ hạng (thang 0–1, 1 là trùng khớp hoàn toàn)"}
+              : "Mức tương đồng thứ hạng (thang −1–1, 1 là trùng khớp hoàn toàn)"}
           </p>
         </div>
       </div>

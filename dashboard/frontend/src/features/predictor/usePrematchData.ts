@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo } from "react";
-import { keepPreviousData, useQuery } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { forecastApi } from "@/lib/api";
 import { tv6Api } from "@/lib/tv6Api";
 import type { AudienceMode, PredictMode } from "@/stores/useDashboardStore";
@@ -28,6 +28,7 @@ export interface UsePrematchDataParams {
   homeTeam: string;
   awayTeam: string;
   effectiveSeason: string;
+  isLatestSeason?: boolean;
   inspectMatchId: string | null;
   selectedSystemMatchId?: string | null;
   openAccordions: OpenAccordionsState;
@@ -40,6 +41,7 @@ export function usePrematchData({
   homeTeam,
   awayTeam,
   effectiveSeason,
+  isLatestSeason = true,
   inspectMatchId,
   selectedSystemMatchId,
   openAccordions,
@@ -52,27 +54,26 @@ export function usePrematchData({
     queryKey: ["tv6", "fixtures"],
     queryFn: tv6Api.getFixtures,
     staleTime: 60_000,
-    enabled:
-      predictMode === "replay" ||
-      Boolean(inspectMatchId) ||
-      anyTv6AccordionOpen ||
-      isExpert,
+    enabled: canQuery && (
+      predictMode === "replay" || Boolean(inspectMatchId) || anyTv6AccordionOpen || isExpert
+    ),
   });
 
   const prematchMatchId =
     predictMode === "replay"
       ? inspectMatchId
-      : (inspectMatchId ?? selectedSystemMatchId ?? null);
+      : (inspectMatchId ?? (isLatestSeason ? selectedSystemMatchId : null) ?? null);
 
   const prematchEnabled =
     canQuery &&
+    (isLatestSeason || Boolean(inspectMatchId)) &&
     (audienceMode === "expert" ||
       predictMode === "replay" ||
       Boolean(inspectMatchId) ||
       anyTv6AccordionOpen);
 
   const prematchQuery = useQuery({
-    queryKey: ["tv6", "prematch", prematchMatchId, homeTeam, awayTeam],
+    queryKey: ["tv6", "prematch", prematchMatchId, homeTeam, awayTeam, effectiveSeason],
     queryFn: () =>
       tv6Api.getPrematch({
         matchId: prematchMatchId,
@@ -80,7 +81,6 @@ export function usePrematchData({
         away: awayTeam,
       }),
     enabled: prematchEnabled && Boolean(prematchMatchId || (homeTeam && awayTeam)),
-    placeholderData: keepPreviousData,
     staleTime: 60_000,
   });
 
@@ -105,8 +105,10 @@ export function usePrematchData({
         limit: 100,
       }),
     enabled:
+      canQuery &&
       predictMode === "replay" &&
       Boolean(inspectMatchId) &&
+      prematchQuery.data?.match.match_id === inspectMatchId &&
       Boolean(replaySeason && replayHomeTeam),
     staleTime: 60_000,
   });

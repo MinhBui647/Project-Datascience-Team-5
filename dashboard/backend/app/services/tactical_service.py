@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
-from ..core.store import DataStore, clean_float, get_club_meta
+from ..core.store import DataStore, clean_float, get_club_meta, resolve_team_name
 from ..schemas.models import (
     ClubTacticalPoint,
     LeagueTacticalMapResponse,
@@ -86,7 +86,7 @@ def _safe_float(val: Any, digits: int, default: float) -> float:
 
 def _col_float(df: pd.DataFrame, col: str) -> pd.Series:
     if col in df.columns:
-        return pd.to_numeric(df[col], errors="coerce").astype(float)
+        return pd.to_numeric(df[col], errors="coerce").astype(float).replace([np.inf, -np.inf], np.nan)
     return pd.Series(np.nan, index=df.index, dtype=float)
 
 
@@ -288,7 +288,7 @@ def _build_cache(store: DataStore) -> _TacticalCache:
         0.0,
     )
 
-    long_df["box_pressure_raw"] = long_df["sot_for"].fillna(0.0) + 0.50 * long_df["corners_for"].fillna(0.0)
+    long_df["box_pressure_raw"] = long_df["sot_for"] + 0.50 * long_df["corners_for"]
     long_df["g_minus_xg"] = long_df["gf"] - long_df["xg"]
     long_df["pts"] = np.where(
         long_df["gf"] > long_df["ga"], 3.0, np.where(long_df["gf"] == long_df["ga"], 1.0, 0.0)
@@ -652,6 +652,8 @@ def get_tactical_matchup(
     match_id: str | None = None,
 ) -> TacticalMatchupResponse:
     """Compute pre-match tactical profile comparison, badges, H2H tempo, and Vietnamese auto-insights."""
+    home_team = resolve_team_name(home_team, store.all_teams)
+    away_team = resolve_team_name(away_team, store.all_teams)
     if home_team == away_team:
         raise ValueError("Đội chủ nhà và đội khách phải khác nhau.")
     if home_team not in store.all_teams:
