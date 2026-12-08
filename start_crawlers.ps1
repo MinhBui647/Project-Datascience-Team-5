@@ -74,6 +74,18 @@ function Resolve-CrawlerPython {
     }
 }
 
+function Test-LaunchedFromExplorer {
+    try {
+        $p1 = (Get-CimInstance Win32_Process -Filter ("ProcessId={0}" -f $PID) -ErrorAction SilentlyContinue).ParentProcessId
+        if (-not $p1) { return $false }
+        $p2 = (Get-CimInstance Win32_Process -Filter ("ProcessId={0}" -f $p1) -ErrorAction SilentlyContinue).ParentProcessId
+        $names = @(Get-Process -Id @($p1, $p2) -ErrorAction SilentlyContinue | Select-Object -ExpandProperty ProcessName)
+        return ($names -contains 'explorer')
+    } catch {
+        return $false
+    }
+}
+
 function Normalize-SourceAliases {
     param([string[]]$RawSources)
     $out = @()
@@ -285,7 +297,7 @@ try {
         }
         if ($exitCodeTask -ne 0) { Write-Warning ('Crawler returned exit code {0}.' -f $exitCodeTask) }
 
-        $shouldPromptNext = $useInteractive -and -not $userExitedMenu -and -not $NoPause -and -not $Json -and -not $env:CRAWLER_NO_PAUSE -and -not [Console]::IsInputRedirected
+        $shouldPromptNext = $useInteractive -and -not $userExitedMenu -and -not $NoPause -and -not $Json -and -not $env:CRAWLER_NO_PAUSE -and -not [Console]::IsInputRedirected -and ($Pause -or (Test-LaunchedFromExplorer))
         if ($shouldPromptNext) {
             Write-Host ''
             $nextInput = Read-Host 'Hoan tat. Nhan [Enter] de thoat hoac [r] de chay tac vu khac'
@@ -302,7 +314,7 @@ try {
 } catch {
     Write-Host ('ERROR: ' + $_.Exception.Message) -ForegroundColor Red
     $exitCodeTask = 1
-    if ($useInteractive -and -not $NoPause -and -not $NonInteractive -and -not $env:CRAWLER_NO_PAUSE -and -not [Console]::IsInputRedirected) {
+    if ($useInteractive -and -not $NoPause -and -not $NonInteractive -and -not $env:CRAWLER_NO_PAUSE -and -not [Console]::IsInputRedirected -and ($Pause -or (Test-LaunchedFromExplorer))) {
         $null = Read-Host 'Co loi xay ra. Nhan Enter de dong...'
     }
 } finally {

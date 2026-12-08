@@ -295,8 +295,7 @@ class OpenMeteoSource:
                 blocked_reason=f"no weather cache and no Football-Data snapshot for {code}",
             )
 
-        local_bigger_than_hf = cache_path.exists() and cache_path.stat().st_size > hf_cache_size
-        if not needed and cache_path.exists() and (not sync_hf or (hf_has_cache and not local_bigger_than_hf)):
+        if not needed and cache_path.exists() and (not sync_hf or hf_has_cache):
             log_progress(self.source_id, "Skip", f"HF weather cache da du {len(cache)} diem (0 thieu). Bo qua crawl & upload.")
             return builder.build(capture_id=capture_id or f"open_meteo_{mode}", up_to_date=True)
 

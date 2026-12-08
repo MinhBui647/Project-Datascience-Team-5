@@ -44,7 +44,7 @@ def write_json_atomic(path: Path, value: Any) -> Path:
     path = Path(path)
     path.parent.mkdir(parents=True, exist_ok=True)
     tmp = path.with_suffix(path.suffix + ".tmp")
-    tmp.write_text(json.dumps(value, ensure_ascii=False, indent=2), encoding="utf-8")
+    tmp.write_bytes(json.dumps(value, ensure_ascii=False, indent=2).encode("utf-8"))
     tmp.replace(path)
     return path
 
