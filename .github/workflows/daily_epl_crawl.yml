@@ -82,7 +82,13 @@ jobs:
           summaries = sorted(Path("crawlers/.runtime/work/runs").glob("*/run_summary.json"), key=lambda p: p.stat().st_mtime)
           if summaries:
               doc = json.loads(summaries[-1].read_text(encoding="utf-8"))
-              print(f"- **Run ID**: `{doc.get('run_id')}` | **Temp Cleaned**: `{doc.get('temp_cleaned')}`")
+              hf_sync = doc.get("hf_sync") or {}
+              pull_n = (hf_sync.get("pull") or {}).get("pulled", 0)
+              push_n = (hf_sync.get("push") or {}).get("uploaded", 0)
+              sync_err = hf_sync.get("error")
+              print(f"- **Run ID**: `{doc.get('run_id')}` | **HF Sync**: `pull={pull_n}, push={push_n}`")
+              if sync_err:
+                  print(f"- **HF Sync Error**: `{sync_err}`")
               print("")
               print("| Source | Status | Artifacts | HF Commit / Note |")
               print("| :--- | :--- | ---: | :--- |")

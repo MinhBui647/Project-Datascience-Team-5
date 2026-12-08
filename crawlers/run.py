@@ -19,7 +19,6 @@ from __future__ import annotations
 import argparse
 import json
 import re
-import shutil
 import sys
 from datetime import datetime, timezone
 from pathlib import Path
@@ -33,10 +32,17 @@ from crawlers.contracts.compat import (
 from crawlers.contracts.governance import compute_coverage_mode
 from crawlers.contracts.manifests import CaptureArtifact, CaptureManifest
 from crawlers.contracts.registry import SOURCE_REGISTRY, active_sources_for_profile, sources_for_scope
-from crawlers.hf_gateway import DEFAULT_HF_REPO_ID, upload_capture, verify_artifacts, with_hf_commit
+from crawlers.hf_gateway import (
+    DEFAULT_HF_REPO_ID,
+    sync_bronze_to_hf,
+    sync_hf_to_bronze,
+    upload_capture,
+    verify_artifacts,
+    with_hf_commit,
+)
 from crawlers.sources import source_factories
 from crawlers.sources.base import log_progress, utc_now
-from crawlers.paths import get_paths, with_staging_dir
+from crawlers.paths import get_paths
 
 DEFAULT_SEASON_LABEL = "2026_2027"
 VALID_SCOPES = ("daily", "backfill")
@@ -74,14 +80,6 @@ def _task_spec(task: str) -> tuple[str, str, tuple[str, ...] | None]:
         local_sources = tuple(s.source_id for s in sources_for_scope("local") if s.crawl_active)
         return "local", "daily", local_sources
     raise ValueError(f"Unknown task: {task!r}")
-
-
-def _dir_stats(root: Path) -> tuple[int, int]:
-    if not root.exists():
-        return 0, 0
-    files = [p for p in root.rglob("*") if p.is_file()]
-    total_bytes = sum(p.stat().st_size for p in files)
-    return len(files), total_bytes
 
 
 def _default_scope(profile: str) -> str:
@@ -228,8 +226,10 @@ def execute_profile(
     worker_count: int = 1,
     finalize: bool = False,
     quiet: bool = False,
+    hf_puller: Any = None,
+    hf_pusher: Any = None,
 ) -> dict:
-    """Execute the crawl adapters for ``profile`` with temp staging + upload + cleanup."""
+    """Execute the 3-step crawl flow: pull newer HF -> crawl to bronze -> push bronze delta."""
     paths = get_paths()
     scope = scope or _default_scope(profile)
     _, adapters, local_provider = load_adapters(profile, sources=sources, repo_root=paths.root)
@@ -242,22 +242,29 @@ def execute_profile(
     captures_dir.mkdir(parents=True, exist_ok=True)
     suffix = f".worker{worker_id}" if worker_id is not None else ""
 
-    use_staging = bool(sync_hf and worker_id is None)
-    staging_base = (paths.capture_work_dir / "_staging").resolve()
-    staging_root = (staging_base / rid).resolve()
-    if staging_root.parent != staging_base or staging_root == staging_base:
-        raise ValueError(f"Unsafe staging path resolved for run_id={rid!r}: {staging_root}")
-    exec_paths = with_staging_dir(paths, staging_root) if use_staging else paths
+    exec_paths = paths
 
     if not quiet:
         print("=" * 72, flush=True)
         print(f"[RUN] id={rid} | profile={profile} | scope={scope} | sync_hf={sync_hf}", flush=True)
         print(f"[RUN] sources={list(selected)} | season={season_label}", flush=True)
-        if use_staging:
-            print(f"[STAGE] Luu file tam tai: {staging_root} (se tu dong xoa sau khi upload HF)", flush=True)
+        if sync_hf:
+            print(f"[BRONZE] Luu truc tiep tai: {exec_paths.hf_bronze_dir} va dong bo 2 chieu voi HF", flush=True)
         else:
             print(f"[LOCAL] Luu file tai: {exec_paths.hf_bronze_dir}", flush=True)
         print("=" * 72, flush=True)
+
+    hf_pull_result: dict[str, Any] | None = None
+    hf_push_result: dict[str, Any] | None = None
+    hf_sync_error: str | None = None
+    if sync_hf and worker_id is None:
+        pull_fn = hf_puller or sync_hf_to_bronze
+        try:
+            hf_pull_result = pull_fn(exec_paths.hf_bronze_dir, sources=selected, season_label=season_label)
+        except Exception as exc:  # noqa: BLE001
+            hf_sync_error = f"HF -> Bronze FAIL: {type(exc).__name__}: {exc}"
+            if not quiet:
+                log_progress("sync", "HF -> Bronze FAIL", hf_sync_error)
 
     captures: dict[str, Any] = {}
     total_sources = len(adapters)
@@ -341,41 +348,15 @@ def execute_profile(
                 "blocked_reason": merged.get("blocked_reason"),
             }
 
-    temp_cleaned = False
-    temp_files_deleted = 0
-    temp_bytes_deleted = 0
-    if use_staging and staging_root.exists():
-        any_upload_failed = any(c["uploaded"] is False for c in captures.values())
-        any_unuploaded_partial = any(
-            not c["completed"] and (c["artifacts"] > 0 or c.get("unexpected_error")) and c["uploaded"] is not True
-            for c in captures.values()
-        )
-        n_files, n_bytes = _dir_stats(staging_root)
-        if not any_upload_failed and not any_unuploaded_partial:
-            resolved_root = staging_root.resolve()
-            if resolved_root.parent != staging_base or resolved_root == staging_base:
-                raise RuntimeError(f"Refusing to delete unsafe staging path: {resolved_root}")
-            shutil.rmtree(resolved_root, ignore_errors=True)
-            temp_cleaned = not staging_root.exists()
-            if temp_cleaned:
-                temp_files_deleted = n_files
-                temp_bytes_deleted = n_bytes
-                if not quiet:
-                    print(
-                        f"\n[Cleanup] Da xoa {n_files} file tam ({n_bytes / (1024 * 1024):.2f} MB) tai {staging_root}",
-                        flush=True,
-                    )
-            elif not quiet:
-                print(
-                    f"\n[Cleanup] Canh bao: mot so file tam tai {staging_root} dang bi khoa va chua xoa het.",
-                    flush=True,
-                )
-        else:
+    if sync_hf and worker_id is None:
+        push_fn = hf_pusher or sync_bronze_to_hf
+        try:
+            hf_push_result = push_fn(exec_paths.hf_bronze_dir, sources=selected, season_label=season_label)
+        except Exception as exc:  # noqa: BLE001
+            push_err = f"Bronze -> HF FAIL: {type(exc).__name__}: {exc}"
+            hf_sync_error = f"{hf_sync_error}; {push_err}" if hf_sync_error else push_err
             if not quiet:
-                print(
-                    f"\n[Cleanup] Giu lai {n_files} file tam tai {staging_root} do upload/capture chua hoan tat.",
-                    flush=True,
-                )
+                log_progress("sync", "Bronze -> HF FAIL", push_err)
 
     receipt = build_run_receipt(
         run_id=rid,
@@ -394,10 +375,15 @@ def execute_profile(
         "scope": scope,
         "sources": _sources_summary(selected),
         "captures": captures,
-        "staging_dir": str(staging_root) if use_staging else None,
-        "temp_cleaned": temp_cleaned,
-        "temp_files_deleted": temp_files_deleted,
-        "temp_bytes_deleted": temp_bytes_deleted,
+        "hf_sync": {
+            "pull": hf_pull_result,
+            "push": hf_push_result,
+            "error": hf_sync_error,
+        },
+        "staging_dir": None,
+        "temp_cleaned": False,
+        "temp_files_deleted": 0,
+        "temp_bytes_deleted": 0,
         "receipt": receipt.to_dict(),
     }
     if write_receipt:
@@ -425,6 +411,7 @@ def _is_result_ok(result: dict[str, Any], sync_hf: bool) -> bool:
     ok = all(c["completed"] for c in result["captures"].values())
     if sync_hf:
         ok = ok and all(c["uploaded"] is not False for c in result["captures"].values())
+        ok = ok and not (result.get("hf_sync") or {}).get("error")
     return ok
 
 
@@ -436,9 +423,80 @@ def _filter_task_sources(task_sources: tuple[str, ...] | None, requested: tuple[
     return filtered
 
 
+def sync_profile(
+    profile: str,
+    *,
+    sources: tuple[str, ...] | None = None,
+    season_label: str = DEFAULT_SEASON_LABEL,
+    direction: str = "both",
+    quiet: bool = False,
+    hf_puller: Any = None,
+    hf_pusher: Any = None,
+) -> dict[str, Any]:
+    """Synchronize local ``bronze/huggingface`` with HF without crawling external sites."""
+    paths = get_paths()
+    selected = tuple(sources) if sources else active_sources_for_profile(profile)
+    pull_res: dict[str, Any] | None = None
+    push_res: dict[str, Any] | None = None
+    err: str | None = None
+    if not quiet:
+        print("=" * 72, flush=True)
+        print(f"[SYNC] profile={profile} | direction={direction} | sources={list(selected)}", flush=True)
+        print(f"[BRONZE] Thu muc dong bo: {paths.hf_bronze_dir}", flush=True)
+        print("=" * 72, flush=True)
+    if direction in ("both", "pull"):
+        pull_fn = hf_puller or sync_hf_to_bronze
+        try:
+            pull_res = pull_fn(paths.hf_bronze_dir, sources=selected, season_label=season_label)
+        except Exception as exc:  # noqa: BLE001
+            err = f"HF -> Bronze FAIL: {type(exc).__name__}: {exc}"
+            if not quiet:
+                log_progress("sync", "HF -> Bronze FAIL", err)
+    if direction in ("both", "push"):
+        push_fn = hf_pusher or sync_bronze_to_hf
+        try:
+            push_res = push_fn(paths.hf_bronze_dir, sources=selected, season_label=season_label)
+        except Exception as exc:  # noqa: BLE001
+            push_err = f"Bronze -> HF FAIL: {type(exc).__name__}: {exc}"
+            err = f"{err}; {push_err}" if err else push_err
+            if not quiet:
+                log_progress("sync", "Bronze -> HF FAIL", push_err)
+    return {
+        "profile": profile,
+        "mode": "sync",
+        "direction": direction,
+        "sources": list(selected),
+        "hf_sync": {"pull": pull_res, "push": push_res, "error": err},
+    }
+
+
 def _dispatch_profile(args) -> int:
     sync_hf = bool(args.sync) and not bool(args.no_sync)
     requested_sources = tuple(args.source) if args.source else None
+    if args.mode == "sync":
+        if args.task:
+            merged: list[str] = []
+            for task in expand_tasks(args.task):
+                profile, _, t_sources = _task_spec(task)
+                for sid in (_filter_task_sources(t_sources, requested_sources, profile) or active_sources_for_profile(profile)):
+                    if sid not in merged and (not requested_sources or sid in requested_sources):
+                        merged.append(sid)
+            sources = tuple(merged)
+            prof = "local" if any(s in ("fotmob", "whoscored") for s in sources) else "ci"
+        else:
+            prof = args.profile
+            pool = active_sources_for_profile(prof)
+            sources = tuple(s for s in pool if not requested_sources or s in requested_sources)
+        res = sync_profile(
+            prof,
+            sources=sources,
+            season_label=args.season_label,
+            direction=args.sync_direction,
+            quiet=bool(args.json),
+        )
+        if args.json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0 if not (res.get("hf_sync") or {}).get("error") else 1
     if args.task:
         tasks = expand_tasks(args.task)
         if args.mode == "plan":
@@ -523,7 +581,9 @@ def main(argv=None):
     ap.add_argument("--profile", choices=("ci", "local"), default=None)
     ap.add_argument("--task", action="append", choices=VALID_TASKS, default=None,
                     help="high-level daily task preset (daily_public, daily_private, daily_all); repeatable")
-    ap.add_argument("--mode", choices=("plan", "execute"), default="plan")
+    ap.add_argument("--mode", choices=("plan", "execute", "sync"), default="plan")
+    ap.add_argument("--sync-direction", choices=("both", "pull", "push"), default="both",
+                    help="HF sync direction when --mode sync is active")
     ap.add_argument("--scope", choices=VALID_SCOPES, default=None)
     ap.add_argument("--source", action="append", default=None,
                     help="restrict to specific source id(s); repeatable")

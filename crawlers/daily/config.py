@@ -10,6 +10,8 @@ from pathlib import Path
 PIPELINE_DIR = Path(__file__).resolve().parent
 from crawlers.paths import ROOT as ROOT_DIR, RAW_DIR, CURRENT_RAW_DIR as SEASON_2627_DIR, BROWSER_PROFILE_DIR
 WHOSCORED_2627_DIR = SEASON_2627_DIR / "matches" / "whoscored"
+WHOSCORED_PLAYED_DIR = WHOSCORED_2627_DIR / "played"
+WHOSCORED_UPCOMING_DIR = WHOSCORED_2627_DIR / "upcoming"
 WHOSCORED_PROFILE_DIR = BROWSER_PROFILE_DIR / "whoscored"
 FOTMOB_PROFILE_DIR = BROWSER_PROFILE_DIR / "fotmob"
 
@@ -17,6 +19,8 @@ TOKEN_FALLBACK = ROOT_DIR / ".local" / "access_token_hf.txt"
 
 DEFAULT_HF_REPO_ID = os.environ.get("HF_REPO_ID", "Toibinguz/epl-premier-league-dataset")
 HF_WHOSCORED_PATH = "2026_2027_new/matches/whoscored"
+HF_WHOSCORED_PLAYED_PATH = f"{HF_WHOSCORED_PATH}/played"
+HF_WHOSCORED_UPCOMING_PATH = f"{HF_WHOSCORED_PATH}/upcoming"
 
 HEADERS = {
     "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36",

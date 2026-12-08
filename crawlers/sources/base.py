@@ -117,15 +117,19 @@ class CaptureBuilder:
         return True
 
     def add_file(self, path: Path, artifact_kind: str, *, hf_path: str | None = None,
-                 source_record_id: str = "", artifact_version: str = "1") -> CaptureArtifact:
+                 source_record_id: str = "", artifact_version: str = "1",
+                 size_bytes: int | None = None, sha256: str | None = None,
+                 persist: bool = True) -> CaptureArtifact:
         path = Path(path)
         if not path.is_file():
             raise FileNotFoundError(f"capture artifact missing on disk: {path}")
         rel = self._rel(path)
         artifact = CaptureArtifact(
             source=self.source, scope=self.scope, artifact_kind=artifact_kind,
-            relative_path=rel, hf_path=hf_path or rel, size_bytes=path.stat().st_size,
-            sha256=sha256_file(path), source_record_id=source_record_id,
+            relative_path=rel, hf_path=hf_path or rel,
+            size_bytes=path.stat().st_size if size_bytes is None else int(size_bytes),
+            sha256=sha256_file(path) if sha256 is None else str(sha256),
+            source_record_id=source_record_id,
             artifact_version=artifact_version,
         )
         artifact.validate()
@@ -133,9 +137,9 @@ class CaptureBuilder:
         self.state[self.checkpoint_key(source_record_id, artifact_kind, artifact_version)] = {
             "relative_path": rel, "sha256": artifact.sha256, "completed_at": utc_now(),
         }
-        # Persist each verified artifact immediately so an interrupted run can resume
-        # without re-fetching and without dropping already-captured records.
-        self.save_state()
+        if persist:
+            # Persist each verified artifact immediately unless caller commits once via build().
+            self.save_state()
         return artifact
 
     def build(self, *, capture_id: str, completed: bool = True, hf_commit_sha: str | None = None,
@@ -184,9 +188,21 @@ def sleep_between(seconds: float) -> None:
 HttpGetter = Callable[..., bytes]
 
 
-def default_http_get(url: str, headers: dict[str, str] | None = None, timeout: int = 30) -> bytes:
+def default_http_get(url: str, headers: dict[str, str] | None = None, timeout: int = 30, retries: int = 1) -> bytes:
     import requests
 
-    response = requests.get(url, headers=headers or {}, timeout=timeout)
-    response.raise_for_status()
-    return response.content
+    last_exc: Exception | None = None
+    for attempt in range(max(1, retries + 1)):
+        try:
+            response = requests.get(url, headers=headers or {}, timeout=timeout)
+            response.raise_for_status()
+            return response.content
+        except requests.RequestException as exc:
+            last_exc = exc
+            status_code = getattr(getattr(exc, "response", None), "status_code", None)
+            if status_code is not None and 400 <= status_code < 500 and status_code != 429:
+                raise
+            if attempt < retries:
+                time.sleep(2.0)
+    assert last_exc is not None
+    raise last_exc

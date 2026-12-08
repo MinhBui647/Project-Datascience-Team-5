@@ -12,5 +12,4 @@ if not "%crawler_exit%"=="0" (
     echo.
     echo [OK] Crawler hoan tat thanh cong.
 )
-if not defined CRAWLER_NO_PAUSE pause
 exit /b %crawler_exit%

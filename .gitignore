@@ -158,3 +158,6 @@ Thumbs.db
 # Standalone crawler private runtime
 /crawlers/private_crawlers/
 /crawlers/.runtime/
+
+# Local report drafts and LaTeX build outputs
+/report/

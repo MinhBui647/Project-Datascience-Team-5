@@ -21,6 +21,7 @@ from crawlers.sources.base import (
     HttpGetter,
     default_http_get,
     log_progress,
+    read_json,
     write_json_atomic,
 )
 from crawlers.sources.budget import acquire
@@ -248,21 +249,37 @@ class OpenMeteoSource:
         cache_path = Path(paths.current_raw_dir) / f"weather_cache_{tag}.json"
         fd_file = Path(paths.current_raw_dir) / f"football_data_raw_{code}.csv"
         hf_has_cache = False
+        hf_cache_size = 0
+        hf_cache_key = f"2026_2027_new/weather_cache_{tag}.json"
 
         if sync_hf:
             log_progress(self.source_id, "Check HF", f"Dang kiem tra 2026_2027_new/weather_cache_{tag}.json tren Hugging Face...")
             hf_files = self._hf_lister("2026_2027_new")
-            hf_cache_key = f"2026_2027_new/weather_cache_{tag}.json"
             hf_fd_key = f"2026_2027_new/football_data_raw_{code}.csv"
-            hf_has_cache = hf_files.get(hf_cache_key, 0) > 0
+            hf_cache_size = int(hf_files.get(hf_cache_key, 0) or 0)
+            hf_has_cache = hf_cache_size > 0
             if hf_has_cache and not cache_path.exists():
                 downloaded_cache = self._hf_downloader(hf_cache_key, cache_path)
                 if downloaded_cache:
-                    log_progress(self.source_id, "Check HF", f"Da tai cache hien co tu HF ve tam: {cache_path}")
+                    log_progress(self.source_id, "Check HF", f"Da tai cache hien co tu HF ve local: {cache_path}")
+            elif hf_has_cache and cache_path.exists() and hf_cache_size > cache_path.stat().st_size:
+                remote_tmp = cache_path.with_suffix(".hf_tmp.json")
+                try:
+                    downloaded_cache = self._hf_downloader(hf_cache_key, remote_tmp)
+                    if downloaded_cache and remote_tmp.is_file():
+                        local_data = read_json(cache_path) or {}
+                        remote_data = read_json(remote_tmp) or {}
+                        if isinstance(remote_data, dict) and isinstance(local_data, dict):
+                            merged = {**remote_data, **local_data}
+                            if len(merged) > len(local_data):
+                                write_json_atomic(cache_path, merged)
+                                log_progress(self.source_id, "Check HF", f"Da gop them {len(merged) - len(local_data)} diem thoi tiet tu HF vao local.")
+                finally:
+                    remote_tmp.unlink(missing_ok=True)
             if not fd_file.exists() and hf_files.get(hf_fd_key, 0) > 0:
                 downloaded_fd = self._hf_downloader(hf_fd_key, fd_file)
                 if downloaded_fd:
-                    log_progress(self.source_id, "Check HF", f"Da tai tam football_data_raw_{code}.csv tu HF de doi chieu thoi tiet.")
+                    log_progress(self.source_id, "Check HF", f"Da tai football_data_raw_{code}.csv tu HF de doi chieu thoi tiet.")
 
         cache, needed = _missing_keys(paths, season_label)
         missing_count = sum(len(entries) for entries in needed.values())
@@ -278,7 +295,8 @@ class OpenMeteoSource:
                 blocked_reason=f"no weather cache and no Football-Data snapshot for {code}",
             )
 
-        if not needed and cache_path.exists() and (not sync_hf or hf_has_cache):
+        local_bigger_than_hf = cache_path.exists() and cache_path.stat().st_size > hf_cache_size
+        if not needed and cache_path.exists() and (not sync_hf or (hf_has_cache and not local_bigger_than_hf)):
             log_progress(self.source_id, "Skip", f"HF weather cache da du {len(cache)} diem (0 thieu). Bo qua crawl & upload.")
             return builder.build(capture_id=capture_id or f"open_meteo_{mode}", up_to_date=True)
 
