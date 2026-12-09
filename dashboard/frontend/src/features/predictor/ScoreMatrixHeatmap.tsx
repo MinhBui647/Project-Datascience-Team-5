@@ -183,25 +183,26 @@ export function ScoreMatrixHeatmap({
               : s.home_goals === s.away_goals
                 ? "border-warning-border bg-warning-bg text-warning-ink"
                 : "border-info-border bg-info-bg text-info-ink";
+          const inGrid =
+            s.home_goals >= 0 &&
+            s.home_goals < 7 &&
+            s.away_goals >= 0 &&
+            s.away_goals < 7;
           const cellIndex = s.home_goals * 7 + s.away_goals;
+          const showCellTip = () => {
+            if (!inGrid) return;
+            chartRef.current?.dispatchAction({
+              type: "showTip",
+              seriesIndex: 0,
+              dataIndex: cellIndex,
+            });
+          };
           return (
             <button
               key={s.score}
               type="button"
-              onClick={() =>
-                chartRef.current?.dispatchAction({
-                  type: "showTip",
-                  seriesIndex: 0,
-                  dataIndex: cellIndex,
-                })
-              }
-              onFocus={() =>
-                chartRef.current?.dispatchAction({
-                  type: "showTip",
-                  seriesIndex: 0,
-                  dataIndex: cellIndex,
-                })
-              }
+              onClick={showCellTip}
+              onFocus={showCellTip}
               onBlur={() => chartRef.current?.dispatchAction({ type: "hideTip" })}
               aria-label={`Tỷ số ${s.score} (${outcomeLabel}): ${(s.probability * 100).toFixed(1)}%`}
               className={`min-h-[44px] md:min-h-[28px] w-full rounded-lg border px-2.5 py-2 text-center transition-colors cursor-pointer ${

@@ -52,6 +52,7 @@ import {
 } from "./usePrematchData";
 
 const FEATURED_PAIRS: ReadonlyArray<{ home: string; away: string }> = [
+  { home: "Manchester City", away: "Chelsea" },
   { home: "Arsenal", away: "Manchester City" },
   { home: "Liverpool", away: "Chelsea" },
   { home: "Manchester United", away: "Tottenham" },

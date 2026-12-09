@@ -157,6 +157,7 @@ export function RankProbabilityHeatmap({
     for (const p of probMap.values()) {
       if (p > maxProb) maxProb = p;
     }
+    const visualMax = Math.max(0.05, Math.ceil(maxProb * 100) / 100);
 
     const stops = theme === "dark" ? HEATMAP_STOPS_DARK : HEATMAP_STOPS_LIGHT;
 
@@ -172,10 +173,10 @@ export function RankProbabilityHeatmap({
       const isSelected = team === activeClub;
       for (let rank = 1; rank <= 20; rank++) {
         const prob = probMap.get(`${team}::${rank}`) ?? 0;
-        const ratio = maxProb > 0 ? prob / maxProb : 0;
+        const ratio = visualMax > 0 ? prob / visualMax : 0;
         const cellHex = interpolateHex(stops, ratio);
         cells.push({
-          value: [rank, yIdx, prob],
+          value: [rank - 1, yIdx, prob],
           label: {
             color: getReadableTextOnBg(cellHex, theme),
           },
@@ -198,7 +199,7 @@ export function RankProbabilityHeatmap({
         formatter: (params: unknown) => {
           const p = params as { value?: [number, number, number] };
           if (!p.value) return "";
-          const rank = Math.round(p.value[0] ?? 1);
+          const rank = Math.round(p.value[0] ?? 0) + 1;
           const yIdx = p.value[1] ?? 0;
           const prob = p.value[2] ?? 0;
           const team = teamsOrdered[yIdx] ?? "";
@@ -230,32 +231,38 @@ export function RankProbabilityHeatmap({
         right: 20,
         bottom: 84,
       },
-      xAxis: {
-        type: "value",
-        min: 0.5,
-        max: 20.5,
-        interval: 1,
-        name: "Thứ hạng cuối mùa (1 → 20)",
-        nameLocation: "middle",
-        nameGap: 28,
-        axisLine: { show: false },
-        axisTick: { show: false },
-        splitLine: { show: false },
-        nameTextStyle: {
-          color: palette.textMuted,
-          fontSize: 12,
-          fontFamily: CHART_FONT_SANS,
+      xAxis: [
+        {
+          type: "category",
+          data: RANKS,
+          name: "Thứ hạng cuối mùa (1 → 20)",
+          nameLocation: "middle",
+          nameGap: 28,
+          axisLine: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          nameTextStyle: {
+            color: palette.textMuted,
+            fontSize: 12,
+            fontFamily: CHART_FONT_SANS,
+          },
+          axisLabel: {
+            color: palette.textSecondary,
+            fontFamily: CHART_FONT_MONO,
+            fontSize: 12,
+            interval: 0,
+            hideOverlap: true,
+          },
+          splitArea: { show: false },
         },
-        axisLabel: {
-          color: palette.textSecondary,
-          fontFamily: CHART_FONT_MONO,
-          fontSize: 12,
-          hideOverlap: true,
-          formatter: (v: number) =>
-            Number.isInteger(v) && v >= 1 && v <= 20 ? String(v) : "",
+        {
+          type: "value",
+          min: 0.5,
+          max: 20.5,
+          show: false,
+          splitLine: { show: false },
         },
-        splitArea: { show: false },
-      },
+      ],
       yAxis: {
         type: "category",
         data: teamsOrdered,
@@ -288,7 +295,8 @@ export function RankProbabilityHeatmap({
       },
       visualMap: {
         min: 0,
-        max: Number(maxProb.toFixed(2)),
+        max: visualMax,
+        seriesIndex: 0,
         show: true,
         orient: "horizontal",
         left: "center",
@@ -313,6 +321,8 @@ export function RankProbabilityHeatmap({
         {
           name: "Phân phối hạng",
           type: "heatmap",
+          xAxisIndex: 0,
+          yAxisIndex: 0,
           data: cells,
           label: {
             show: true,
@@ -332,6 +342,15 @@ export function RankProbabilityHeatmap({
             borderWidth: 1.5,
             borderRadius: 3,
           },
+        },
+        {
+          name: "Mốc phân vùng",
+          type: "line",
+          xAxisIndex: 1,
+          yAxisIndex: 0,
+          data: [],
+          silent: true,
+          tooltip: { show: false },
           markLine: {
             silent: true,
             symbol: "none",
@@ -345,7 +364,7 @@ export function RankProbabilityHeatmap({
                 },
                 label: {
                   show: true,
-                  position: "end",
+                  position: "start",
                   formatter: "Top 4",
                   color: palette.emeraldText,
                   fontFamily: CHART_FONT_SANS,
@@ -363,7 +382,7 @@ export function RankProbabilityHeatmap({
                 },
                 label: {
                   show: true,
-                  position: "end",
+                  position: "start",
                   formatter: "Xuống hạng",
                   color: palette.rose,
                   fontFamily: CHART_FONT_SANS,

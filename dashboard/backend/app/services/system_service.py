@@ -1,15 +1,17 @@
 """Service layer for the 6-module Training_ML_Hethong endpoints (/api/v1/system/*)."""
 from __future__ import annotations
 
+from datetime import datetime
 import logging
 from pathlib import Path
 import re
 from typing import Any, Literal
+from zoneinfo import ZoneInfo
 
 import pandas as pd
 
 from ..core.config import READINESS_DIR, SYSTEM_MODELS_DIR, SYSTEM_OUTPUTS_DIR
-from ..core.store import clean_float, clean_int, get_club_meta
+from ..core.store import clean_float, clean_int, get_club_meta, get_store
 from ..schemas.system import (
     CalibrationBinItem,
     ClubMatchPrep,
@@ -259,6 +261,31 @@ def _load_predictions_bundle() -> tuple[
     return _cached_by_signature("system_predictions_bundle", [pred_path, pair_path, report_path], _compute)
 
 
+_LONDON_TZ = ZoneInfo("Europe/London")
+
+
+def _get_live_played_state() -> tuple[set[str], str | None]:
+    """Return (played_match_ids, latest_played_date) from live DataStore; safe fallback if unavailable."""
+    try:
+        store = get_store()
+    except Exception as exc:  # noqa: BLE001
+        logger.debug("system_service: cannot load DataStore for played filter: %s", exc)
+        return set(), None
+    if store.matches.empty:
+        return set(), None
+    played_ids = (
+        set(store.matches["match_id"].astype(str).str.strip())
+        if "match_id" in store.matches.columns
+        else set()
+    )
+    latest_date: str | None = None
+    if "date" in store.matches.columns:
+        raw_max = store.matches["date"].dropna().astype(str).max()
+        if raw_max and len(raw_max) >= 10:
+            latest_date = raw_max[:10]
+    return played_ids, latest_date
+
+
 def get_system_predictions(
     home: str | None = None,
     away: str | None = None,
@@ -269,16 +296,29 @@ def get_system_predictions(
         return SystemPredictionsResponse(available=False)
 
     pred_df, pair_df, teams, verdict, generated_at, data_as_of, sha = _load_predictions_bundle()
-    ref_date_cutoff = generated_at[:10] if generated_at and len(generated_at) >= 10 else None
+    played_ids, latest_played_date = _get_live_played_state()
+    cutoff_candidates = [
+        d
+        for d in (
+            generated_at[:10] if generated_at and len(generated_at) >= 10 else None,
+            latest_played_date,
+            datetime.now(_LONDON_TZ).strftime("%Y-%m-%d"),
+        )
+        if d
+    ]
+    ref_date_cutoff = max(cutoff_candidates) if cutoff_candidates else None
 
     upcoming: list[SystemPredictionRow] = []
     if not pred_df.empty:
         for row in pred_df.to_dict(orient="records"):
+            match_id = _clean_str(row.get("match_id"))
+            if match_id and match_id in played_ids:
+                continue
             date_str = _clean_str(row.get("date"))
             is_overdue = bool(date_str and ref_date_cutoff and date_str < ref_date_cutoff)
             upcoming.append(
                 SystemPredictionRow(
-                    match_id=_clean_str(row.get("match_id")),
+                    match_id=match_id,
                     season=_clean_str(row.get("season")),
                     date=date_str,
                     kickoff_time=_clean_str(row.get("kickoff_time")) or None,
@@ -316,8 +356,11 @@ def get_system_predictions(
         matched = pair_df[mask]
         if not matched.empty:
             row = matched.iloc[0].to_dict()
+            raw_sched_mid = _clean_str(row.get("scheduled_match_id")) or None
+            if raw_sched_mid and raw_sched_mid in played_ids:
+                raw_sched_mid = None
             pair_item = SystemPairPredictionRow(
-                scheduled_match_id=_clean_str(row.get("scheduled_match_id")) or None,
+                scheduled_match_id=raw_sched_mid,
                 home_club_id=_clean_str(row.get("home_club_id")),
                 away_club_id=_clean_str(row.get("away_club_id")),
                 home_team=_clean_str(row.get("home_team")),
@@ -550,13 +593,26 @@ def get_system_match_prep(
                 else:
                     away_q = away_q or _clean_str(tr.get("team")) or None
 
+    played_ids: set[str] = set()
+    if mid_q is None:
+        played_ids, _ = _get_live_played_state()
+
+    def _unplayed_mask(df: pd.DataFrame) -> pd.Series:
+        if not played_ids or "match_id" not in df.columns:
+            return pd.Series(True, index=df.index)
+        return ~df["match_id"].astype(str).str.strip().isin(played_ids)
+
     if mid_q is None and home_q is None and away_q is None:
         if not pred_df.empty:
-            mid_q = _clean_str(pred_df.iloc[0].get("match_id")) or None
-            home_q = _clean_str(pred_df.iloc[0].get("home_team")) or None
-            away_q = _clean_str(pred_df.iloc[0].get("away_team")) or None
+            unplayed_pred = pred_df[_unplayed_mask(pred_df)]
+            source_pred = unplayed_pred if not unplayed_pred.empty else pred_df
+            mid_q = _clean_str(source_pred.iloc[0].get("match_id")) or None
+            home_q = _clean_str(source_pred.iloc[0].get("home_team")) or None
+            away_q = _clean_str(source_pred.iloc[0].get("away_team")) or None
         elif not tactics_df.empty:
-            home_rows = tactics_df[tactics_df["home"].apply(lambda v: _parse_bool(v))]
+            home_rows = tactics_df[tactics_df["home"].apply(lambda v: _parse_bool(v)) & _unplayed_mask(tactics_df)]
+            if home_rows.empty:
+                home_rows = tactics_df[tactics_df["home"].apply(lambda v: _parse_bool(v))]
             if not home_rows.empty:
                 r0 = home_rows.iloc[0]
                 home_q = _clean_str(r0.get("team")) or None
@@ -570,6 +626,7 @@ def get_system_match_prep(
             pm = (
                 _match_team_mask(pred_df, "home_team", "home_club_id", home_q)
                 & _match_team_mask(pred_df, "away_team", "away_club_id", away_q)
+                & _unplayed_mask(pred_df)
             )
             if pm.any():
                 mid_q = _clean_str(pred_df.loc[pm].iloc[0].get("match_id")) or None
@@ -577,6 +634,7 @@ def get_system_match_prep(
             tm = (
                 _match_team_mask(tactics_df, "team", "club_id", home_q)
                 & _match_team_mask(tactics_df, "opponent", None, away_q)
+                & _unplayed_mask(tactics_df)
             )
             if "home" in tactics_df.columns:
                 tm = tm & tactics_df["home"].apply(lambda v: _parse_bool(v))
@@ -586,6 +644,7 @@ def get_system_match_prep(
             lm = (
                 _match_team_mask(lineup_df, "team", "club_id", home_q)
                 & _match_team_mask(lineup_df, "opp", None, away_q)
+                & _unplayed_mask(lineup_df)
             )
             if "home" in lineup_df.columns:
                 lm &= lineup_df["home"].apply(_parse_bool)

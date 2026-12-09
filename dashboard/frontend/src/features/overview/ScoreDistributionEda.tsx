@@ -45,7 +45,7 @@ export function ScoreDistributionEda({ data, theme }: { data: EdaExplorerRespons
     })).flat();
     const heatmap: EChartsOption = {
       tooltip: { ...getLabTooltipStyle(theme), formatter: (params: unknown) => { const v = (params as { value?: number[] }).value; return v ? `Tỷ số ${escapeHtml(v[0])}–${escapeHtml(v[1])}<br/>${escapeHtml(v[2])} trận · ${escapeHtml(Number(v[3] ?? 0).toLocaleString("vi-VN", { minimumFractionDigits: 1, maximumFractionDigits: 1 }))}%` : ""; } },
-      grid: { top: 22, left: 20, right: 10, bottom: 26, containLabel: true },
+      grid: { top: 22, left: 20, right: 10, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: Array.from({ length: maxGoals + 1 }, (_, i) => String(i)), name: "Bàn chủ nhà", nameLocation: "middle", nameGap: 28, nameTextStyle: { color: palette.textMuted, fontSize: 12 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 }, splitArea: { show: true } },
       yAxis: { type: "category", data: Array.from({ length: maxGoals + 1 }, (_, i) => String(i)), name: "Bàn khách", nameTextStyle: { color: palette.textMuted, fontSize: 12 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 } },
       visualMap: { show: false, min: 0, max: maxCount, dimension: 2, inRange: { color: stops } },
@@ -53,7 +53,7 @@ export function ScoreDistributionEda({ data, theme }: { data: EdaExplorerRespons
     };
     const distribution: EChartsOption = {
       tooltip: { ...getLabTooltipStyle(theme), trigger: "axis" },
-      grid: { top: 22, left: 16, right: 12, bottom: 26, containLabel: true },
+      grid: { top: 22, left: 16, right: 12, bottom: 38, containLabel: true },
       xAxis: { type: "category", data: data.goal_distribution.map(r => `${r.goals}`), name: "Tổng bàn trong trận", nameLocation: "middle", nameGap: 28, nameTextStyle: { color: palette.textMuted, fontSize: 12 }, axisLabel: { color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 }, axisTick: { show: false } },
       yAxis: { type: "value", axisLabel: { formatter: "{value}%", color: palette.textMuted, fontFamily: CHART_FONT_MONO, fontSize: 12 }, splitLine: { lineStyle: { color: palette.hairline } } },
       series: [{ name: "Tỷ lệ trận (%)", type: "bar", data: data.goal_distribution.map(r => ({ value: r.pct, itemStyle: { color: r.goals >= 7 ? palette.amber : palette.violet } })), barMaxWidth: 26, itemStyle: { color: palette.violet, borderRadius: [3, 3, 0, 0] } }],
